@@ -1,0 +1,292 @@
+{
+  "app": "PixelForge Studio",
+  "gridSize": 64,
+  "scale": 2,
+  "padding": 2,
+  "layout": "grid",
+  "sheetSize": {
+    "w": 782,
+    "h": 392
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frameCount": 6,
+      "fps": 8,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "run": {
+      "row": 1,
+      "frameCount": 6,
+      "fps": 14,
+      "frames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "hit": {
+      "row": 2,
+      "frameCount": 4,
+      "fps": 10,
+      "frames": [
+        12,
+        13,
+        14,
+        15
+      ]
+    }
+  },
+  "frames": [
+    {
+      "filename": "void-mite_idle_00.png",
+      "animation": "idle",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_idle_01.png",
+      "animation": "idle",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_idle_02.png",
+      "animation": "idle",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_idle_03.png",
+      "animation": "idle",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_idle_04.png",
+      "animation": "idle",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_idle_05.png",
+      "animation": "idle",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_run_00.png",
+      "animation": "run",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_run_01.png",
+      "animation": "run",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_run_02.png",
+      "animation": "run",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_run_03.png",
+      "animation": "run",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_run_04.png",
+      "animation": "run",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_run_05.png",
+      "animation": "run",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_hit_00.png",
+      "animation": "hit",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_hit_01.png",
+      "animation": "hit",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_hit_02.png",
+      "animation": "hit",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "void-mite_hit_03.png",
+      "animation": "hit",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    }
+  ]
+}

@@ -1,0 +1,122 @@
+[
+  {
+    "id": "shadow-slime",
+    "name": "Shadow Slime",
+    "category": "regular",
+    "roundSpawn": "Round 1+",
+    "hpMultiplier": 1,
+    "hpText": "1.00× Base HP (Round 1 = 36 HP)",
+    "speedText": "1.95 tile/dtk (+0.03/round, maks +0.75)",
+    "armorText": "0%",
+    "rewardText": "6 Gold · 14% drop +1 Orichalcum (Round 5+)",
+    "bossNote": null
+  },
+  {
+    "id": "dash-imp",
+    "name": "Dash Imp",
+    "category": "regular",
+    "roundSpawn": "Round 2+",
+    "hpMultiplier": 0.8,
+    "hpText": "0.80× Base HP",
+    "speedText": "2.55 tile/dtk (+0.04/round, maks +0.90)",
+    "armorText": "0%",
+    "rewardText": "7 Gold · 28% drop +1 Orichalcum (Round 3+)",
+    "bossNote": null
+  },
+  {
+    "id": "void-mite",
+    "name": "Void Mite",
+    "category": "regular",
+    "roundSpawn": "Round 3+",
+    "hpMultiplier": 0.58,
+    "hpText": "0.58× Base HP (paling rapuh)",
+    "speedText": "2.95 tile/dtk (+0.045/round, maks +0.95 — tercepat)",
+    "armorText": "0%",
+    "rewardText": "5 Gold · 18% drop +1 Orichalcum (Round 5+)",
+    "bossNote": null
+  },
+  {
+    "id": "iron-golem-slime",
+    "name": "Iron Golem Slime",
+    "category": "regular",
+    "roundSpawn": "Round 4+",
+    "hpMultiplier": 1.95,
+    "hpText": "1.95× Base HP",
+    "speedText": "1.55 tile/dtk (+0.018/round, maks +0.35)",
+    "armorText": "22% (+2%/10 round, maks 32%)",
+    "rewardText": "12 Gold · 65% drop +1 Ori (+2 Ori Round 12+)",
+    "bossNote": null
+  },
+  {
+    "id": "astral-wraith",
+    "name": "Astral Wraith",
+    "category": "regular",
+    "roundSpawn": "Round 6+",
+    "hpMultiplier": 1.25,
+    "hpText": "1.25× Base HP",
+    "speedText": "2.35 tile/dtk (+0.032/round, maks +0.70)",
+    "armorText": "12% (maks 18%)",
+    "rewardText": "10 Gold · 42% drop +1 Ori (+2 Ori Round 15+)",
+    "bossNote": null
+  },
+  {
+    "id": "crimson-brute",
+    "name": "Crimson Brute",
+    "category": "regular",
+    "roundSpawn": "Round 8+",
+    "hpMultiplier": 2.35,
+    "hpText": "2.35× Base HP (reguler paling tebal)",
+    "speedText": "1.85 tile/dtk (+0.025/round, maks +0.50)",
+    "armorText": "10% (maks 16%)",
+    "rewardText": "15 Gold · 70% drop +1 Ori (+2 Ori Round 14+)",
+    "bossNote": null
+  },
+  {
+    "id": "dark-slime-king",
+    "name": "Dark Slime King",
+    "category": "boss",
+    "roundSpawn": "Round 10, 50, 90...",
+    "hpMultiplier": 10,
+    "hpText": "10× Base HP",
+    "speedText": "1.35 tile/dtk (+0.05/tier, maks +0.30)",
+    "armorText": "22% (maks 32%)",
+    "rewardText": "65 Gold · Pasti 12 + (6 × tier) Ori (R10 = 18 Ori)",
+    "bossNote": "Bar HP BOSS · -3 ♥ jika lolos · Pasti drop Orichalcum"
+  },
+  {
+    "id": "iron-fortress-titan",
+    "name": "Iron Fortress Titan",
+    "category": "boss",
+    "roundSpawn": "Round 20, 60, 100...",
+    "hpMultiplier": 14,
+    "hpText": "14× Base HP",
+    "speedText": "1.12 tile/dtk (+0.04/tier, maks +0.25 — terlambat)",
+    "armorText": "35% (+1.5%/tier, maks 42% — tertinggi)",
+    "rewardText": "85 Gold · Pasti 16 + (7 × tier) Ori (R20 = 30 Ori)",
+    "bossNote": "Bar HP BOSS · -3 ♥ jika lolos · Pasti drop Orichalcum"
+  },
+  {
+    "id": "abyssal-phantom-wyrm",
+    "name": "Abyssal Phantom Wyrm",
+    "category": "boss",
+    "roundSpawn": "Round 30, 70, 110...",
+    "hpMultiplier": 9.5,
+    "hpText": "9.5× Base HP",
+    "speedText": "1.78 tile/dtk (+0.05/tier, maks +0.35 — Boss tercepat)",
+    "armorText": "18% (maks 28%)",
+    "rewardText": "80 Gold · Pasti 15 + (7 × tier) Ori (R30 = 36 Ori)",
+    "bossNote": "Bar HP BOSS · -3 ♥ jika lolos · Pasti drop Orichalcum"
+  },
+  {
+    "id": "void-overlord",
+    "name": "Void Overlord",
+    "category": "boss",
+    "roundSpawn": "Round 40, 80, 120...",
+    "hpMultiplier": 15.5,
+    "hpText": "15.5× Base HP (HP terbesar di game)",
+    "speedText": "1.45 tile/dtk (+0.05/tier, maks +0.35)",
+    "armorText": "30% (maks 40%)",
+    "rewardText": "110 Gold · Pasti 20 + (8 × tier) Ori (R40 = 52 Ori)",
+    "bossNote": "Bar HP BOSS · -3 ♥ jika lolos · Pasti drop Orichalcum"
+  }
+]

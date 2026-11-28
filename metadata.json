@@ -1,0 +1,6 @@
+{
+  "name": "Slime Defense",
+  "description": "A cute, glossy random-defense tower defense game with elemental guardian slimes, merging, idle gold mining, and arena battles.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

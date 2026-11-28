@@ -1,0 +1,324 @@
+{
+  "app": "PixelForge Studio",
+  "gridSize": 64,
+  "scale": 2,
+  "padding": 2,
+  "layout": "grid",
+  "sheetSize": {
+    "w": 782,
+    "h": 392
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frameCount": 6,
+      "fps": 8,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "walk": {
+      "row": 1,
+      "frameCount": 6,
+      "fps": 10,
+      "frames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "ranged": {
+      "row": 2,
+      "frameCount": 6,
+      "fps": 12,
+      "frames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ]
+    }
+  },
+  "frames": [
+    {
+      "filename": "slime_idle_00.png",
+      "animation": "idle",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_idle_01.png",
+      "animation": "idle",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_idle_02.png",
+      "animation": "idle",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_idle_03.png",
+      "animation": "idle",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_idle_04.png",
+      "animation": "idle",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_idle_05.png",
+      "animation": "idle",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_walk_00.png",
+      "animation": "walk",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_walk_01.png",
+      "animation": "walk",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_walk_02.png",
+      "animation": "walk",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_walk_03.png",
+      "animation": "walk",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_walk_04.png",
+      "animation": "walk",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_walk_05.png",
+      "animation": "walk",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_ranged_00.png",
+      "animation": "ranged",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_ranged_01.png",
+      "animation": "ranged",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_ranged_02.png",
+      "animation": "ranged",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_ranged_03.png",
+      "animation": "ranged",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_ranged_04.png",
+      "animation": "ranged",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "slime_ranged_05.png",
+      "animation": "ranged",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    }
+  ]
+}
