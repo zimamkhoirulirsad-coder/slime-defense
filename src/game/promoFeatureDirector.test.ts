@@ -11,7 +11,7 @@ import {
 test('promoFeatureDirector progresses cleanly through all 8 feature chapters with real data', () => {
   const start = createPromoFeatureState();
   assert.equal(start.chapter.id, 'intro');
-  assert.equal(start.profile.usdBalance, 45);
+  assert.equal(start.profile.usdBalance, 45.25);
 
   const rosterState = advancePromoFeatureTo(4.6);
   assert.equal(rosterState.chapter.id, 'roster');

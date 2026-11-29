@@ -5,16 +5,18 @@ import { LobbyModalOverlay, ProfileScreen, QuestsScreen } from './components/Hub
 import { LobbyScreen } from './components/LobbyScreen';
 import { PromoAdScreen } from './components/PromoAdScreen';
 import { PromoFeatureAdScreen } from './components/PromoFeatureAdScreen';
-import { ExchangeScreen, MarketScreen, ShopScreen } from './components/ShopExchangeMarket';
+import { ExchangeScreen, ShopScreen } from './components/ShopExchangeMarket';
+import { WalletLoginScreen } from './components/WalletLoginScreen';
 import {
   applyRewardToProfile,
-  creditOrichalcumToVault,
+  creditOrichalcum,
   incrementQuestProgress,
   regenerateTickets,
 } from './game/economy';
 import { soundFx } from './game/sound';
-import { applyDailyResetIfNeeded, createInitialProfile, loadProfile, saveProfile } from './game/storage';
-import type { GameScreen, GameStateAttr, PlayerProfile } from './game/types';
+import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storage';
+import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
+import { logoutWalletSession } from './game/walletClient';
 
 function shouldAutostart(): boolean {
   if (typeof window === 'undefined') return false;
@@ -30,6 +32,10 @@ function getInitialPromoMode(): 'gameplay' | 'features' | null {
 }
 
 export default function App() {
+  // Wallet auth token & session live strictly in React memory (never persisted to localStorage)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [walletSession, setWalletSession] = useState<WalletSession | null>(null);
+
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const loaded = loadProfile();
     soundFx.enabled = loaded.settings.sfxEnabled;
@@ -53,15 +59,16 @@ export default function App() {
   screenRef.current = screen;
   const promoModeRef = useRef(promoMode);
   promoModeRef.current = promoMode;
+  const activeWalletAddr = walletSession?.address;
 
-  // Auto-save profile to localStorage whenever it changes
+  // Auto-save profile scoped to connected wallet address whenever it changes
   useEffect(() => {
-    saveProfile(profile);
+    saveProfile(profile, activeWalletAddr);
     soundFx.enabled = profile.settings.sfxEnabled;
     soundFx.volume = (profile.settings.sfxVolume ?? 85) / 100;
-  }, [profile]);
+  }, [profile, activeWalletAddr]);
 
-  // Ticket regeneration & daily reset/vesting ticker (1s)
+  // Ticket regeneration & daily reset ticker (1s)
   useEffect(() => {
     const id = window.setInterval(() => {
       const now = Date.now();
@@ -83,10 +90,35 @@ export default function App() {
 
   // Keep body data-state synced when outside battle
   useEffect(() => {
+    if (!walletSession && !shouldAutostart() && !promoMode) {
+      setBodyStateAttr('title');
+      return;
+    }
     if (screen !== 'battle') {
       setBodyStateAttr('title');
     }
-  }, [screen, setBodyStateAttr]);
+  }, [walletSession, promoMode, screen, setBodyStateAttr]);
+
+  const handleWalletAuthenticated = useCallback(
+    ({ token, session }: { token: string; session: WalletSession }) => {
+      const loaded = loadProfile(Date.now(), session.address);
+      setAuthToken(token);
+      setWalletSession(session);
+      setProfile({ ...loaded, walletAddress: session.address });
+      setScreen('lobby');
+      setLobbyModal(null);
+    },
+    [],
+  );
+
+  const handleDisconnectWallet = useCallback(() => {
+    const currentToken = authToken;
+    setAuthToken(null);
+    setWalletSession(null);
+    setLobbyModal(null);
+    setScreen('lobby');
+    void logoutWalletSession(currentToken);
+  }, [authToken]);
 
   const handleStartBattle = useCallback(() => {
     setProfile((prev) => {
@@ -105,9 +137,9 @@ export default function App() {
     setBodyStateAttr('playing');
   }, [setBodyStateAttr]);
 
-  // Allow Enter or Space on Lobby to launch INFINITE battle when no modal is open
+  // Allow Enter or Space on Lobby to launch INFINITE battle when signed in and no modal is open
   useEffect(() => {
-    if (screen !== 'lobby' || lobbyModal) return;
+    if (!walletSession || screen !== 'lobby' || lobbyModal) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         const tag = (e.target as HTMLElement | null)?.tagName;
@@ -120,7 +152,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [screen, lobbyModal, profile.tickets, handleStartBattle]);
+  }, [walletSession, screen, lobbyModal, profile.tickets, handleStartBattle]);
 
   const handleRestartBattle = useCallback((): boolean => {
     if (profile.tickets < 1) return false;
@@ -146,7 +178,6 @@ export default function App() {
       summonsUsed: number;
       mergesDone: number;
     }) => {
-      const now = Date.now();
       setProfile((prev) => {
         let quests = incrementQuestProgress(prev.quests, 'kills', summary.kills);
         quests = incrementQuestProgress(quests, 'summons', summary.summonsUsed);
@@ -157,9 +188,9 @@ export default function App() {
             : q,
         );
 
-        const withVault = creditOrichalcumToVault(prev, summary.orichalcumEarned, now);
+        const withOri = creditOrichalcum(prev, summary.orichalcumEarned);
         return {
-          ...withVault,
+          ...withOri,
           bestRound: Math.max(prev.bestRound, summary.roundsSurvived),
           totalKills: prev.totalKills + summary.kills,
           totalBattles: prev.totalBattles + 1,
@@ -199,12 +230,6 @@ export default function App() {
     });
   }, []);
 
-  const handleResetSave = useCallback(() => {
-    const fresh = createInitialProfile(Date.now());
-    setProfile(fresh);
-    saveProfile(fresh);
-  }, []);
-
   if (promoMode === 'gameplay') {
     return (
       <PromoAdScreen
@@ -227,6 +252,10 @@ export default function App() {
         }}
       />
     );
+  }
+
+  if (!walletSession && !shouldAutostart()) {
+    return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} />;
   }
 
   if (screen === 'battle') {
@@ -255,16 +284,6 @@ export default function App() {
   if (screen === 'exchange') {
     return (
       <ExchangeScreen
-        profile={profile}
-        onUpdateProfile={setProfile}
-        onBack={() => setScreen('lobby')}
-      />
-    );
-  }
-
-  if (screen === 'market') {
-    return (
-      <MarketScreen
         profile={profile}
         onUpdateProfile={setProfile}
         onBack={() => setScreen('lobby')}
@@ -306,7 +325,9 @@ export default function App() {
     return (
       <ProfileScreen
         profile={profile}
+        walletSession={walletSession}
         onUpdateProfile={setProfile}
+        onDisconnectWallet={handleDisconnectWallet}
         onBack={() => setScreen('lobby')}
       />
     );
@@ -327,7 +348,6 @@ export default function App() {
           profile={profile}
           onUpdateProfile={setProfile}
           onClaimMail={handleClaimMail}
-          onResetSave={handleResetSave}
           onClose={() => setLobbyModal(null)}
         />
       )}

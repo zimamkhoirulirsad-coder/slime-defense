@@ -62,6 +62,7 @@ import {
   getSlimeGhostPreviewUrl,
   preloadAllGuardianSlimeSheets,
 } from '../game/slimeSpritesCanvas';
+import { getEffectiveBattleSpeed } from '../game/economy';
 import { ELEMENT_META, SLIME_CATALOG, SLIME_MAP, getEffectiveSlimeEffect } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
 import type { BattleState, GridSlimeInstance, PlayerProfile, SlimeStarLevel } from '../game/types';
@@ -153,12 +154,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     });
     return {
       ...init,
-      speedMultiplier: profile.settings.defaultBattleSpeed === 2 ? 2 : 1,
+      speedMultiplier: getEffectiveBattleSpeed(profile),
     };
   });
   const battle = demo ? demo.battle : internalBattle;
   const battleRef = useRef<BattleState>(battle);
-  battleRef.current = battle;
+  if (demo) {
+    battleRef.current = demo.battle;
+  }
 
   const ownedSlimesRef = useRef(profile.ownedSlimes);
   ownedSlimesRef.current = profile.ownedSlimes;
@@ -167,8 +170,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   const demoRef = useRef(demo);
   demoRef.current = demo;
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
+  const [bpSpeedNotice, setBpSpeedNotice] = useState<string | null>(null);
+  const bpNoticeTimerRef = useRef<number | null>(null);
 
-  const backdropCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const backdropImgRef = useRef<HTMLImageElement | null>(null);
+  const offscreenBackdropRef = useRef<HTMLCanvasElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const arenaBoxRef = useRef<HTMLDivElement | null>(null);
   const stoneWallRef = useRef<HTMLDivElement | null>(null);
@@ -275,27 +281,21 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           return;
         }
         if (!battleRef.current.isGameOver) {
-          const nextPaused = !battleRef.current.paused;
+          const cur = battleRef.current;
+          const nextPaused = !cur.paused;
           soundFx.playPause(nextPaused);
-          setBattle((prev) => ({ ...prev, paused: nextPaused }));
+          const next = { ...cur, paused: nextPaused };
+          battleRef.current = next;
+          setBattle(next);
         }
       }
     };
-    const onVisibilityChange = () => {
-      if (
-        document.hidden &&
-        settingsRef.current.autoPauseOnBlur &&
-        !battleRef.current.isGameOver &&
-        !battleRef.current.paused
-      ) {
-        setBattle((prev) => (prev.paused || prev.isGameOver ? prev : { ...prev, paused: true }));
-      }
-    };
     window.addEventListener('keydown', onKeyDown);
-    document.addEventListener('visibilitychange', onVisibilityChange);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('visibilitychange', onVisibilityChange);
+      if (bpNoticeTimerRef.current !== null) {
+        window.clearTimeout(bpNoticeTimerRef.current);
+      }
     };
   }, [demo, showInfoModal]);
 
@@ -333,49 +333,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
-    // Smoothly round sharp 90deg perimeter corners and map logical coordinates onto exact lane/grid pixels
-    const toArenaPx = (rawLx: number, rawLy: number, roundCorner = false) => {
-      let lx = rawLx;
-      let ly = rawLy;
-
-      if (roundCorner) {
-        const cornerReach = 0.45;
-        const cornerPull = 0.09;
-        if (lx < 0 && ly > GRID_ROWS) {
-          const d = Math.abs(lx - TRACK_MIN_X) + Math.abs(TRACK_MAX_Y - ly);
-          if (d < cornerReach) {
-            const t = 1 - d / cornerReach;
-            const push = cornerPull * t * t;
-            lx += push;
-            ly -= push;
-          }
-        } else if (lx > GRID_COLS && ly > GRID_ROWS) {
-          const d = Math.abs(TRACK_MAX_X - lx) + Math.abs(TRACK_MAX_Y - ly);
-          if (d < cornerReach) {
-            const t = 1 - d / cornerReach;
-            const push = cornerPull * t * t;
-            lx -= push;
-            ly -= push;
-          }
-        } else if (lx > GRID_COLS && ly < 0) {
-          const d = Math.abs(TRACK_MAX_X - lx) + Math.abs(ly - TRACK_MIN_Y);
-          if (d < cornerReach) {
-            const t = 1 - d / cornerReach;
-            const push = cornerPull * t * t;
-            lx -= push;
-            ly += push;
-          }
-        } else if (lx < 0 && ly < 0) {
-          const d = Math.abs(lx - TRACK_MIN_X) + Math.abs(ly - TRACK_MIN_Y);
-          if (d < cornerReach) {
-            const t = 1 - d / cornerReach;
-            const push = cornerPull * t * t;
-            lx += push;
-            ly += push;
-          }
-        }
-      }
-
+    // Pure piecewise-linear mapping from logical coordinates onto exact lane/grid pixels
+    // (C1 rounded-box corner traversal is handled smoothly by clampEnemyToPerimeterLane)
+    const toArenaPx = (lx: number, ly: number) => {
       const px =
         lx < 0
           ? gridLeft + (lx / TRACK_MIN_X) * (laneLeft - gridLeft)
@@ -479,7 +439,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     // 1. Draw Dark Slimes circling strictly inside the perimeter lane using uploaded spritesheets
     for (const enemy of state.enemies) {
       const lateralScale = enemy.x >= 0 && enemy.x <= GRID_COLS ? 0.25 : 0.5;
-      const pos = toArenaPx(enemy.x, enemy.y + enemy.yOffset * lateralScale, true);
+      const pos = toArenaPx(enemy.x, enemy.y + enemy.yOffset * lateralScale);
       const isBoss = isBossEnemyVariant(enemy.variant);
       const rawR =
         enemy.variant === 'boss_titan'
@@ -548,7 +508,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     // 2. Draw Elemental Projectiles (two-pass soft halo instead of expensive shadowBlur)
     if (state.projectiles.length > 0) {
       for (const proj of state.projectiles) {
-        const p = toArenaPx(proj.x, proj.y, true);
+        const p = toArenaPx(proj.x, proj.y);
         if (!lowFx) {
           ctx.globalAlpha = 0.28;
           ctx.fillStyle = proj.color;
@@ -576,7 +536,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
       for (const arc of state.lightningArcs) {
         if (arc.points.length < 2) continue;
         const alpha = Math.max(0, Math.min(1, arc.ttl / arc.maxTtl));
-        const pts = arc.points.map((pt) => toArenaPx(pt.x, pt.y, true));
+        const pts = arc.points.map((pt) => toArenaPx(pt.x, pt.y));
 
         const traceBoltPath = () => {
           ctx.beginPath();
@@ -622,11 +582,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         bub.text.includes('CLEAR') ||
         bub.text.includes('ROUND') ||
         bub.text.includes('BOSS') ||
+        bub.text.includes('TIME UP') ||
         bub.text.includes('LEAK');
       if (!isBanner && !showCombatNumbers) continue;
       const alpha = Math.max(0, Math.min(1, bub.ttl / bub.maxTtl));
       const rise = (1 - alpha) * (isBanner ? 18 : 22);
-      const rawP = toArenaPx(bub.x, bub.y, false);
+      const rawP = toArenaPx(bub.x, bub.y);
 
       ctx.save();
       const fontSpec = isBanner
@@ -763,15 +724,20 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         tileH,
       };
 
-      const backdropCanvas = backdropCanvasRef.current;
-      if (backdropCanvas) {
-        if (backdropCanvas.width !== targetW || backdropCanvas.height !== targetH) {
-          backdropCanvas.width = targetW;
-          backdropCanvas.height = targetH;
-        }
-        const bctx = backdropCanvas.getContext('2d');
-        if (bctx && arenaMetricsRef.current) {
-          renderAutumnSanctuaryBackdrop(bctx, arenaMetricsRef.current);
+      let offscreen = offscreenBackdropRef.current;
+      if (!offscreen) {
+        offscreen = document.createElement('canvas');
+        offscreenBackdropRef.current = offscreen;
+      }
+      if (offscreen.width !== targetW || offscreen.height !== targetH) {
+        offscreen.width = targetW;
+        offscreen.height = targetH;
+      }
+      const bctx = offscreen.getContext('2d');
+      if (bctx && arenaMetricsRef.current) {
+        renderAutumnSanctuaryBackdrop(bctx, arenaMetricsRef.current);
+        if (backdropImgRef.current) {
+          backdropImgRef.current.src = offscreen.toDataURL('image/png');
         }
       }
 
@@ -831,9 +797,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     }
 
     if (roundLeftTextRef.current) {
-      const isBossRoundNow = state.round % 10 === 0;
-      const nextBossRoundNow = Math.ceil(state.round / 10) * 10;
-      const leftStr = `${remainingTotal} Left · ${isBossRoundNow ? 'Boss Wave' : `Boss Rd ${nextBossRoundNow}`}`;
+      const leftStr = `${remainingTotal} Left`;
       if (roundLeftTextRef.current.textContent !== leftStr) {
         roundLeftTextRef.current.textContent = leftStr;
       }
@@ -1308,11 +1272,8 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     if (res.summoned) {
       soundFx.playSummon();
       runMetricsRef.current.summonsUsed += 1;
-      const nextState = profile.settings.autoSelectSummoned
-        ? { ...res.state, selectedSlimeId: res.summoned.id }
-        : res.state;
-      battleRef.current = nextState;
-      setBattle(nextState);
+      battleRef.current = res.state;
+      setBattle(res.state);
     } else {
       soundFx.playError();
     }
@@ -1382,7 +1343,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     });
     const fresh: BattleState = {
       ...baseFresh,
-      speedMultiplier: profile.settings.defaultBattleSpeed === 2 ? 2 : 1,
+      speedMultiplier: getEffectiveBattleSpeed(profile),
     };
     battleRef.current = fresh;
     setBattle(fresh);
@@ -1391,13 +1352,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   const handleConfirmLeaveMidRun = () => {
     if (!runMetricsRef.current.finalized) {
       runMetricsRef.current.finalized = true;
-      const bonusOrichalcum = getBattleBonusOrichalcum(battle);
+      const cur = battleRef.current;
+      const bonusOrichalcum = getBattleBonusOrichalcum(cur);
       onFinishBattle({
-        roundsSurvived: battle.round,
-        kills: battle.kills,
-        orichalcumEarned: battle.orichalcumEarned + bonusOrichalcum,
-        summonsUsed: Math.max(battle.summonedCount, runMetricsRef.current.summonsUsed),
-        mergesDone: Math.max(battle.combinedCount, runMetricsRef.current.mergesDone),
+        roundsSurvived: cur.round,
+        kills: cur.kills,
+        orichalcumEarned: cur.orichalcumEarned + bonusOrichalcum,
+        summonsUsed: Math.max(cur.summonedCount, runMetricsRef.current.summonsUsed),
+        mergesDone: Math.max(cur.combinedCount, runMetricsRef.current.mergesDone),
       });
     }
     soundFx.playClick();
@@ -1928,21 +1890,29 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     >
       {/* TOP CITADEL HUD */}
       <header
-        className={`w-full bg-slate-950/75 border-b border-indigo-400/25 flex flex-wrap items-center justify-between gap-1.5 shadow-lg ${
-          isCompactMobile ? 'px-2 py-1.5' : 'px-2.5 sm:px-5 py-2 gap-2'
+        className={`w-full bg-slate-950/80 border-b border-indigo-400/25 flex flex-col gap-1.5 shadow-lg ${
+          isCompactMobile
+            ? 'px-2 py-1.5'
+            : 'px-2.5 py-2 md:flex-row md:items-center md:justify-between md:px-5 md:gap-2'
         }`}
       >
-        {/* Wave Badge + Timer + Remaining */}
-        <div className="flex items-center gap-1.5 sm:gap-2.5 flex-wrap">
+        {/* Row 1 (Mobile/Portrait Full-Width) / Left Cluster (Desktop): Wave + Timer, Lives, Squad */}
+        <div
+          className={`flex items-center gap-1.5 w-full ${
+            isCompactMobile ? '' : 'sm:gap-2 md:w-auto'
+          }`}
+        >
           <div
-            className={`flex items-center justify-between gap-2 px-2.5 sm:px-3 py-1.5 rounded-2xl border shadow min-w-[172px] sm:min-w-[208px] ${
+            className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 h-10 rounded-xl border shadow ${
+              isCompactMobile ? '' : 'sm:h-11 sm:px-3 md:flex-none md:min-w-[208px]'
+            } ${
               isBossRound
                 ? 'bg-gradient-to-r from-rose-700/95 to-amber-700/90 border-amber-300/75'
                 : 'bg-gradient-to-r from-indigo-600/90 to-purple-700/90 border-indigo-300/40'
             }`}
           >
             <div className="min-w-0">
-              <div className="font-display text-sm sm:text-base font-bold text-white tracking-wide leading-none whitespace-nowrap flex items-center gap-1.5">
+              <div className="font-display text-[13px] sm:text-base font-bold text-white tracking-wide leading-none whitespace-nowrap flex items-center gap-1.5">
                 <span className="tabular-nums">ROUND {battle.round}</span>
                 {isBossRound && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-300 text-amber-950 text-[10px] font-black leading-none">
@@ -1950,11 +1920,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   </span>
                 )}
               </div>
-              <div
-                ref={roundLeftTextRef}
-                className="text-[10px] font-extrabold text-indigo-100/85 tabular-nums mt-0.5 whitespace-nowrap"
-              >
-                {remainingTotal} Left · {isBossRound ? 'Boss Wave' : `Boss Rd ${nextBossRound}`}
+              <div className="text-[10px] font-extrabold text-indigo-100/85 tabular-nums mt-0.5 whitespace-nowrap truncate">
+                <span ref={roundLeftTextRef}>{remainingTotal} Left</span>
+                <span className="hidden sm:inline">
+                  {' '}· {isBossRound ? 'Boss Wave' : `Boss Rd ${nextBossRound}`}
+                </span>
               </div>
             </div>
             <div
@@ -1971,7 +1941,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
 
           <div
-            className="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-rose-400/40 min-w-[54px] sm:min-w-[60px]"
+            className={`h-10 ${isCompactMobile ? '' : 'sm:h-11'} flex items-center justify-center gap-1 px-2.5 rounded-xl bg-slate-900/90 border border-rose-400/40 min-w-[54px] sm:min-w-[60px] shrink-0`}
             aria-label={`Lives: ${battle.hearts} of ${battle.maxHearts}`}
           >
             <HeartIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
@@ -1981,7 +1951,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
 
           <div
-            className="flex items-center justify-center gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-sky-400/40 min-w-[58px] sm:min-w-[66px]"
+            className={`h-10 ${isCompactMobile ? '' : 'sm:h-11'} flex items-center justify-center gap-1 px-2.5 rounded-xl bg-slate-900/90 border border-sky-400/40 min-w-[56px] sm:min-w-[66px] shrink-0`}
             aria-label={`Deployed slimes: ${battle.gridSlimes.length} of ${battle.maxSlimes}`}
           >
             <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
@@ -1991,82 +1961,123 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
         </div>
 
-        {/* Economy + Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2 ml-auto">
-          <div
-            className="flex items-center justify-between gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-purple-400/45 min-w-[52px] sm:min-w-[60px]"
-            aria-label={`Orichalcum earned: ${battle.orichalcumEarned}`}
-          >
-            <OrichalcumIcon className="w-4 h-4 shrink-0" />
-            <span
-              ref={orichalcumTextRef}
-              className="text-xs sm:text-sm font-black text-purple-100 tabular-nums text-right"
+        {/* Row 2 (Mobile/Portrait Full-Width) / Right Cluster (Desktop): Economy + Controls */}
+        <div
+          className={`flex items-center justify-between gap-1.5 w-full ${
+            isCompactMobile ? '' : 'sm:gap-2 md:w-auto md:justify-end'
+          }`}
+        >
+          <div className={`flex items-center gap-1.5 flex-1 min-w-0 ${isCompactMobile ? '' : 'md:flex-none'}`}>
+            <div
+              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[64px]'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-purple-400/45 min-w-0`}
+              aria-label={`Orichalcum earned: ${battle.orichalcumEarned}`}
             >
-              {battle.orichalcumEarned}
-            </span>
+              <OrichalcumIcon className="w-4 h-4 shrink-0" />
+              <span
+                ref={orichalcumTextRef}
+                className="text-xs sm:text-sm font-black text-purple-100 tabular-nums text-right truncate"
+              >
+                {battle.orichalcumEarned}
+              </span>
+            </div>
+
+            <div
+              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[84px]'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-amber-400/55 min-w-0`}
+              aria-label={`Battle Gold: ${battle.gold}`}
+            >
+              <Coins className="w-4 h-4 text-amber-400 shrink-0" />
+              <span
+                ref={goldTextRef}
+                className="text-xs sm:text-sm font-black text-amber-200 tabular-nums text-right truncate"
+              >
+                {battle.gold}
+              </span>
+            </div>
           </div>
 
-          <div
-            className="flex items-center justify-between gap-1 px-2 sm:px-2.5 py-1.5 rounded-xl bg-slate-900/90 border border-amber-400/55 min-w-[68px] sm:min-w-[82px]"
-            aria-label={`Battle Gold: ${battle.gold}`}
-          >
-            <Coins className="w-4 h-4 text-amber-400 shrink-0" />
-            <span
-              ref={goldTextRef}
-              className="text-xs sm:text-sm font-black text-amber-200 tabular-nums text-right"
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playModalOpen();
+                setShowInfoModal(true);
+              }}
+              aria-label="Battle Info"
+              className={`w-9 h-9 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10'} rounded-xl bg-sky-600/85 hover:bg-sky-500 border border-sky-200/45 text-white flex items-center justify-center cursor-pointer shrink-0 transition`}
             >
-              {battle.gold}
-            </span>
+              <Info className="w-4 h-4" />
+            </button>
+
+            <button
+              type="button"
+              data-promo-target="battle-speed"
+              onClick={() => {
+                if (!demo && !profile.hasEarnerPass) {
+                  soundFx.playError();
+                  setBpSpeedNotice('×2 Battle Speed requires SlimePass — unlock in Slime Shop.');
+                  if (bpNoticeTimerRef.current !== null) {
+                    window.clearTimeout(bpNoticeTimerRef.current);
+                  }
+                  bpNoticeTimerRef.current = window.setTimeout(() => {
+                    setBpSpeedNotice(null);
+                  }, 2800);
+                  return;
+                }
+                const cur = battleRef.current;
+                const nextSpeed: 1 | 2 = cur.speedMultiplier === 1 ? 2 : 1;
+                soundFx.playSpeedToggle(nextSpeed);
+                const next: BattleState = { ...cur, speedMultiplier: nextSpeed };
+                battleRef.current = next;
+                setBattle(next);
+              }}
+              aria-label={
+                !demo && !profile.hasEarnerPass
+                  ? 'Battle Speed x1 (x2 Requires SlimePass)'
+                  : `Battle Speed x${battle.speedMultiplier}`
+              }
+              className={`px-2.5 h-9 min-w-[50px] justify-center shrink-0 ${isCompactMobile ? '' : 'sm:h-10'} rounded-xl border font-black text-xs flex items-center gap-1 cursor-pointer transition ${
+                !demo && !profile.hasEarnerPass
+                  ? 'bg-slate-800/90 text-slate-300 border-amber-400/45 hover:border-amber-300'
+                  : battle.speedMultiplier === 2
+                    ? 'bg-amber-400 text-amber-950 border-amber-200'
+                    : 'bg-emerald-600/85 text-white border-emerald-200/45 hover:bg-emerald-500'
+              } ${demo?.promoSpeedPress ? 'scale-95 ring-2 ring-white brightness-125' : ''}`}
+            >
+              {!demo && !profile.hasEarnerPass ? (
+                <Lock className="w-3 h-3 text-amber-300 shrink-0" />
+              ) : (
+                <FastForward className="w-3.5 h-3.5 shrink-0" />
+              )}
+              <span className="tabular-nums">x{battle.speedMultiplier}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                const cur = battleRef.current;
+                const nextPaused = !cur.paused;
+                soundFx.playPause(nextPaused);
+                const next = { ...cur, paused: nextPaused };
+                battleRef.current = next;
+                setBattle(next);
+              }}
+              aria-label={battle.paused ? 'Resume Battle' : 'Pause Battle'}
+              className={`w-9 h-9 shrink-0 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10'} rounded-xl bg-indigo-600/85 hover:bg-indigo-500 border border-indigo-200/45 text-white flex items-center justify-center cursor-pointer transition`}
+            >
+              {battle.paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
+            </button>
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundFx.playModalOpen();
-              setShowInfoModal(true);
-            }}
-            aria-label="Battle Info"
-            className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-sky-600/85 hover:bg-sky-500 border border-sky-200/45 text-white flex items-center justify-center cursor-pointer shrink-0 transition"
-          >
-            <Info className="w-4 h-4" />
-          </button>
-
-          <button
-            type="button"
-            data-promo-target="battle-speed"
-            onClick={() => {
-              const nextSpeed = battle.speedMultiplier === 1 ? 2 : 1;
-              soundFx.playSpeedToggle(nextSpeed);
-              setBattle((prev) => ({
-                ...prev,
-                speedMultiplier: nextSpeed,
-              }));
-            }}
-            aria-label={`Battle Speed x${battle.speedMultiplier}`}
-            className={`px-2.5 h-9 min-w-[50px] justify-center shrink-0 ${isCompactMobile ? '' : 'sm:h-10'} rounded-xl border font-black text-xs flex items-center gap-1 cursor-pointer transition ${
-              battle.speedMultiplier === 2
-                ? 'bg-amber-400 text-amber-950 border-amber-200'
-                : 'bg-emerald-600/85 text-white border-emerald-200/45 hover:bg-emerald-500'
-            } ${demo?.promoSpeedPress ? 'scale-95 ring-2 ring-white brightness-125' : ''}`}
-          >
-            <FastForward className="w-3.5 h-3.5 shrink-0" />
-            <span className="tabular-nums">x{battle.speedMultiplier}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              const nextPaused = !battle.paused;
-              soundFx.playPause(nextPaused);
-              setBattle((prev) => ({ ...prev, paused: nextPaused }));
-            }}
-            aria-label={battle.paused ? 'Resume Battle' : 'Pause Battle'}
-            className={`w-9 h-9 shrink-0 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10'} rounded-xl bg-indigo-600/85 hover:bg-indigo-500 border border-indigo-200/45 text-white flex items-center justify-center cursor-pointer transition`}
-          >
-            {battle.paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
-          </button>
         </div>
       </header>
+
+      {bpSpeedNotice && (
+        <div
+          role="alert"
+          className="mx-auto mt-1.5 px-3 py-1.5 rounded-xl bg-amber-950/90 border border-amber-400/60 text-amber-200 text-xs font-extrabold text-center max-w-md shadow-lg"
+        >
+          {bpSpeedNotice}
+        </div>
+      )}
 
       {/* MAIN WORKSPACE: ARENA + BOTTOM COMMAND BAR | RIGHT TACTICAL CONSOLE */}
       <main
@@ -2093,34 +2104,20 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               isCompactMobile ? 'p-8' : 'p-8 sm:p-12 lg:p-14'
             }`}
           >
-            {/* Cached Static Autumn Sanctuary, Stone Wall, & 32 Checkered Tiles Canvas */}
-            <canvas
-              ref={backdropCanvasRef}
+            {/* Cached Static Autumn Sanctuary, Stone Wall, Pillars & 32 Checkered Tiles Image (zero 2nd DOM canvas) */}
+            <img
+              ref={backdropImgRef}
+              alt=""
               aria-hidden="true"
-              className="absolute inset-0 w-full h-full pointer-events-none z-0"
+              draggable={false}
+              className="absolute inset-0 w-full h-full pointer-events-none select-none z-0"
             />
 
-            {/* Transparent Stone Wall Layout Frame + 4 Cyan-Rune Arcane Pillars (zero blur shadows) */}
+            {/* Transparent Stone Wall Layout Frame */}
             <div
               ref={stoneWallRef}
               className="relative z-[1] p-1.5 sm:p-2.5 rounded-xl border-2 border-transparent"
             >
-              {[
-                '-top-1.5 -left-1.5',
-                '-top-1.5 -right-1.5',
-                '-bottom-1.5 -left-1.5',
-                '-bottom-1.5 -right-1.5',
-              ].map((pos, idx) => (
-                <div
-                  key={idx}
-                  aria-hidden="true"
-                  className={`absolute ${pos} z-20 w-5 h-6 sm:w-6 sm:h-7 flex flex-col items-center justify-end pointer-events-none`}
-                >
-                  <div className="w-3 h-3.5 rotate-45 rounded-sm bg-gradient-to-tr from-teal-400 to-cyan-100 border border-teal-950" />
-                  <div className="w-4 h-2.5 rounded-b-sm bg-[#465462] border border-[#1e262f] -mt-0.5" />
-                </div>
-              ))}
-
               {/* Inner 8x4 Interactive Hit-Target Grid (tiles & slimes rendered on canvas) */}
               <div
                 ref={gridBoxRef}
@@ -2181,14 +2178,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                             isDraggedSource
                               ? 'opacity-40 scale-95 bg-transparent'
                               : isHoveredTile && isMergeCandidate
-                                ? 'ring-2 ring-emerald-300 bg-emerald-600/65 scale-[1.06]'
+                                ? 'ring-2 ring-emerald-300 bg-emerald-500/35 scale-[1.06]'
                                 : isHoveredTile && !occupant
-                                  ? 'ring-2 ring-amber-300 bg-teal-600/55'
+                                  ? 'ring-2 ring-amber-300 bg-teal-400/25'
                                   : isSelected
-                                    ? 'ring-2 ring-amber-300 bg-[#27b8c4]/40 scale-[1.03]'
+                                    ? 'ring-2 ring-amber-300 bg-[#27b8c4]/25 scale-[1.03]'
                                     : isMergeCandidate
-                                      ? 'ring-2 ring-emerald-300 bg-emerald-700/55'
-                                      : 'bg-transparent hover:bg-cyan-300/15'
+                                      ? 'ring-2 ring-emerald-300 bg-emerald-600/30'
+                                      : 'bg-transparent hover:bg-cyan-300/10'
                           }`}
                         >
                           {occupant && slimeDef && (
@@ -2206,12 +2203,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               </div>
             </div>
 
-            {/* 60Hz Canvas Layer rendering Guardian Spritesheets + Dark Slimes + Projectiles */}
+            {/* Single Unified 60Hz Canvas (Guardians + Dark Slimes + Projectiles + FX) */}
             <canvas
               ref={canvasRef}
               data-testid="battle-canvas"
-              className="absolute inset-0 w-full h-full pointer-events-none z-10 will-change-transform"
-              style={{ transform: 'translateZ(0)' }}
+              className="absolute inset-0 w-full h-full pointer-events-none z-10"
             />
           </div>
 
@@ -2481,7 +2477,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     • <strong>Element Advantage:</strong> Fire &gt; Nature &gt; Lightning &gt; Ice &gt; Fire (×1.2 advantage, ×0.85 disadvantage).
                   </li>
                   <li>
-                    • <strong>Leaks &amp; Bosses:</strong> Escaping monsters immediately cost 1 Heart (Boss costs 3 Hearts). Boss spawns every 10th round (10× HP).
+                    • <strong>Round Timer &amp; Bosses:</strong> Monsters loop around the perimeter until 0:00. Any monsters remaining when time runs out deal 1 Heart damage each (Boss costs 3 Hearts). Boss spawns every 10th round (10× HP).
                   </li>
                   <li>
                     • <strong>3× Merge &amp; Upgrade Cap:</strong> Stack 3 matching slimes to evolve (3×1★→2★, 3×2★→3★, 3×3★→4★, 3×4★→5★). Forge upgrades start at 100G (+50G/lv) up to Lv.10 MAX.
@@ -2567,7 +2563,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   Orichalcum earned so far.
                 </p>
                 <p className="text-xs text-slate-400">
-                  Earned Orichalcum goes into your Harvest Vault. Battle Gold will be lost.
+                  Earned Orichalcum goes directly to your Ready balance. Battle Gold will be lost.
                 </p>
                 <div className="flex gap-2">
                   <button
@@ -2595,7 +2591,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   type="button"
                   onClick={() => {
                     soundFx.playPause(false);
-                    setBattle((prev) => ({ ...prev, paused: false }));
+                    const next = { ...battleRef.current, paused: false };
+                    battleRef.current = next;
+                    setBattle(next);
                   }}
                   className="btn-gloss-yellow w-full py-3 rounded-2xl font-display text-lg font-bold text-amber-950 cursor-pointer"
                 >

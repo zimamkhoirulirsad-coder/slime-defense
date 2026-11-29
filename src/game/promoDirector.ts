@@ -16,10 +16,8 @@ import {
 import {
   MIN_EXCHANGE_ORI,
   buyEarnerPass,
-  creditOrichalcumToVault,
-  exchangeOrichalcumToUsd,
-  getDateKey,
-  processVaultVesting,
+  creditOrichalcum,
+  withdrawOrichalcumAsUsd,
 } from './economy';
 import { createInitialProfile } from './storage';
 import type {
@@ -132,7 +130,6 @@ function nextSeededRng(state: PromoDirectorState): number {
 function createShowcaseProfile(): PlayerProfile {
   const base = createInitialProfile(BASE_NOW_MS);
   const ageDaysMs = 74 * 86_400_000;
-  const yesterdayKey = getDateKey(BASE_NOW_MS - 86_400_000);
 
   return {
     ...base,
@@ -149,18 +146,10 @@ function createShowcaseProfile(): PlayerProfile {
       frost_blossom: { slimeId: 'frost_blossom' },
       sunny_hero: { slimeId: 'sunny_hero' },
     },
-    orichalcum: 49400,
-    orichalcumReady: 49400,
-    usdBalance: 45.0,
+    orichalcum: 24960,
+    orichalcumReady: 24960,
+    usdBalance: 45.25,
     hasEarnerPass: false,
-    orichalcumVaultBatches: [
-      {
-        dateKey: yesterdayKey,
-        originalAmount: 8400,
-        remainingAmount: 600,
-        lastVestedDate: yesterdayKey,
-      },
-    ],
   };
 }
 
@@ -264,8 +253,8 @@ function createShowcaseInitialBattle(profile: PlayerProfile, rng: () => number):
     battle = evolveSlimeToStarViaRealMerges(battle, voltRes.slime.id, 2);
   }
 
-  const sproutRes = summonOnExactTile(battle, 'sprout_hop', 3, 6, rng);
-  battle = sproutRes.state;
+  const iceMinerRes = summonOnExactTile(battle, 'frost_blossom', 3, 6, rng);
+  battle = iceMinerRes.state;
 
   // Populate initial perimeter track monsters via real spawnEnemyForRound
   const initialDists = [2.0, 5.4, 14.5, 19.2];
@@ -581,7 +570,7 @@ export function stepPromoDirector(
     }
     if (nextT >= 10.25) {
       fireCueOnce(s, 'mine_assign_0', () => {
-        const miner = s.battle.gridSlimes.find((g) => g.slimeId === 'sprout_hop');
+        const miner = s.battle.gridSlimes.find((g) => g.slimeId === 'frost_blossom' && g.starLevel === 1);
         if (miner) {
           const assigned = assignSlimeToMine(s.battle, miner.id, 0);
           if (assigned.assigned) {
@@ -713,10 +702,11 @@ export function stepPromoDirector(
 
   // ACT 3: REAL EXCHANGE SCREEN + ECONOMY.TS PROCESS (20.6 -> 29.0s)
   if (nextT >= 20.6) {
-    fireCueOnce(s, 'enter_exchange_credit_vault', () => {
+    fireCueOnce(s, 'enter_exchange_credit_ori', () => {
       const earnedFromRun =
         Math.max(40, s.battle.orichalcumEarned + getBattleBonusOrichalcum(s.battle));
-      s.profile = creditOrichalcumToVault(s.profile, earnedFromRun, BASE_NOW_MS);
+      s.profile = creditOrichalcum(s.profile, earnedFromRun);
+      s.exchangeInput = String(Math.min(MIN_EXCHANGE_ORI, s.profile.orichalcumReady));
       if (emit) {
         s.soundQueue.push('vault_credit');
         s.burstQueue.push({ kind: 'ori', nx: 0.5, ny: 0.25, count: 16, color: '#c084fc' });
@@ -725,11 +715,7 @@ export function stepPromoDirector(
   }
 
   if (nextT >= 22.8) {
-    fireCueOnce(s, 'vault_vest_ready', () => {
-      // Advance 1 day on Day-75 veteran account: vests 600 Ready Ori (49,400 + 600 = 50,000 MIN_EXCHANGE_ORI!)
-      const nextDayMs = BASE_NOW_MS + 86_400_000;
-      const vested = processVaultVesting(s.profile, nextDayMs);
-      s.profile = vested.profile;
+    fireCueOnce(s, 'direct_ori_ready', () => {
       s.exchangeInput = String(Math.min(MIN_EXCHANGE_ORI, s.profile.orichalcumReady));
       if (emit) {
         s.soundQueue.push('vault_unlock');
@@ -758,9 +744,9 @@ export function stepPromoDirector(
   }
   if (nextT >= 25.8) {
     fireCueOnce(s, 'exchange_usd', () => {
-      const ex = exchangeOrichalcumToUsd(s.profile, MIN_EXCHANGE_ORI);
-      if (ex.exchanged) {
-        s.profile = ex.profile;
+      const wd = withdrawOrichalcumAsUsd(s.profile, MIN_EXCHANGE_ORI, BASE_NOW_MS + 86_400_000);
+      if (wd.requested) {
+        s.profile = wd.profile;
         if (emit) {
           s.soundQueue.push('cash_out', 'win');
           s.burstQueue.push({ kind: 'dollar', nx: 0.5, ny: 0.68, count: 24, color: '#4ade80' });

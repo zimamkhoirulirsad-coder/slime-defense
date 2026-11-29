@@ -517,10 +517,10 @@ export const PromoFeatureAdScreen: React.FC<PromoFeatureAdScreenProps> = ({
   const { chapter, chapterLocalT } = state;
 
   const rosterCards = [
-    { id: 'cinder_pop', badgeColor: 'border-rose-400/70 bg-rose-950/60', tagColor: 'text-rose-300', star: 2 as SlimeStarLevel },
+    { id: 'ember_pup', badgeColor: 'border-rose-400/70 bg-rose-950/60', tagColor: 'text-rose-300', star: 2 as SlimeStarLevel },
     { id: 'frost_blossom', badgeColor: 'border-sky-400/70 bg-sky-950/60', tagColor: 'text-sky-300', star: 3 as SlimeStarLevel },
     { id: 'sunny_hero', badgeColor: 'border-amber-400/70 bg-amber-950/60', tagColor: 'text-amber-300', star: 4 as SlimeStarLevel },
-    { id: 'sprout_hop', badgeColor: 'border-emerald-400/70 bg-emerald-950/60', tagColor: 'text-emerald-300', star: 2 as SlimeStarLevel },
+    { id: 'ember_pup', badgeColor: 'border-orange-400/70 bg-orange-950/60', tagColor: 'text-orange-300', star: 5 as SlimeStarLevel },
   ];
 
   return (
@@ -804,7 +804,7 @@ export const PromoFeatureAdScreen: React.FC<PromoFeatureAdScreenProps> = ({
                     <div className="flex items-center gap-2.5">
                       <div className="w-11 h-11 rounded-xl bg-slate-950/90 border border-slate-700 flex items-center justify-center shrink-0">
                         {hasSlime ? (
-                          <SlimeSprite slime={SLIME_MAP.sprout_hop} starLevel={2} size={38} animate />
+                          <SlimeSprite slime={SLIME_MAP.frost_blossom} starLevel={2} size={38} animate />
                         ) : isUnlocked ? (
                           <Pickaxe className="w-5 h-5 text-amber-300" />
                         ) : (
@@ -851,7 +851,7 @@ export const PromoFeatureAdScreen: React.FC<PromoFeatureAdScreenProps> = ({
                       Dynamic ±20% Squad Opponents
                     </div>
                     <div className="text-[11px] font-bold text-slate-200 mt-0.5 tabular-nums">
-                      Bronze +{ARENA_ORICHALCUM_BY_TIER.Bronze} → Master +{ARENA_ORICHALCUM_BY_TIER.Master} Ori (Vault)
+                      Bronze +{ARENA_ORICHALCUM_BY_TIER.Bronze} → Master +{ARENA_ORICHALCUM_BY_TIER.Master} Ready Ori
                     </div>
                   </div>
                   <SlimeSprite slime={SLIME_MAP.sunny_hero} starLevel={5} size={62} glow animate />
@@ -993,7 +993,7 @@ export const PromoFeatureAdScreen: React.FC<PromoFeatureAdScreenProps> = ({
                     <span>Daily Quests, Mailbox &amp; Tickets</span>
                   </div>
                   <div className="text-[11px] font-bold text-slate-300 mt-0.5">
-                    Earn extra Infinity Tickets, Gems &amp; Vault Orichalcum
+                    Earn extra Infinity Tickets, Gems &amp; Ready Orichalcum
                   </div>
                 </div>
                 <TicketIcon className="w-6 h-6 shrink-0" />
@@ -1007,29 +1007,29 @@ export const PromoFeatureAdScreen: React.FC<PromoFeatureAdScreenProps> = ({
               {[
                 {
                   step: 0,
-                  title: '1. Harvest Vault',
-                  desc: 'All Ori enters Vault · 1/14 daily vesting · Age cap up to 800/day',
-                  val: `${state.profile.orichalcumVaultBatches.reduce((a, b) => a + b.remainingAmount, 0).toLocaleString()} Ori`,
+                  title: '1. Direct Orichalcum Income',
+                  desc: 'All Ori from Battles, Arena, Roulette & Quests is instantly usable',
+                  val: `${state.profile.orichalcumReady.toLocaleString()} Ori`,
                   icon: <OrichalcumIcon className="w-5 h-5" />,
                 },
                 {
                   step: 1,
                   title: '2. Ready Balance',
-                  desc: `Vested daily · Rate ${ORI_PER_USD.toLocaleString()} Ori = $1 USD`,
+                  desc: `Instant exchange · Rate ${ORI_PER_USD.toLocaleString()} Ori = $1 USD`,
                   val: `${state.profile.orichalcumReady.toLocaleString()} Ori`,
                   icon: <Unlock className="w-4 h-4 text-sky-300" />,
                 },
                 {
                   step: 2,
-                  title: '3. Earner Pass',
+                  title: '3. SlimePass',
                   desc: `Simulated $${EARNER_PASS_PRICE_USD} unlock enables Ready Ori Exchange`,
                   val: state.profile.hasEarnerPass ? 'ACTIVE' : 'LOCKED',
                   icon: <Check className="w-4 h-4 text-emerald-300" />,
                 },
                 {
                   step: 3,
-                  title: '4. USD Balance & Friday Batch',
-                  desc: 'Min $5 exchange · 5% fee · Queued — Friday batch',
+                  title: '4. Direct USD WD & Friday Batch',
+                  desc: 'Min $5 (25,000 Ori) · 5% fee · Queued — Friday batch',
                   val: `$${state.profile.usdBalance.toFixed(2)}`,
                   icon: <span className="font-sans font-black text-emerald-300">$</span>,
                 },

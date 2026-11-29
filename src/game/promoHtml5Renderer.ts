@@ -15,7 +15,7 @@ import {
   isBattleUpgradeMaxed,
   isBossEnemyVariant,
 } from './battleEngine';
-import { ORI_PER_USD, getAccountAgeDays, getDailyUnlockCap, getTotalVaultOrichalcum } from './economy';
+import { MIN_EXCHANGE_ORI, ORI_PER_USD } from './economy';
 import { ENEMY_SPRITE_META, clampEnemyToPerimeterLane, drawEnemySpriteOnCanvas } from './enemySprites';
 import type { PromoDirectorState } from './promoDirector';
 import { SLIME_MAP, getEffectiveSlimeEffect } from './slimeCatalog';
@@ -729,20 +729,19 @@ function renderLobbyIntro(
   ctx.fillText('x1', ctaX + 259, ctaY + 43 + (pressing ? 3 : 0));
   ctx.restore();
 
-  // Bottom bar: SHOP | EXCHANGE | MARKET
+  // Bottom bar: SHOP | EXCHANGE
   drawPixelPanel(ctx, 18, 846, w - 36, 78, 'rgba(15, 19, 56, 0.92)', 'rgba(100, 116, 196, 0.6)', 18, 4);
   const navLabels = [
     { label: 'SHOP', col: '#0ea5e9' },
     { label: 'EXCHANGE', col: '#a855f7' },
-    { label: 'MARKET', col: '#10b981' },
   ];
   navLabels.forEach((n, idx) => {
-    const bx = 30 + idx * 162;
-    drawPixelPanel(ctx, bx, 858, 152, 54, 'rgba(15, 23, 42, 0.72)', n.col, 12, 0);
+    const bx = 30 + idx * 246;
+    drawPixelPanel(ctx, bx, 858, 234, 54, 'rgba(15, 23, 42, 0.72)', n.col, 12, 0);
     ctx.fillStyle = '#ffffff';
     ctx.font = "900 15px Nunito, system-ui, sans-serif";
     ctx.textAlign = 'center';
-    ctx.fillText(n.label, bx + 76, 891);
+    ctx.fillText(n.label, bx + 117, 891);
   });
 
   if (t >= 1.5 && t <= 2.75) {
@@ -1339,12 +1338,9 @@ function renderP2EVaultShowcase(
   director?: PromoDirectorState,
 ): void {
   const profile = director?.profile;
-  const vaultAmt = profile ? getTotalVaultOrichalcum(profile) : 400;
-  const readyAmt = profile ? profile.orichalcumReady : 50000;
+  const readyAmt = profile ? profile.orichalcumReady : MIN_EXCHANGE_ORI;
   const usdVal = profile ? profile.usdBalance : 50;
   const hasPass = profile ? profile.hasEarnerPass : true;
-  const ageDays = profile ? getAccountAgeDays(profile.accountCreatedAtMs) : 75;
-  const cap = getDailyUnlockCap(ageDays);
 
   const bg = ctx.createLinearGradient(0, 0, 0, h);
   bg.addColorStop(0, '#3b0764');
@@ -1360,68 +1356,63 @@ function renderP2EVaultShowcase(
   ctx.textAlign = 'left';
   ctx.fillText('Operator Exchange', 24, 39);
 
-  // 3 Top Balance Cards
-  const cw = (w - 48) / 3;
+  // 2 Top Balance Cards
+  const cw = (w - 38) / 2;
   const cards = [
-    { label: 'HARVEST VAULT', val: vaultAmt.toLocaleString(), col: '#c084fc' },
-    { label: 'READY BALANCE', val: readyAmt.toLocaleString(), col: '#38bdf8' },
-    { label: 'USD BALANCE', val: `$${usdVal.toFixed(2)}`, col: '#34d399' },
+    { label: 'READY ORICHALCUM', val: readyAmt.toLocaleString(), col: '#c084fc' },
+    { label: 'TOTAL WD (USD)', val: `$${usdVal.toFixed(2)}`, col: '#34d399' },
   ];
   cards.forEach((cd, idx) => {
     const cx = 14 + idx * (cw + 10);
     drawPixelPanel(ctx, cx, 84, cw, 110, 'rgba(30, 41, 59, 0.9)', cd.col, 14, 4);
     ctx.fillStyle = cd.col;
-    ctx.font = "900 10px Nunito, system-ui, sans-serif";
+    ctx.font = "900 11px Nunito, system-ui, sans-serif";
     ctx.textAlign = 'left';
-    ctx.fillText(cd.label, cx + 12, 108);
+    ctx.fillText(cd.label, cx + 14, 110);
     ctx.fillStyle = '#ffffff';
-    ctx.font = "900 22px Nunito, system-ui, sans-serif";
-    ctx.fillText(cd.val, cx + 12, 148);
+    ctx.font = "900 26px Nunito, system-ui, sans-serif";
+    ctx.fillText(cd.val, cx + 14, 152);
   });
 
-  // Daily Unlock Cap Card
+  // Direct Income & Earner Pass Card
   drawPixelPanel(ctx, 14, 214, w - 28, 165, 'rgba(30, 41, 59, 0.9)', '#475569', 16, 4);
-  ctx.fillStyle = '#fde047';
-  ctx.font = "900 12px Nunito, system-ui, sans-serif";
-  ctx.fillText(`ACCOUNT AGE: DAY ${ageDays}`, 30, 242);
-  ctx.fillStyle = '#ffffff';
-  ctx.font = "900 17px Nunito, system-ui, sans-serif";
-  ctx.fillText("Today's Vault → Ready Unlock Progress", 30, 268);
-
-  drawGlossButton(ctx, 30, 286, 178, 36, hasPass ? 'emerald' : 'rose');
-  ctx.fillStyle = '#ffffff';
-  ctx.font = "900 12px Nunito, system-ui, sans-serif";
-  ctx.textAlign = 'center';
-  ctx.fillText(hasPass ? 'Earner Pass: ACTIVE' : 'Unlock Pass ($1)', 119, 309);
-
-  ctx.fillStyle = '#020617';
-  ctx.fillRect(30, 342, w - 60, 14);
   ctx.fillStyle = '#38bdf8';
-  ctx.fillRect(32, 344, (w - 64) * clamp01(cap > 0 ? 0.75 : 0), 10);
+  ctx.font = "900 12px Nunito, system-ui, sans-serif";
+  ctx.textAlign = 'left';
+  ctx.fillText('DIRECT ORICHALCUM INCOME', 30, 244);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = "900 18px Nunito, system-ui, sans-serif";
+  ctx.fillText('Instant Exchange Ready — No Vault Lock', 30, 274);
 
-  // Exchange Card
+  drawGlossButton(ctx, 30, 298, 200, 38, hasPass ? 'emerald' : 'rose');
+  ctx.fillStyle = '#ffffff';
+  ctx.font = "900 13px Nunito, system-ui, sans-serif";
+  ctx.textAlign = 'center';
+  ctx.fillText(hasPass ? 'SlimePass: ACTIVE' : 'Unlock SlimePass ($1)', 130, 322);
+
+  // Unified Direct Withdraw Card
   drawPixelPanel(ctx, 14, 400, w - 28, 224, 'rgba(30, 41, 59, 0.9)', 'rgba(192, 132, 252, 0.45)', 16, 4);
   ctx.fillStyle = '#ffffff';
   ctx.font = "900 18px Nunito, system-ui, sans-serif";
   ctx.textAlign = 'left';
-  ctx.fillText('Exchange Ready Ori', 30, 434);
-  ctx.fillStyle = '#d8b4fe';
+  ctx.fillText('Withdraw ORI to USD', 30, 434);
+  ctx.fillStyle = '#34d399';
   ctx.textAlign = 'right';
-  ctx.font = "800 13px Nunito, system-ui, sans-serif";
-  ctx.fillText(`${ORI_PER_USD.toLocaleString()} Ori = $1`, w - 30, 434);
+  ctx.font = "800 12px Nunito, system-ui, sans-serif";
+  ctx.fillText(`${ORI_PER_USD.toLocaleString()} Ori = $1 · 5% Fee`, w - 30, 434);
 
   drawPixelPanel(ctx, 30, 464, w - 60, 48, '#020617', '#475569', 10, 0);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
   ctx.font = "900 18px Nunito, system-ui, sans-serif";
-  ctx.fillText('50000', 46, 495);
+  ctx.fillText(String(MIN_EXCHANGE_ORI), 46, 495);
 
   const pressEx = director?.pointerTarget.kind === 'exchange-submit' && director.pressing;
-  drawGlossButton(ctx, 30, 540, w - 60, 56, 'purple', pressEx);
+  drawGlossButton(ctx, 30, 540, w - 60, 56, 'emerald', pressEx);
   ctx.fillStyle = '#ffffff';
   ctx.font = "900 17px Nunito, system-ui, sans-serif";
   ctx.textAlign = 'center';
-  ctx.fillText(hasPass ? 'Exchange for $5.00' : 'Locked — Buy $1 Earner Pass', w * 0.5, 574 + (pressEx ? 3 : 0));
+  ctx.fillText(hasPass ? 'Withdraw $4.75 USD (Friday)' : 'Locked — Buy $1 SlimePass', w * 0.5, 574 + (pressEx ? 3 : 0));
 
   if (assets.logo.complete && assets.logo.naturalWidth > 0) {
     const logoW = 190;

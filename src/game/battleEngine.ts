@@ -1434,7 +1434,7 @@ export function stepBattleSimulation(
     return { ...slot, progress: nextProgress };
   });
 
-  // 3. Move enemies along the perimeter path; deduct hearts IMMEDIATELY on path completion (leak)
+  // 3. Move enemies continuously around the perimeter path (no mid-round leak damage before timer ends)
   const survivingEnemies: DarkSlimeEnemy[] = [];
   for (const enemy of enemies) {
     enemy.hitFlashTimer = Math.max(0, enemy.hitFlashTimer - clampedDt);
@@ -1477,24 +1477,9 @@ export function stepBattleSimulation(
         : enemy.shockTimer > 0 || enemy.slowTimer > 0
           ? 0.55
           : 1;
-    const nextDist = enemy.pathDist + enemy.speed * moveFactor * clampedDt;
-
+    let nextDist = enemy.pathDist + enemy.speed * moveFactor * clampedDt;
     if (nextDist >= PERIMETER_LENGTH) {
-      const isBoss = isBossEnemyVariant(enemy.variant);
-      const leakCost = isBoss ? 3 : 1;
-      const actualLost = Math.min(hearts, leakCost);
-      hearts = Math.max(0, hearts - leakCost);
-      events.heartsLost += actualLost;
-      floatingBubbles.push({
-        id: `bub_leak_${seq++}`,
-        x: Math.max(0.8, Math.min(GRID_COLS - 0.8, enemy.x)),
-        y: Math.max(0.6, Math.min(GRID_ROWS - 0.2, enemy.y)),
-        text: isBoss ? `-${actualLost} ♥ BOSS ESCAPED!` : `-${actualLost} ♥ LEAK!`,
-        color: '#fb7185',
-        ttl: 1.3,
-        maxTtl: 1.3,
-      });
-      continue;
+      nextDist = nextDist % PERIMETER_LENGTH;
     }
 
     enemy.pathDist = nextDist;
@@ -1731,39 +1716,68 @@ export function stepBattleSimulation(
   const finalEnemies = Array.from(enemyMap.values());
   const finalProjectiles = activeProjectiles;
 
-  // 6. Round progression (hearts are NEVER deducted at round end — only on leak)
+  // 6. Round progression (heart damage is dealt ONLY when round timer expires from remaining slimes)
   if (hearts > 0) {
     const fastCleared = enemiesRemainingInWave === 0 && finalEnemies.length === 0;
     const timerExpired = roundTimer <= 0;
     if (fastCleared || timerExpired) {
-      const clearedRound = round;
-      const roundBonus = getRoundClearBonusGold(
-        clearedRound,
-        prev.upgrades.goldLevel,
-        prev.operatorGoldBonusPct ?? 0,
-      );
-      round += 1;
-      roundTimer = prev.roundDuration;
-      enemiesRemainingInWave = enemiesRemainingInWave + getWaveEnemyCount(round);
-      bossSpawnedThisRound = false;
-      spawnTimer = 0.55;
-      events.roundCleared = true;
-      events.fastCleared = fastCleared;
-      gold += roundBonus;
-      const isNextBossRound = round % 10 === 0;
-      floatingBubbles.push({
-        id: `bub_${seq++}`,
-        x: 4.0,
-        y: 1.6,
-        text: isNextBossRound
-          ? `BOSS ROUND ${round}! +${roundBonus}G`
-          : fastCleared
-            ? `FAST CLEAR! RD ${round} +${roundBonus}G`
-            : `ROUND ${round}! +${roundBonus}G`,
-        color: isNextBossRound ? '#fda4af' : fastCleared ? '#86efac' : '#fef08a',
-        ttl: isNextBossRound ? 1.9 : 1.5,
-        maxTtl: isNextBossRound ? 1.9 : 1.5,
-      });
+      if (!fastCleared && timerExpired) {
+        let remainingPenalty = enemiesRemainingInWave;
+        const remainingCount = enemiesRemainingInWave + finalEnemies.length;
+        for (const e of finalEnemies) {
+          remainingPenalty += isBossEnemyVariant(e.variant) ? 3 : 1;
+        }
+        const actualLost = Math.min(hearts, remainingPenalty);
+        hearts = Math.max(0, hearts - remainingPenalty);
+        events.heartsLost += actualLost;
+        if (actualLost > 0) {
+          floatingBubbles.push({
+            id: `bub_timeup_${seq++}`,
+            x: 4.0,
+            y: 0.9,
+            text: `TIME UP! -${actualLost} ♥ (${remainingCount} LEFT)`,
+            color: '#fb7185',
+            ttl: 1.85,
+            maxTtl: 1.85,
+          });
+        }
+        // Clear expired wave slimes once their timeout penalty has been applied
+        finalEnemies.length = 0;
+        enemiesRemainingInWave = 0;
+      }
+
+      if (hearts > 0) {
+        const clearedRound = round;
+        const roundBonus = getRoundClearBonusGold(
+          clearedRound,
+          prev.upgrades.goldLevel,
+          prev.operatorGoldBonusPct ?? 0,
+        );
+        round += 1;
+        roundTimer = prev.roundDuration;
+        enemiesRemainingInWave = getWaveEnemyCount(round);
+        bossSpawnedThisRound = false;
+        spawnTimer = 0.55;
+        events.roundCleared = true;
+        events.fastCleared = fastCleared;
+        gold += roundBonus;
+        const isNextBossRound = round % 10 === 0;
+        floatingBubbles.push({
+          id: `bub_${seq++}`,
+          x: 4.0,
+          y: 1.8,
+          text: isNextBossRound
+            ? `BOSS ROUND ${round}! +${roundBonus}G`
+            : fastCleared
+              ? `FAST CLEAR! RD ${round} +${roundBonus}G`
+              : `ROUND ${round}! +${roundBonus}G`,
+          color: isNextBossRound ? '#fda4af' : fastCleared ? '#86efac' : '#fef08a',
+          ttl: isNextBossRound ? 1.9 : 1.5,
+          maxTtl: isNextBossRound ? 1.9 : 1.5,
+        });
+      } else {
+        roundTimer = 0;
+      }
     }
   } else {
     roundTimer = Math.max(0, roundTimer);

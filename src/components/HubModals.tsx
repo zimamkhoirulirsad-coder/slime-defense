@@ -1,31 +1,30 @@
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
 import {
   Bell,
+  Check,
+  Copy,
   Crosshair,
-  Download,
   FastForward,
   Gauge,
-  Keyboard,
+  Lock,
+  LogOut,
   Mail,
-  PauseCircle,
-  RotateCcw,
   Settings,
+  ShieldCheck,
   Sparkles,
-  Upload,
   Volume2,
   VolumeX,
+  Wallet,
   X,
-  Zap,
 } from 'lucide-react';
 import {
   INITIAL_ANNOUNCEMENTS,
   OPERATOR_BUFF_MAX_LEVEL,
-  getTotalVaultOrichalcum,
 } from '../game/economy';
 import { ELEMENT_META, RARITY_META, SLIME_CATALOG, SLIME_MAP } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
-import { createDefaultSettings, migrateSavedProfile } from '../game/storage';
-import type { PlayerProfile } from '../game/types';
+import type { PlayerProfile, WalletSession } from '../game/types';
+import { getChainLabel, shortenWalletAddress } from '../game/walletClient';
 import { SubScreenHeader } from './ShopExchangeMarket';
 import { GemIcon, OrichalcumIcon, SlimeSprite, TicketIcon } from './SlimeSprite';
 
@@ -90,15 +89,30 @@ export const QuestsScreen: React.FC<{
 
 export const ProfileScreen: React.FC<{
   profile: PlayerProfile;
+  walletSession: WalletSession | null;
   onUpdateProfile: (next: PlayerProfile) => void;
+  onDisconnectWallet: () => void;
   onBack: () => void;
-}> = ({ profile, onUpdateProfile, onBack }) => {
+}> = ({ profile, walletSession, onUpdateProfile, onDisconnectWallet, onBack }) => {
   const [nameDraft, setNameDraft] = useState(profile.nickname);
   const [savedFlag, setSavedFlag] = useState(false);
+  const [copiedAddr, setCopiedAddr] = useState(false);
+
+  const handleCopyAddress = async () => {
+    const addr = walletSession?.address ?? profile.walletAddress;
+    if (!addr) return;
+    try {
+      await navigator.clipboard.writeText(addr);
+      soundFx.playPop();
+      setCopiedAddr(true);
+      setTimeout(() => setCopiedAddr(false), 1800);
+    } catch {
+      soundFx.playError();
+    }
+  };
 
   const ownedSlimes = SLIME_CATALOG.filter((s) => Boolean(profile.ownedSlimes[s.id]));
-  const avatarDef = SLIME_MAP[profile.avatarSlimeId] ?? SLIME_MAP.cinder_pop;
-  const vaultTotal = getTotalVaultOrichalcum(profile);
+  const avatarDef = SLIME_MAP[profile.avatarSlimeId] ?? SLIME_MAP.ember_pup;
 
   const handleSaveName = (e: React.FormEvent) => {
     e.preventDefault();
@@ -145,6 +159,68 @@ export const ProfileScreen: React.FC<{
           </div>
         </section>
 
+        {/* Connected P2E Wallet */}
+        <section className="rounded-3xl bg-slate-800/85 border border-emerald-400/40 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-start gap-3 min-w-0">
+            <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0">
+              <Wallet className="w-5 h-5 text-emerald-300" />
+            </div>
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="text-xs font-black uppercase tracking-wider text-emerald-300">
+                  {walletSession?.providerName ?? 'Connected P2E Wallet'}
+                </span>
+                {walletSession && (
+                  <span className="px-2 py-0.5 rounded bg-slate-950 border border-slate-700 text-[10px] font-black text-sky-300">
+                    {getChainLabel(walletSession.chainId)}
+                  </span>
+                )}
+              </div>
+              <div className="text-sm font-black text-white font-mono mt-0.5 break-all">
+                {walletSession?.address ?? profile.walletAddress ?? 'Not Connected'}
+              </div>
+              <div className="text-[11px] font-semibold text-slate-400 mt-0.5">
+                {walletSession?.address
+                  ? `Verified signature (${shortenWalletAddress(walletSession.address)})`
+                  : 'Connect a wallet to bind P2E payouts'}
+              </div>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 shrink-0">
+            {(walletSession?.address || profile.walletAddress) && (
+              <button
+                type="button"
+                onClick={handleCopyAddress}
+                className="px-3 py-2 rounded-xl bg-slate-900 hover:bg-slate-700 border border-slate-600 text-xs font-black text-slate-200 flex items-center gap-1.5 cursor-pointer"
+              >
+                {copiedAddr ? (
+                  <>
+                    <Check className="w-3.5 h-3.5 text-emerald-300" />
+                    <span>Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-3.5 h-3.5" />
+                    <span>Copy</span>
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onDisconnectWallet();
+              }}
+              className="px-3.5 py-2 rounded-xl bg-rose-600/85 hover:bg-rose-500 border border-rose-300/40 text-xs font-black text-white flex items-center gap-1.5 cursor-pointer"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              <span>Disconnect</span>
+            </button>
+          </div>
+        </section>
+
         {/* Battle Records */}
         <section className="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div className="rounded-2xl bg-slate-800/80 border border-slate-700 p-4 text-center">
@@ -177,7 +253,7 @@ export const ProfileScreen: React.FC<{
         <section className="rounded-3xl bg-slate-800/85 border border-purple-400/35 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h2 className="font-display text-lg font-bold text-purple-200">
-              Active Operator Buffs &amp; Vault
+              Active Operator Buffs &amp; Balance
             </h2>
             <span
               className={`px-2.5 py-0.5 rounded-md text-xs font-black ${
@@ -186,7 +262,7 @@ export const ProfileScreen: React.FC<{
                   : 'bg-slate-900 border border-slate-700 text-slate-400'
               }`}
             >
-              {profile.hasEarnerPass ? 'Earner Pass Active' : 'Earner Pass Locked'}
+              {profile.hasEarnerPass ? 'SlimePass Active' : 'SlimePass Locked'}
             </span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 tabular-nums">
@@ -209,12 +285,12 @@ export const ProfileScreen: React.FC<{
               </div>
             </div>
             <div className="rounded-2xl bg-slate-950/75 border border-purple-400/30 p-3.5">
-              <div className="text-xs font-bold text-slate-400">Harvest Vault / Ready</div>
+              <div className="text-xs font-bold text-slate-400">Ready Orichalcum</div>
               <div className="font-display text-xl font-bold text-purple-200 mt-0.5">
-                {vaultTotal.toLocaleString()} / {profile.orichalcumReady.toLocaleString()}
+                {profile.orichalcumReady.toLocaleString()} Ori
               </div>
               <div className="text-[11px] font-bold text-slate-400 mt-0.5">
-                USD Balance: ${profile.usdBalance.toFixed(2)}
+                Total WD: ${profile.usdBalance.toFixed(2)} USD
               </div>
             </div>
           </div>
@@ -280,73 +356,19 @@ export const LobbyModalOverlay: React.FC<{
   profile: PlayerProfile;
   onUpdateProfile: (next: PlayerProfile) => void;
   onClaimMail: (mailId: string) => void;
-  onResetSave: () => void;
   onClose: () => void;
-}> = ({ modal, profile, onUpdateProfile, onClaimMail, onResetSave, onClose }) => {
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [settingsTab, setSettingsTab] = useState<'gameplay' | 'audio' | 'data'>('gameplay');
-  const [dataNotice, setDataNotice] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
-  const importInputRef = useRef<HTMLInputElement | null>(null);
+}> = ({ modal, profile, onUpdateProfile, onClaimMail, onClose }) => {
+  const [settingsTab, setSettingsTab] = useState<'gameplay' | 'audio'>('gameplay');
+  const [bpNotice, setBpNotice] = useState<string | null>(null);
 
-  const toggleSetting = (
-    key:
-      | 'reducedMotion'
-      | 'showDamageNumbers'
-      | 'showRangeRing'
-      | 'autoSelectSummoned'
-      | 'autoPauseOnBlur'
-      | 'lowFxMode',
-  ) => {
+  const toggleSetting = (key: 'showDamageNumbers' | 'showRangeRing' | 'lowFxMode') => {
+    setBpNotice(null);
     const nextVal = !profile.settings[key];
     soundFx.playToggle(nextVal);
     onUpdateProfile({
       ...profile,
       settings: { ...profile.settings, [key]: nextVal },
     });
-  };
-
-  const handleExportSave = () => {
-    try {
-      const payload = JSON.stringify(profile, null, 2);
-      const blob = new Blob([payload], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `slime_defense_save_${new Date().toISOString().slice(0, 10)}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      soundFx.playWin();
-      setDataNotice({ kind: 'ok', text: 'Save backup JSON downloaded.' });
-    } catch {
-      soundFx.playError();
-      setDataNotice({ kind: 'err', text: 'Could not create save backup file.' });
-    }
-  };
-
-  const handleImportFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    try {
-      const text = await file.text();
-      const parsed = JSON.parse(text) as unknown;
-      if (!parsed || typeof parsed !== 'object' || !('ownedSlimes' in parsed)) {
-        soundFx.playError();
-        setDataNotice({ kind: 'err', text: 'Invalid Slime Defense backup JSON.' });
-        return;
-      }
-      const migrated = migrateSavedProfile(parsed, Date.now()).profile;
-      soundFx.enabled = migrated.settings.sfxEnabled;
-      soundFx.volume = (migrated.settings.sfxVolume ?? 85) / 100;
-      soundFx.playWin();
-      onUpdateProfile(migrated);
-      setDataNotice({ kind: 'ok', text: `Restored save for ${migrated.nickname} (Best Rd ${migrated.bestRound}).` });
-    } catch {
-      soundFx.playError();
-      setDataNotice({ kind: 'err', text: 'Failed to read JSON backup file.' });
-    }
   };
 
   return (
@@ -434,13 +456,12 @@ export const LobbyModalOverlay: React.FC<{
             <div
               role="tablist"
               aria-label="Settings Categories"
-              className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-700/80"
+              className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-700/80"
             >
               {(
                 [
                   { id: 'gameplay', label: 'Gameplay' },
                   { id: 'audio', label: 'Audio & GFX' },
-                  { id: 'data', label: 'Save Data' },
                 ] as const
               ).map((tab) => {
                 const active = settingsTab === tab.id;
@@ -454,7 +475,7 @@ export const LobbyModalOverlay: React.FC<{
                       soundFx.playTab();
                       setSettingsTab(tab.id);
                     }}
-                    className={`py-2 px-2 rounded-xl text-xs font-black cursor-pointer ${
+                    className={`py-2 px-3 rounded-xl text-xs font-black cursor-pointer ${
                       active
                         ? 'bg-indigo-600 text-white shadow'
                         : 'bg-transparent text-slate-400 hover:text-white'
@@ -468,40 +489,106 @@ export const LobbyModalOverlay: React.FC<{
 
             {settingsTab === 'gameplay' && (
               <div className="space-y-2.5">
-                {/* Default Battle Speed */}
+                {!profile.hasEarnerPass && (
+                  <div className="rounded-2xl bg-amber-950/45 border border-amber-400/35 px-3.5 py-2.5 flex items-center gap-2.5 text-xs text-amber-200">
+                    <ShieldCheck className="w-4 h-4 text-amber-300 shrink-0" />
+                    <span className="font-semibold">
+                      <strong className="font-black">SlimePass</strong> required to unlock ×2 Battle Speed.
+                    </span>
+                  </div>
+                )}
+
+                {bpNotice && (
+                  <div
+                    role="alert"
+                    className="rounded-xl bg-rose-950/75 border border-rose-400/50 px-3 py-2 text-xs font-bold text-rose-200"
+                  >
+                    {bpNotice}
+                  </div>
+                )}
+
+                {/* Default Battle Speed (x2 requires SlimePass) */}
                 <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <FastForward className="w-5 h-5 text-amber-300 shrink-0" />
-                    <div>
-                      <div className="text-sm font-extrabold text-white">Default Battle Speed</div>
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5 flex-wrap">
+                        <span className="text-sm font-extrabold text-white">Default Battle Speed</span>
+                        <span className="px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-[10px] font-black text-amber-200">
+                          ×2 SlimePass
+                        </span>
+                      </div>
                       <div className="text-[11px] font-semibold text-slate-400">
-                        Starting wave pace on Infinity entry
+                        {profile.hasEarnerPass
+                          ? 'Starting wave pace on Infinity entry'
+                          : '×2 speed requires SlimePass'}
                       </div>
                     </div>
                   </div>
                   <div className="flex items-center gap-1 bg-slate-950 p-1 rounded-xl border border-slate-700 shrink-0">
-                    {([1, 2] as const).map((spd) => (
-                      <button
-                        key={spd}
-                        type="button"
-                        onClick={() => {
-                          soundFx.playSpeedToggle(spd);
-                          onUpdateProfile({
-                            ...profile,
-                            settings: { ...profile.settings, defaultBattleSpeed: spd },
-                          });
-                        }}
-                        className={`px-2.5 py-1 rounded-lg text-xs font-black cursor-pointer tabular-nums ${
-                          profile.settings.defaultBattleSpeed === spd
-                            ? 'bg-amber-400 text-amber-950'
-                            : 'text-slate-400 hover:text-white'
-                        }`}
-                      >
-                        ×{spd}
-                      </button>
-                    ))}
+                    {([1, 2] as const).map((spd) => {
+                      const locked = spd === 2 && !profile.hasEarnerPass;
+                      const active =
+                        spd === 1
+                          ? !profile.hasEarnerPass || profile.settings.defaultBattleSpeed === 1
+                          : profile.hasEarnerPass && profile.settings.defaultBattleSpeed === 2;
+                      return (
+                        <button
+                          key={spd}
+                          type="button"
+                          aria-label={locked ? 'Battle Speed x2 (Requires SlimePass)' : `Battle Speed x${spd}`}
+                          onClick={() => {
+                            if (locked) {
+                              soundFx.playError();
+                              setBpNotice('SlimePass required to activate ×2 Battle Speed. Unlock in Slime Shop.');
+                              return;
+                            }
+                            setBpNotice(null);
+                            soundFx.playSpeedToggle(spd);
+                            onUpdateProfile({
+                              ...profile,
+                              settings: { ...profile.settings, defaultBattleSpeed: spd },
+                            });
+                          }}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-black flex items-center gap-1 tabular-nums ${
+                            locked
+                              ? 'text-slate-500 bg-slate-900/80 cursor-not-allowed'
+                              : active
+                                ? 'bg-amber-400 text-amber-950 cursor-pointer'
+                                : 'text-slate-400 hover:text-white cursor-pointer'
+                          }`}
+                        >
+                          {locked && <Lock className="w-3 h-3 shrink-0" />}
+                          <span>×{spd}</span>
+                        </button>
+                      );
+                    })}
                   </div>
                 </div>
+
+                {/* Range Ring (Free) */}
+                <button
+                  type="button"
+                  onClick={() => toggleSetting('showRangeRing')}
+                  className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3 cursor-pointer text-left"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Crosshair className="w-5 h-5 text-emerald-300 shrink-0" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-extrabold text-white">Slime Range Ring</div>
+                      <div className="text-[11px] font-semibold text-slate-400">
+                        Outline shooting radius when tapping a Guardian
+                      </div>
+                    </div>
+                  </div>
+                  <span
+                    className={`text-xs font-black shrink-0 ${
+                      profile.settings.showRangeRing ? 'text-emerald-300' : 'text-slate-400'
+                    }`}
+                  >
+                    {profile.settings.showRangeRing ? 'ON' : 'OFF'}
+                  </span>
+                </button>
 
                 {/* Floating Combat Text */}
                 <button
@@ -524,78 +611,6 @@ export const LobbyModalOverlay: React.FC<{
                     }`}
                   >
                     {profile.settings.showDamageNumbers ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-
-                {/* Range Ring */}
-                <button
-                  type="button"
-                  onClick={() => toggleSetting('showRangeRing')}
-                  className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3 cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Crosshair className="w-5 h-5 text-emerald-300 shrink-0" />
-                    <div>
-                      <div className="text-sm font-extrabold text-white">Slime Range Ring</div>
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        Outline shooting radius when tapping a Guardian
-                      </div>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-xs font-black shrink-0 ${
-                      profile.settings.showRangeRing ? 'text-emerald-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {profile.settings.showRangeRing ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-
-                {/* Auto-Select Summoned */}
-                <button
-                  type="button"
-                  onClick={() => toggleSetting('autoSelectSummoned')}
-                  className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3 cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Zap className="w-5 h-5 text-purple-300 shrink-0" />
-                    <div>
-                      <div className="text-sm font-extrabold text-white">Auto-Inspect Summoned</div>
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        Highlight newly summoned slimes automatically
-                      </div>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-xs font-black shrink-0 ${
-                      profile.settings.autoSelectSummoned ? 'text-emerald-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {profile.settings.autoSelectSummoned ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-
-                {/* Auto-Pause on Tab Switch */}
-                <button
-                  type="button"
-                  onClick={() => toggleSetting('autoPauseOnBlur')}
-                  className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3 cursor-pointer text-left"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <PauseCircle className="w-5 h-5 text-rose-300 shrink-0" />
-                    <div>
-                      <div className="text-sm font-extrabold text-white">Auto-Pause Tab Switch</div>
-                      <div className="text-[11px] font-semibold text-slate-400">
-                        Pause active Infinity run when switching tabs
-                      </div>
-                    </div>
-                  </div>
-                  <span
-                    className={`text-xs font-black shrink-0 ${
-                      profile.settings.autoPauseOnBlur ? 'text-emerald-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {profile.settings.autoPauseOnBlur ? 'ON' : 'OFF'}
                   </span>
                 </button>
               </div>
@@ -672,27 +687,6 @@ export const LobbyModalOverlay: React.FC<{
                   />
                 </div>
 
-                {/* Reduced Lobby Bounce */}
-                <button
-                  type="button"
-                  onClick={() => toggleSetting('reducedMotion')}
-                  className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3 cursor-pointer text-left"
-                >
-                  <div>
-                    <div className="text-sm font-extrabold text-white">Reduced Lobby Bounce</div>
-                    <div className="text-[11px] font-semibold text-slate-400">
-                      Keep lobby guardian slimes stationary
-                    </div>
-                  </div>
-                  <span
-                    className={`text-xs font-black shrink-0 ${
-                      profile.settings.reducedMotion ? 'text-emerald-300' : 'text-slate-400'
-                    }`}
-                  >
-                    {profile.settings.reducedMotion ? 'ON' : 'OFF'}
-                  </span>
-                </button>
-
                 {/* Battery Saver / Low VFX */}
                 <button
                   type="button"
@@ -716,149 +710,6 @@ export const LobbyModalOverlay: React.FC<{
                     {profile.settings.lowFxMode ? 'ON' : 'OFF'}
                   </span>
                 </button>
-              </div>
-            )}
-
-            {settingsTab === 'data' && (
-              <div className="space-y-2.5">
-                {/* Save Summary */}
-                <div className="rounded-2xl bg-slate-950/80 border border-slate-700 p-3 grid grid-cols-3 gap-2 text-center tabular-nums">
-                  <div>
-                    <div className="text-[10px] font-bold text-slate-400">Best Round</div>
-                    <div className="text-sm font-black text-amber-300">{profile.bestRound}</div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-bold text-slate-400">Slimes</div>
-                    <div className="text-sm font-black text-sky-300">
-                      {Object.keys(profile.ownedSlimes).length}/{SLIME_CATALOG.length}
-                    </div>
-                  </div>
-                  <div>
-                    <div className="text-[10px] font-bold text-slate-400">USD Bal</div>
-                    <div className="text-sm font-black text-emerald-300">
-                      ${profile.usdBalance.toFixed(2)}
-                    </div>
-                  </div>
-                </div>
-
-                {/* Export & Import Local Save JSON */}
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={handleExportSave}
-                    className="py-2.5 px-3 rounded-xl bg-sky-700/80 hover:bg-sky-600/85 border border-sky-400/50 text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Download className="w-4 h-4" />
-                    <span>Export Backup</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => importInputRef.current?.click()}
-                    className="py-2.5 px-3 rounded-xl bg-indigo-700/80 hover:bg-indigo-600/85 border border-indigo-400/50 text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                  >
-                    <Upload className="w-4 h-4" />
-                    <span>Import Backup</span>
-                  </button>
-                  <input
-                    ref={importInputRef}
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={handleImportFile}
-                    className="hidden"
-                  />
-                </div>
-
-                {dataNotice && (
-                  <div
-                    className={`rounded-xl px-3 py-2 text-xs font-bold border ${
-                      dataNotice.kind === 'ok'
-                        ? 'bg-emerald-950/75 border-emerald-400/50 text-emerald-200'
-                        : 'bg-rose-950/75 border-rose-400/50 text-rose-200'
-                    }`}
-                  >
-                    {dataNotice.text}
-                  </div>
-                )}
-
-                {/* Keyboard & Gesture Shortcuts */}
-                <div className="rounded-2xl bg-slate-800/85 border border-slate-700 p-3 space-y-1.5 text-[11px]">
-                  <div className="flex items-center gap-1.5 font-black text-slate-200">
-                    <Keyboard className="w-4 h-4 text-sky-300" />
-                    <span>Controls &amp; Shortcuts</span>
-                  </div>
-                  <div className="text-slate-300">
-                    • <strong className="text-white">Enter / Space</strong> (Lobby): Start Infinite Battle
-                  </div>
-                  <div className="text-slate-300">
-                    • <strong className="text-white">P / Esc</strong> (Battle): Pause or Resume
-                  </div>
-                  <div className="text-slate-300">
-                    • <strong className="text-white">Drag Slime</strong>: Move, 3× Merge, Mine, or Sell
-                  </div>
-                </div>
-
-                {/* Reset Settings Defaults (keeps save progress) */}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const defaults = createDefaultSettings();
-                    soundFx.enabled = defaults.sfxEnabled;
-                    soundFx.volume = defaults.sfxVolume / 100;
-                    soundFx.playToggle(true);
-                    onUpdateProfile({ ...profile, settings: defaults });
-                    setDataNotice({ kind: 'ok', text: 'Preferences restored to defaults.' });
-                  }}
-                  className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-black text-slate-200 cursor-pointer"
-                >
-                  Restore Default Preferences
-                </button>
-
-                {/* Full Local Save Reset */}
-                <div className="pt-1 border-t border-slate-800">
-                  {!confirmReset ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        setConfirmReset(true);
-                      }}
-                      className="w-full py-2.5 rounded-xl bg-rose-950/60 hover:bg-rose-900/70 border border-rose-500/40 text-xs font-black text-rose-200 flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <RotateCcw className="w-4 h-4" />
-                      <span>Reset Local Save Data</span>
-                    </button>
-                  ) : (
-                    <div className="rounded-xl bg-rose-950/80 border border-rose-400/60 p-3 text-center space-y-2">
-                      <p className="text-xs font-bold text-rose-100">
-                        Reset all currencies, slimes, and records?
-                      </p>
-                      <div className="flex gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundFx.playHurt();
-                            onResetSave();
-                            setConfirmReset(false);
-                            onClose();
-                          }}
-                          className="flex-1 py-2 rounded-lg bg-rose-600 text-xs font-black text-white cursor-pointer"
-                        >
-                          Confirm Reset
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            soundFx.playClick();
-                            setConfirmReset(false);
-                          }}
-                          className="flex-1 py-2 rounded-lg bg-slate-700 text-xs font-black text-white cursor-pointer"
-                        >
-                          Cancel
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
               </div>
             )}
           </div>

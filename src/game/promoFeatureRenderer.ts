@@ -155,10 +155,10 @@ export function renderPromoFeatureFrame(
   } else if (chapter.id === 'roster') {
     drawChapterHeader(ctx, w, state);
     const showcase = [
-      { id: 'cinder_pop', tag: 'Common', color: '#fb7185' },
-      { id: 'frost_blossom', tag: 'Rare', color: '#38bdf8' },
-      { id: 'sunny_hero', tag: 'Epic', color: '#facc15' },
-      { id: 'sprout_hop', tag: 'Nature', color: '#4ade80' },
+      { id: 'ember_pup', tag: 'Fire', color: '#fb7185' },
+      { id: 'frost_blossom', tag: 'Ice', color: '#38bdf8' },
+      { id: 'sunny_hero', tag: 'Lightning', color: '#facc15' },
+      { id: 'ember_pup', tag: '5★ Evo', color: '#f97316' },
     ];
     showcase.forEach((item, idx) => {
       const appear = clamp01((chapterLocalT - idx * 0.35) / 0.35);
@@ -324,7 +324,7 @@ export function renderPromoFeatureFrame(
     ctx.fillText(`ATK Lv.${state.battle.upgrades.atkLevel} · SPD Lv.${state.battle.upgrades.spdLevel} · GOLD Lv.${state.battle.upgrades.goldLevel}`, w * 0.5, 682);
     ctx.fillStyle = '#4ade80';
     ctx.font = "900 16px Nunito, system-ui, sans-serif";
-    ctx.fillText('IMMEDIATE HEART LEAK (-1 NORMAL / -3 BOSS)', w * 0.5, 728);
+    ctx.fillText('TIME-UP HEART DAMAGE (-1 NORMAL / -3 BOSS)', w * 0.5, 728);
   } else if (chapter.id === 'mine') {
     drawChapterHeader(ctx, w, state);
     for (let i = 0; i < 5; i++) {
@@ -471,7 +471,7 @@ export function renderPromoFeatureFrame(
   } else if (chapter.id === 'exchange') {
     drawChapterHeader(ctx, w, state);
     const steps = [
-      { label: '1. HARVEST VAULT', val: '1/14 Daily Vesting · Age Caps', active: state.exchangeStep >= 0 },
+      { label: '1. DIRECT ORI INCOME', val: 'Battles, Arena & Quests → Instant Ori', active: state.exchangeStep >= 0 },
       { label: '2. READY ORICHALCUM', val: `${ORI_PER_USD.toLocaleString()} Ori = $1 USD`, active: state.exchangeStep >= 1 },
       { label: '3. EARNER PASS', val: 'Unlocked ($1 Simulated Checkout)', active: state.exchangeStep >= 2 },
       { label: '4. USD CASHOUT', val: `$${state.profile.usdBalance.toFixed(2)} USD · Friday Batch`, active: state.exchangeStep >= 3 },

@@ -55,11 +55,8 @@ import {
 import { SLIME_CATALOG, SLIME_MAP, getEffectiveSlimeEffect } from './slimeCatalog';
 import { soundFx } from './sound';
 
-const DECK = ['cinder_pop', 'aqua_shell', 'sprout_hop'];
+const DECK = ['ember_pup', 'frost_blossom', 'sunny_hero'];
 const OWNED = {
-  cinder_pop: { slimeId: 'cinder_pop' },
-  aqua_shell: { slimeId: 'aqua_shell' },
-  sprout_hop: { slimeId: 'sprout_hop' },
   sunny_hero: { slimeId: 'sunny_hero' },
   frost_blossom: { slimeId: 'frost_blossom' },
   ember_pup: { slimeId: 'ember_pup' },
@@ -87,34 +84,28 @@ test('summon rarity weights shift at round 8+ and respect owned candidate pool',
   assert.deepEqual(w8, { Common: 100, Rare: 60, Epic: 35, Legendary: 18 });
 
   const fullCatalogIds = SLIME_CATALOG.map((s) => s.id);
-  // On Round 1 total weight = 195:
-  // [0..100) Common, [100..160) Rare, [160..185) Epic, [185..195) Legendary
-  const commonId = pickSummonSlimeId(1, fullCatalogIds, () => 0.1);
-  assert.equal(SLIME_MAP[commonId!].rarity, 'Common');
-
-  const rareId = pickSummonSlimeId(1, fullCatalogIds, () => 120 / 195);
+  // Catalog currently has Rare (60) and Epic (25 on Rd1 -> total 85; 35 on Rd8+ -> total 95)
+  const rareId = pickSummonSlimeId(1, fullCatalogIds, () => 0.1);
   assert.equal(SLIME_MAP[rareId!].rarity, 'Rare');
 
-  const epicId = pickSummonSlimeId(1, fullCatalogIds, () => 170 / 195);
+  const epicId = pickSummonSlimeId(1, fullCatalogIds, () => 70 / 85);
   assert.equal(SLIME_MAP[epicId!].rarity, 'Epic');
 
-  const legId = pickSummonSlimeId(1, fullCatalogIds, () => 190 / 195);
-  assert.equal(SLIME_MAP[legId!].rarity, 'Legendary');
-
-  // Round 8+ total weight = 213 (Epic 35, Legendary 18) -> empirical sampling reflects boost
-  let legRd1 = 0;
-  let legRd8 = 0;
-  const N = 2130;
+  // Round 8+ boosts Epic weight from 25/85 to 35/95
+  let epicRd1 = 0;
+  let epicRd8 = 0;
+  const N = 85 * 19;
   for (let i = 0; i < N; i++) {
     const r = (i + 0.5) / N;
-    if (SLIME_MAP[pickSummonSlimeId(1, fullCatalogIds, () => r)!].rarity === 'Legendary') legRd1++;
-    if (SLIME_MAP[pickSummonSlimeId(8, fullCatalogIds, () => r)!].rarity === 'Legendary') legRd8++;
+    if (SLIME_MAP[pickSummonSlimeId(1, fullCatalogIds, () => r)!].rarity === 'Epic') epicRd1++;
+    if (SLIME_MAP[pickSummonSlimeId(8, fullCatalogIds, () => r)!].rarity === 'Epic') epicRd8++;
   }
-  assert.ok(legRd8 > legRd1, `Expected more Legendaries on Rd 8+ (${legRd8}) vs Rd 1 (${legRd1})`);
+  assert.ok(epicRd8 > epicRd1, `Expected more Epics on Rd 8+ (${epicRd8}) vs Rd 1 (${epicRd1})`);
 
-  // If player only owns Common slimes, summon stays within owned pool
-  const onlyStarters = pickSummonSlimeId(10, DECK, () => 0.99);
-  assert.ok(onlyStarters && DECK.includes(onlyStarters));
+  // If player only owns Rare slimes, summon stays within owned pool
+  const onlyRare = ['ember_pup', 'frost_blossom'];
+  const picked = pickSummonSlimeId(10, onlyRare, () => 0.99);
+  assert.ok(picked && onlyRare.includes(picked));
 });
 
 test('3-stack merge requires 3x B1->B2, 3x B2->B3, 3x B3->B4, 3x B4->B5 and caps at 5★', () => {
@@ -150,11 +141,11 @@ test('3-stack merge requires 3x B1->B2, 3x B2->B3, 3x B3->B4, 3x B4->B5 and caps
 
   // Different type or different star cannot merge
   assert.equal(
-    canMergeSlimes(mk('a', 'cinder_pop', 1, 0, 0), mk('b', 'aqua_shell', 1, 0, 1)),
+    canMergeSlimes(mk('a', 'ember_pup', 1, 0, 0), mk('b', 'frost_blossom', 1, 0, 1)),
     false,
   );
   assert.equal(
-    canMergeSlimes(mk('a', 'cinder_pop', 1, 0, 0), mk('b', 'cinder_pop', 2, 0, 1)),
+    canMergeSlimes(mk('a', 'ember_pup', 1, 0, 0), mk('b', 'ember_pup', 2, 0, 1)),
     false,
   );
 
@@ -370,7 +361,7 @@ test('battle simulation floating indicator & crit hits trigger on advantage proj
 
 test('sellSlime refunds gold and removes slime from grid', () => {
   let state = createInitialBattleState(500);
-  const r1 = summonRandomSlime(state, ['cinder_pop'], () => 0);
+  const r1 = summonRandomSlime(state, ['ember_pup'], () => 0);
   state = r1.state;
   const goldBeforeSell = state.gold;
 
@@ -382,9 +373,9 @@ test('sellSlime refunds gold and removes slime from grid', () => {
 
 test('moveSlimeToEmptyTile relocates slime to empty tile and blocks moving onto occupied tile', () => {
   let state = createInitialBattleState(500);
-  const r1 = summonRandomSlime(state, ['cinder_pop'], () => 0);
+  const r1 = summonRandomSlime(state, ['ember_pup'], () => 0);
   state = r1.state;
-  const r2 = summonRandomSlime(state, ['aqua_shell'], () => 0.1);
+  const r2 = summonRandomSlime(state, ['frost_blossom'], () => 0.1);
   state = r2.state;
   const first = state.gridSlimes[0];
   const second = state.gridSlimes[1];
@@ -426,7 +417,7 @@ test('battle upgrades scale 100, 150, 200... and hard cap at level 10', () => {
   assert.equal(blocked.state.upgrades.atkLevel, state.upgrades.atkLevel);
 });
 
-test('hearts are lost IMMEDIATELY on monster leak (-1 normal, -3 boss) and NOT at round end', () => {
+test('enemies loop continuously mid-round without heart damage; hearts are lost ONLY on timer expiration from remaining slimes', () => {
   const posStart = getPerimeterPosition(0);
   assert.equal(posStart.x, TRACK_MIN_X);
   assert.equal(posStart.y, TRACK_MAX_Y);
@@ -436,46 +427,51 @@ test('hearts are lost IMMEDIATELY on monster leak (-1 normal, -3 boss) and NOT a
   const normalEnemy = spawnEnemyForRound(1, 1, false, () => 0.5);
   const bossEnemy = spawnEnemyForRound(10, 2, true, () => 0.5);
 
-  // Round timer expiring with remaining monsters does NOT deduct hearts
-  const roundEndState = {
+  // Mid-round: enemy completing a perimeter lap wraps smoothly with ZERO heart damage
+  const midRoundLapState = {
     ...createInitialBattleState(100),
     hearts: 10,
-    roundTimer: 0.02,
-    enemiesRemainingInWave: 0,
-    enemies: [{ ...normalEnemy, pathDist: 5 }],
-  };
-  const roundEndStep = stepBattleSimulation(roundEndState, 0.05, OWNED, () => 0.5);
-  assert.equal(roundEndStep.events.heartsLost, 0);
-  assert.equal(roundEndStep.state.hearts, 10);
-  assert.equal(roundEndStep.state.round, 2);
-  assert.equal(roundEndStep.state.enemies.length, 1);
-
-  // Normal monster reaching PERIMETER_LENGTH leaks immediately (-1 heart)
-  const normalLeakState = {
-    ...createInitialBattleState(100),
-    hearts: 5,
     roundTimer: 25,
     enemiesRemainingInWave: 0,
     enemies: [{ ...normalEnemy, pathDist: PERIMETER_LENGTH - 0.01 }],
   };
-  const normalLeak = stepBattleSimulation(normalLeakState, 0.05, OWNED, () => 0.5);
-  assert.equal(normalLeak.events.heartsLost, 1);
-  assert.equal(normalLeak.state.hearts, 4);
-  assert.equal(normalLeak.state.enemies.length, 0);
-  assert.equal(normalLeak.state.isGameOver, false);
+  const midRoundStep = stepBattleSimulation(midRoundLapState, 0.05, OWNED, () => 0.5);
+  assert.equal(midRoundStep.events.heartsLost, 0);
+  assert.equal(midRoundStep.state.hearts, 10);
+  assert.equal(midRoundStep.state.enemies.length, 1);
+  assert.ok(midRoundStep.state.enemies[0].pathDist < 1, 'Enemy wrapped cleanly to start of loop');
 
-  // Boss reaching PERIMETER_LENGTH leaks immediately (-3 hearts) and triggers game over at 0 hearts
-  const bossLeakState = {
-    ...normalLeak.state,
-    hearts: 3,
+  // Round timer expiring with remaining normal slimes deducts 1 heart each (-2 total)
+  const roundEndNormalState = {
+    ...createInitialBattleState(100),
+    hearts: 5,
+    roundTimer: 0.02,
     enemiesRemainingInWave: 0,
-    enemies: [{ ...bossEnemy, pathDist: PERIMETER_LENGTH - 0.01 }],
+    enemies: [
+      { ...normalEnemy, id: 'n1', pathDist: 5 },
+      { ...normalEnemy, id: 'n2', pathDist: 10 },
+    ],
   };
-  const bossLeak = stepBattleSimulation(bossLeakState, 0.05, OWNED, () => 0.5);
-  assert.equal(bossLeak.events.heartsLost, 3);
-  assert.equal(bossLeak.state.hearts, 0);
-  assert.equal(bossLeak.state.isGameOver, true);
-  assert.equal(bossLeak.events.gameOverTriggered, true);
+  const roundEndNormal = stepBattleSimulation(roundEndNormalState, 0.05, OWNED, () => 0.5);
+  assert.equal(roundEndNormal.events.heartsLost, 2);
+  assert.equal(roundEndNormal.state.hearts, 3);
+  assert.equal(roundEndNormal.state.round, 2);
+  assert.equal(roundEndNormal.state.enemies.length, 0);
+  assert.equal(roundEndNormal.state.isGameOver, false);
+
+  // Round timer expiring with remaining boss deducts 3 hearts and triggers game over at 0 hearts
+  const roundEndBossState = {
+    ...roundEndNormal.state,
+    hearts: 3,
+    roundTimer: 0.02,
+    enemiesRemainingInWave: 0,
+    enemies: [{ ...bossEnemy, pathDist: 12 }],
+  };
+  const roundEndBoss = stepBattleSimulation(roundEndBossState, 0.05, OWNED, () => 0.5);
+  assert.equal(roundEndBoss.events.heartsLost, 3);
+  assert.equal(roundEndBoss.state.hearts, 0);
+  assert.equal(roundEndBoss.state.isGameOver, true);
+  assert.equal(roundEndBoss.events.gameOverTriggered, true);
 });
 
 test('enemy scaling matches 36 * 1.18^(round-1) and every 10th round spawns a boss with 10x HP', () => {
@@ -514,17 +510,17 @@ test('operator ATK & Gold buffs apply to battle stats and gold rewards', () => {
   assert.equal(s0.operatorAtkBonusPct, 20);
   assert.equal(s0.operatorGoldBonusPct, 20);
 
-  const statsNoBuff = getEffectiveSlimeStats(SLIME_MAP.cinder_pop, 1, undefined, s0.upgrades, 1, 0);
+  const statsNoBuff = getEffectiveSlimeStats(SLIME_MAP.ember_pup, 1, undefined, s0.upgrades, 1, 0);
   const statsWithBuff = getEffectiveSlimeStats(
-    SLIME_MAP.cinder_pop,
+    SLIME_MAP.ember_pup,
     1,
     undefined,
     s0.upgrades,
     1,
     s0.operatorAtkBonusPct,
   );
-  assert.equal(statsNoBuff.atk, 10);
-  assert.equal(statsWithBuff.atk, 12);
+  assert.equal(statsNoBuff.atk, 14);
+  assert.equal(statsWithBuff.atk, 17);
 
   // Clearing round 1 with +20% Gold bonus pays 20% more round clear Gold
   const noBuffClear = getRoundStatsSummary(1, 1, 0).clearBonusGold;
@@ -534,13 +530,13 @@ test('operator ATK & Gold buffs apply to battle stats and gold rewards', () => {
 
 test('mine slot unlock and assignment generates gold and rare bonus Orichalcum', () => {
   let state = createInitialBattleState(500);
-  const r1 = summonRandomSlime(state, ['cinder_pop'], () => 0);
+  const r1 = summonRandomSlime(state, ['ember_pup'], () => 0);
   state = r1.state;
 
   const assigned = assignSlimeToMine(state, r1.summoned!.id, 0);
   assert.equal(assigned.assigned, true);
   assert.equal(assigned.state.gridSlimes.length, 0);
-  assert.equal(assigned.state.mineSlots[0].assignedSlimeId, 'cinder_pop');
+  assert.equal(assigned.state.mineSlots[0].assignedSlimeId, 'ember_pup');
 
   const unlocked = unlockMineSlot(assigned.state, 1);
   assert.equal(unlocked.unlocked, true);
@@ -587,8 +583,8 @@ test('arena grid is 8x4 (32 tiles) and shooting range matches slime catalog rang
   const empty = getEmptyTiles(createInitialBattleState());
   assert.equal(empty.length, 32);
 
-  assert.equal(getEffectiveSlimeRange(SLIME_MAP.cinder_pop, 1), 2.2);
-  assert.equal(getEffectiveSlimeRange(SLIME_MAP.crimson_king, 1), 2.7);
+  assert.equal(getEffectiveSlimeRange(SLIME_MAP.ember_pup, 1), 2.3);
+  assert.equal(getEffectiveSlimeRange(SLIME_MAP.sunny_hero, 1), 2.5);
 
   const farEnemy = spawnEnemyForRound(1, 99, false, () => 0.5);
   farEnemy.pathDist = 9.24 + 2.62;
@@ -626,7 +622,7 @@ test('arena grid is 8x4 (32 tiles) and shooting range matches slime catalog rang
 });
 
 test('elemental status effects (burn, freeze, chain_lightning, poison) scale and trigger cleanly', () => {
-  for (const id of ['sunny_hero', 'ember_pup', 'frost_blossom', 'sprout_hop'] as const) {
+  for (const id of ['sunny_hero', 'ember_pup', 'frost_blossom'] as const) {
     const def = SLIME_MAP[id];
     const lv1 = getEffectiveSlimeEffect(def, 1);
     const lv3 = getEffectiveSlimeEffect(def, 3);
@@ -679,17 +675,17 @@ test('all 6 monster variants and 4 rotating boss models spawn with distinct stat
   assert.ok(b30.speed > b20.speed);
   assert.ok(b40.orichalcumDrop > b10.orichalcumDrop);
 
-  // Non-classic boss leak also costs 3 hearts and defeat counts toward bossesDefeated
+  // Non-classic boss costs 3 hearts at round timeout and defeat counts toward bossesDefeated
   const initial = createInitialBattleState();
-  const nearLeakTitan = { ...b20, pathDist: PERIMETER_LENGTH - 0.01 };
-  const leaked = stepBattleSimulation(
-    { ...initial, enemies: [nearLeakTitan], enemiesRemainingInWave: 1 },
+  const nearEndTitan = { ...b20, pathDist: 10 };
+  const timedOut = stepBattleSimulation(
+    { ...initial, roundTimer: 0.02, enemies: [nearEndTitan], enemiesRemainingInWave: 0 },
     0.05,
     OWNED,
     () => 0.5,
   );
-  assert.equal(leaked.events.heartsLost, 3);
-  assert.equal(leaked.state.hearts, 7);
+  assert.equal(timedOut.events.heartsLost, 3);
+  assert.equal(timedOut.state.hearts, 7);
 
   const dyingOverlord = { ...b40, hp: 0 };
   const killed = stepBattleSimulation(

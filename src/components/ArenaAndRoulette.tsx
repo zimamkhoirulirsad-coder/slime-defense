@@ -109,7 +109,7 @@ export const ArenaScreen: React.FC<{
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent p-5 flex flex-wrap items-end justify-between gap-4">
             <div>
               <span className="text-xs font-black text-amber-300">
-                {currentTier} League · Win +{winTierReward} Ori (Vault)
+                {currentTier} League · Win +{winTierReward} Ori
               </span>
               <h2 className="font-display text-2xl font-bold text-white">
                 {profile.nickname}’s Defense Squad
@@ -160,7 +160,7 @@ export const ArenaScreen: React.FC<{
         {/* Tier Reward Info Strip */}
         <div className="rounded-2xl bg-slate-900/80 border border-slate-700 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
           <span>
-            Matched within ±20% of your Squad Power · Win: +35 LP &amp; Tier Ori (Vault) · Loss: -15 LP, 0 Ori
+            Matched within ±20% of your Squad Power · Win: +35 LP &amp; Tier Ori · Loss: -15 LP, 0 Ori
           </span>
           <span className="text-purple-200 tabular-nums">
             Tiers: Bronze {ARENA_ORICHALCUM_BY_TIER.Bronze} · Silver {ARENA_ORICHALCUM_BY_TIER.Silver} · Gold{' '}
@@ -275,7 +275,7 @@ export const ArenaScreen: React.FC<{
                 </div>
               </div>
               <div className="rounded-xl bg-slate-800 p-2.5">
-                <div className="text-[11px] text-slate-400 font-bold">Vault Orichalcum</div>
+                <div className="text-[11px] text-slate-400 font-bold">Ready Orichalcum</div>
                 <div className="font-black text-lg text-purple-200 tabular-nums">
                   +{matchResult.orichalcumReward}
                 </div>
@@ -354,7 +354,7 @@ export const RouletteScreen: React.FC<{
             Daily Prize Wheel
           </h2>
           <p className="text-sm text-purple-200 mt-1">
-            1 Free Spin every day! Win Orichalcum (credited to Harvest Vault), Gems, or Infinity Tickets.
+            1 Free Spin every day! Win Ready Orichalcum, Gems, or Infinity Tickets.
           </p>
         </div>
 

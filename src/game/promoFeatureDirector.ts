@@ -28,11 +28,8 @@ import {
   buyEarnerPass,
   buyOperatorAtkBuff,
   buyOperatorGoldBuff,
-  creditOrichalcumToVault,
-  exchangeOrichalcumToUsd,
-  getDateKey,
-  processVaultVesting,
-  requestUsdWithdrawal,
+  creditOrichalcum,
+  withdrawOrichalcumAsUsd,
 } from './economy';
 import { SLIME_CATALOG, SLIME_MAP } from './slimeCatalog';
 import { createInitialProfile } from './storage';
@@ -129,7 +126,7 @@ export const FEATURE_CHAPTERS: FeatureChapterMeta[] = [
     id: 'exchange',
     indexLabel: '07',
     title: 'OPERATOR EXCHANGE',
-    subtitle: 'Vault Vesting → Earner Pass → USD Cashout',
+    subtitle: 'Direct Balance → SlimePass → USD Cashout',
     startSec: 32.6,
     endSec: 37.0,
     accentHex: '#4ade80',
@@ -213,7 +210,6 @@ function nextRng(state: PromoFeatureState): number {
 
 function createShowcaseProfile(): PlayerProfile {
   const base = createInitialProfile(BASE_NOW_MS);
-  const yesterdayKey = getDateKey(BASE_NOW_MS - 86_400_000);
   const ownedSlimes: PlayerProfile['ownedSlimes'] = { ...base.ownedSlimes };
   for (const s of SLIME_CATALOG) {
     ownedSlimes[s.id] = { slimeId: s.id };
@@ -230,18 +226,10 @@ function createShowcaseProfile(): PlayerProfile {
     operatorAtkLevel: 2,
     operatorGoldLevel: 2,
     ownedSlimes,
-    orichalcum: 53400,
-    orichalcumReady: 53400,
-    usdBalance: 45.0,
+    orichalcum: 29000,
+    orichalcumReady: 29000,
+    usdBalance: 45.25,
     hasEarnerPass: false,
-    orichalcumVaultBatches: [
-      {
-        dateKey: yesterdayKey,
-        originalAmount: 8400,
-        remainingAmount: 600,
-        lastVestedDate: yesterdayKey,
-      },
-    ],
   };
 }
 
@@ -321,8 +309,8 @@ function createInitialShowcaseBattle(profile: PlayerProfile, rng: () => number):
   battle = ice.state;
   if (ice.slime) battle = evolveToStar(battle, ice.slime.id, 4);
 
-  const sprout = summonOnTile(battle, 'sprout_hop', 3, 5, rng);
-  battle = sprout.state;
+  const iceMiner = summonOnTile(battle, 'frost_blossom', 3, 5, rng);
+  battle = iceMiner.state;
 
   const boss = spawnEnemyForRound(20, battle.nextEntitySeq, true, rng);
   const pos = getPerimeterPosition(15.2);
@@ -565,7 +553,7 @@ export function stepPromoFeature(
     fireOnce(s, 'mine_unlock_1', () => {
       const u1 = unlockMineSlot(s.battle, 1);
       if (u1.unlocked) s.battle = u1.state;
-      const miner = s.battle.gridSlimes.find((g) => g.slimeId === 'sprout_hop') ?? s.battle.gridSlimes[0];
+      const miner = s.battle.gridSlimes.find((g) => g.slimeId === 'frost_blossom' && g.starLevel === 1) ?? s.battle.gridSlimes[0];
       if (miner) {
         const a0 = assignSlimeToMine(s.battle, miner.id, 0);
         if (a0.assigned) s.battle = a0.state;
@@ -641,16 +629,14 @@ export function stepPromoFeature(
 
   // === CHAPTER 7: OPERATOR EXCHANGE ORI -> USD (32.6 -> 37.0s) ===
   if (nextT >= 32.6) {
-    fireOnce(s, 'ex_vault_credit', () => {
-      s.profile = creditOrichalcumToVault(s.profile, 40, BASE_NOW_MS);
+    fireOnce(s, 'ex_ori_credit', () => {
+      s.profile = creditOrichalcum(s.profile, 40);
       s.exchangeStep = 0;
       if (emit) s.soundQueue.push('ori_cascade');
     });
   }
   if (nextT >= 33.7) {
-    fireOnce(s, 'ex_vest_ready', () => {
-      const vested = processVaultVesting(s.profile, BASE_NOW_MS + 86_400_000);
-      s.profile = vested.profile;
+    fireOnce(s, 'ex_ready_confirm', () => {
       s.exchangeStep = 1;
       if (emit) {
         s.soundQueue.push('unlock');
@@ -668,12 +654,9 @@ export function stepPromoFeature(
   }
   if (nextT >= 35.6) {
     fireOnce(s, 'ex_cashout', () => {
-      const ex = exchangeOrichalcumToUsd(s.profile, MIN_EXCHANGE_ORI);
-      if (ex.exchanged) s.profile = ex.profile;
-      const wd = requestUsdWithdrawal(s.profile, 5, BASE_NOW_MS + 86_400_000);
+      const wd = withdrawOrichalcumAsUsd(s.profile, MIN_EXCHANGE_ORI, BASE_NOW_MS + 86_400_000);
       if (wd.requested) {
-        // Keep visible $50 milestone showcase or show queued withdrawal cleanly
-        s.profile = { ...wd.profile, usdBalance: ex.profile.usdBalance };
+        s.profile = wd.profile;
       }
       s.exchangeStep = 3;
       if (emit) {

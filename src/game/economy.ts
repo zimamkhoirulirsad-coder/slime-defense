@@ -6,17 +6,15 @@ import type {
   PlayerProfile,
   QuestItem,
   RarityTier,
-  VaultBatch,
   WithdrawalRequest,
 } from './types';
 
-export const ORI_PER_USD = 10000;
+export const ORI_PER_USD = 5000;
 export const MIN_EXCHANGE_USD = 5;
 export const MIN_EXCHANGE_ORI = MIN_EXCHANGE_USD * ORI_PER_USD;
 export const MIN_WITHDRAW_USD = 5;
 export const WITHDRAW_FEE_RATE = 0.05;
 export const EARNER_PASS_PRICE_USD = 1;
-export const VAULT_VESTING_DAYS = 14;
 
 export const OPERATOR_BUFF_COST_ORI = 2000;
 export const OPERATOR_BUFF_MAX_LEVEL = 5;
@@ -27,7 +25,7 @@ export const ARENA_DAILY_LIMIT = 10;
 export const TICKET_MAX = 5;
 export const TICKET_REGEN_MS = 10 * 60 * 1000; // 10 minutes
 
-export const STARTER_SLIME_IDS = ['cinder_pop', 'aqua_shell', 'sprout_hop'] as const;
+export const STARTER_SLIME_IDS = ['ember_pup', 'frost_blossom', 'sunny_hero'] as const;
 
 export const SLIME_PRICE_BY_RARITY: Record<RarityTier, number> = {
   Common: 50,
@@ -45,37 +43,6 @@ export function getDateKey(nowMs: number = Date.now()): string {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 
-function parseDateKeyToUtcMs(dateKey: string): number {
-  const parts = dateKey.split('-').map(Number);
-  if (parts.length !== 3 || parts.some((n) => !Number.isFinite(n))) {
-    return NaN;
-  }
-  return Date.UTC(parts[0], parts[1] - 1, parts[2]);
-}
-
-export function diffDateKeysDays(earlierKey: string, laterKey: string): number {
-  const t1 = parseDateKeyToUtcMs(earlierKey);
-  const t2 = parseDateKeyToUtcMs(laterKey);
-  if (Number.isNaN(t1) || Number.isNaN(t2)) return 0;
-  return Math.max(0, Math.round((t2 - t1) / 86_400_000));
-}
-
-export function getAccountAgeDays(accountCreatedAtMs: number, nowMs: number = Date.now()): number {
-  const elapsed = Math.max(0, nowMs - accountCreatedAtMs);
-  return Math.max(1, Math.floor(elapsed / 86_400_000) + 1);
-}
-
-export function getDailyUnlockCap(accountAgeDays: number): number {
-  if (accountAgeDays <= 7) return 150;
-  if (accountAgeDays <= 30) return 300;
-  if (accountAgeDays <= 60) return 500;
-  return 800;
-}
-
-export function getTotalVaultOrichalcum(profile: Pick<PlayerProfile, 'orichalcumVaultBatches'>): number {
-  return profile.orichalcumVaultBatches.reduce((sum, b) => sum + Math.max(0, b.remainingAmount), 0);
-}
-
 export function syncReadyOrichalcum(profile: PlayerProfile, readyAmount: number): PlayerProfile {
   const clampedReady = Math.max(0, Math.floor(readyAmount));
   return {
@@ -85,101 +52,11 @@ export function syncReadyOrichalcum(profile: PlayerProfile, readyAmount: number)
   };
 }
 
-export function creditOrichalcumToVault(
-  profile: PlayerProfile,
-  amount: number,
-  nowMs: number = Date.now(),
-): PlayerProfile {
+export function creditOrichalcum(profile: PlayerProfile, amount: number): PlayerProfile {
   const add = Math.max(0, Math.floor(amount));
   if (add <= 0) return profile;
-
-  const today = getDateKey(nowMs);
-  const existingIdx = profile.orichalcumVaultBatches.findIndex((b) => b.dateKey === today);
-  let nextBatches: VaultBatch[];
-  if (existingIdx >= 0) {
-    nextBatches = profile.orichalcumVaultBatches.map((b, idx) =>
-      idx === existingIdx
-        ? {
-            ...b,
-            originalAmount: b.originalAmount + add,
-            remainingAmount: b.remainingAmount + add,
-            lastVestedDate: today,
-          }
-        : b,
-    );
-  } else {
-    nextBatches = [
-      ...profile.orichalcumVaultBatches,
-      {
-        dateKey: today,
-        originalAmount: add,
-        remainingAmount: add,
-        lastVestedDate: today,
-      },
-    ];
-  }
-
-  return {
-    ...profile,
-    orichalcumVaultBatches: nextBatches,
-  };
-}
-
-export function processVaultVesting(
-  profile: PlayerProfile,
-  nowMs: number = Date.now(),
-): { profile: PlayerProfile; unlockedAmount: number; dailyCap: number } {
-  const today = getDateKey(nowMs);
-  const ageDays = getAccountAgeDays(profile.accountCreatedAtMs ?? nowMs, nowMs);
-  const dailyCap = getDailyUnlockCap(ageDays);
-  const dailyUnlockedStart = profile.dailyUnlockDate === today ? profile.dailyUnlockedToday : 0;
-  let remainingCap = Math.max(0, dailyCap - dailyUnlockedStart);
-  let unlockedAmount = 0;
-
-  const nextBatches: VaultBatch[] = [];
-  for (const batch of profile.orichalcumVaultBatches) {
-    if (batch.remainingAmount <= 0) continue;
-    const daysElapsed = diffDateKeysDays(batch.lastVestedDate, today);
-    if (daysElapsed <= 0 || remainingCap <= 0) {
-      nextBatches.push({
-        ...batch,
-        lastVestedDate: daysElapsed > 0 ? today : batch.lastVestedDate,
-      });
-      continue;
-    }
-
-    const dailyTranche =
-      batch.originalAmount >= VAULT_VESTING_DAYS
-        ? Math.floor(batch.originalAmount / VAULT_VESTING_DAYS)
-        : 1;
-    const dueAmount = dailyTranche * daysElapsed;
-    const unlockNow = Math.min(batch.remainingAmount, dueAmount, remainingCap);
-    const nextRemaining = batch.remainingAmount - unlockNow;
-    unlockedAmount += unlockNow;
-    remainingCap -= unlockNow;
-
-    if (nextRemaining > 0) {
-      nextBatches.push({
-        ...batch,
-        remainingAmount: nextRemaining,
-        lastVestedDate: today,
-      });
-    }
-  }
-
-  const nextDailyUnlocked = dailyUnlockedStart + unlockedAmount;
-  const nextReady = (profile.orichalcumReady ?? profile.orichalcum ?? 0) + unlockedAmount;
-
-  return {
-    unlockedAmount,
-    dailyCap,
-    profile: {
-      ...syncReadyOrichalcum(profile, nextReady),
-      orichalcumVaultBatches: nextBatches,
-      dailyUnlockDate: today,
-      dailyUnlockedToday: nextDailyUnlocked,
-    },
-  };
+  const currentReady = profile.orichalcumReady ?? profile.orichalcum ?? 0;
+  return syncReadyOrichalcum(profile, currentReady + add);
 }
 
 export function buyEarnerPass(profile: PlayerProfile): {
@@ -188,7 +65,7 @@ export function buyEarnerPass(profile: PlayerProfile): {
   error?: string;
 } {
   if (profile.hasEarnerPass) {
-    return { profile, purchased: false, error: 'Earner Pass already active' };
+    return { profile, purchased: false, error: 'SlimePass already active' };
   }
   return {
     purchased: true,
@@ -199,60 +76,25 @@ export function buyEarnerPass(profile: PlayerProfile): {
   };
 }
 
-export function exchangeOrichalcumToUsd(
-  profile: PlayerProfile,
-  oriAmount: number,
-): {
-  profile: PlayerProfile;
-  exchanged: boolean;
-  usdGained: number;
-  error?: string;
-} {
-  if (!profile.hasEarnerPass) {
-    return {
-      profile,
-      exchanged: false,
-      usdGained: 0,
-      error: `Earner Pass ($${EARNER_PASS_PRICE_USD}) required before exchanging`,
-    };
-  }
-  const cleanOri = Math.floor(oriAmount);
-  if (!Number.isFinite(cleanOri) || cleanOri < MIN_EXCHANGE_ORI) {
-    return {
-      profile,
-      exchanged: false,
-      usdGained: 0,
-      error: `Minimum exchange is $${MIN_EXCHANGE_USD} (${MIN_EXCHANGE_ORI.toLocaleString()} Ready Orichalcum)`,
-    };
-  }
-  if (profile.orichalcumReady < cleanOri) {
-    return {
-      profile,
-      exchanged: false,
-      usdGained: 0,
-      error: 'Not enough Ready Orichalcum',
-    };
-  }
-
-  const usdGained = Number((cleanOri / ORI_PER_USD).toFixed(2));
-  const nextReady = profile.orichalcumReady - cleanOri;
-  return {
-    exchanged: true,
-    usdGained,
-    profile: {
-      ...syncReadyOrichalcum(profile, nextReady),
-      usdBalance: Number((profile.usdBalance + usdGained).toFixed(2)),
-    },
-  };
+export function getEffectiveBattleSpeed(
+  profile: Pick<PlayerProfile, 'hasEarnerPass' | 'settings'>,
+  requestedSpeed?: 1 | 2,
+): 1 | 2 {
+  if (!profile.hasEarnerPass) return 1;
+  const target = requestedSpeed ?? profile.settings.defaultBattleSpeed;
+  return target === 2 ? 2 : 1;
 }
 
-export function requestUsdWithdrawal(
+export function withdrawOrichalcumAsUsd(
   profile: PlayerProfile,
-  usdAmount: number,
+  oriAmount: number,
   nowMs: number = Date.now(),
 ): {
   profile: PlayerProfile;
   requested: boolean;
+  grossUsd: number;
+  feeUsd: number;
+  netUsd: number;
   request?: WithdrawalRequest;
   error?: string;
 } {
@@ -260,42 +102,56 @@ export function requestUsdWithdrawal(
     return {
       profile,
       requested: false,
-      error: 'Earner Pass required to withdraw',
+      grossUsd: 0,
+      feeUsd: 0,
+      netUsd: 0,
+      error: `SlimePass ($${EARNER_PASS_PRICE_USD}) required before withdrawing`,
     };
   }
-  const cleanUsd = Number(usdAmount.toFixed(2));
-  if (!Number.isFinite(cleanUsd) || cleanUsd < MIN_WITHDRAW_USD) {
+  const cleanOri = Math.floor(oriAmount);
+  if (!Number.isFinite(cleanOri) || cleanOri < MIN_EXCHANGE_ORI) {
     return {
       profile,
       requested: false,
-      error: `Minimum withdrawal is $${MIN_WITHDRAW_USD.toFixed(2)}`,
+      grossUsd: 0,
+      feeUsd: 0,
+      netUsd: 0,
+      error: `Minimum withdrawal is $${MIN_WITHDRAW_USD} (${MIN_EXCHANGE_ORI.toLocaleString()} Ready Orichalcum)`,
     };
   }
-  if (profile.usdBalance < cleanUsd) {
+  if (profile.orichalcumReady < cleanOri) {
     return {
       profile,
       requested: false,
-      error: 'Insufficient USD balance',
+      grossUsd: 0,
+      feeUsd: 0,
+      netUsd: 0,
+      error: 'Not enough Ready Orichalcum',
     };
   }
 
-  const feeUsd = Number((cleanUsd * WITHDRAW_FEE_RATE).toFixed(2));
-  const netUsd = Number((cleanUsd - feeUsd).toFixed(2));
+  const grossUsd = Number((cleanOri / ORI_PER_USD).toFixed(2));
+  const feeUsd = Number((grossUsd * WITHDRAW_FEE_RATE).toFixed(2));
+  const netUsd = Number((grossUsd - feeUsd).toFixed(2));
   const req: WithdrawalRequest = {
     id: `wd_${nowMs}_${profile.withdrawalRequests.length + 1}`,
     createdAtDate: getDateKey(nowMs),
-    grossUsd: cleanUsd,
+    grossUsd,
     feeUsd,
     netUsd,
     status: 'Queued — Friday batch',
   };
 
+  const nextReady = profile.orichalcumReady - cleanOri;
   return {
     requested: true,
+    grossUsd,
+    feeUsd,
+    netUsd,
     request: req,
     profile: {
-      ...profile,
-      usdBalance: Number((profile.usdBalance - cleanUsd).toFixed(2)),
+      ...syncReadyOrichalcum(profile, nextReady),
+      usdBalance: Number((profile.usdBalance + netUsd).toFixed(2)),
       withdrawalRequests: [req, ...profile.withdrawalRequests],
     },
   };
@@ -460,11 +316,11 @@ export function applyRewardToProfile(
   profile: PlayerProfile,
   rewardType: 'orichalcum' | 'gems' | 'tickets',
   amount: number,
-  nowMs: number = Date.now(),
+  _nowMs: number = Date.now(),
 ): PlayerProfile {
   switch (rewardType) {
     case 'orichalcum':
-      return creditOrichalcumToVault(profile, amount, nowMs);
+      return creditOrichalcum(profile, amount);
     case 'gems':
       return { ...profile, gems: profile.gems + amount };
     case 'tickets':
@@ -508,10 +364,10 @@ export function getArenaOrichalcumReward(leaguePoints: number): number {
 }
 
 const BOT_PROFILES = [
-  { id: 'opp_1', name: 'MochiGuard', slimes: ['cinder_pop', 'sprout_hop'], avatar: 'cinder_pop' },
-  { id: 'opp_2', name: 'CobaltKing', slimes: ['frost_blossom', 'ember_pup', 'aqua_shell'], avatar: 'frost_blossom' },
-  { id: 'opp_3', name: 'SolarBouncer', slimes: ['sunny_hero', 'clover_bloom', 'storm_lynx'], avatar: 'sunny_hero' },
-  { id: 'opp_4', name: 'AstralSovereign', slimes: ['crimson_king', 'nebula_wish', 'glacial_archon'], avatar: 'crimson_king' },
+  { id: 'opp_1', name: 'EmberGuard', slimes: ['ember_pup', 'frost_blossom'], avatar: 'ember_pup' },
+  { id: 'opp_2', name: 'CobaltKing', slimes: ['frost_blossom', 'ember_pup'], avatar: 'frost_blossom' },
+  { id: 'opp_3', name: 'SolarBouncer', slimes: ['sunny_hero', 'ember_pup', 'frost_blossom'], avatar: 'sunny_hero' },
+  { id: 'opp_4', name: 'VoltSovereign', slimes: ['sunny_hero', 'frost_blossom', 'ember_pup'], avatar: 'sunny_hero' },
 ] as const;
 
 export function generateArenaOpponents(
@@ -545,7 +401,7 @@ export function resolveArenaMatch(
   profile: PlayerProfile,
   opponent: ArenaOpponent,
   rng: () => number = Math.random,
-  nowMs: number = Date.now(),
+  _nowMs: number = Date.now(),
 ): {
   profile: PlayerProfile;
   won: boolean;
@@ -582,7 +438,7 @@ export function resolveArenaMatch(
     arenaBattlesToday: (profile.arenaBattlesToday ?? 0) + 1,
   };
   if (orichalcumReward > 0) {
-    nextProfile = creditOrichalcumToVault(nextProfile, orichalcumReward, nowMs);
+    nextProfile = creditOrichalcum(nextProfile, orichalcumReward);
   }
 
   return {
@@ -671,20 +527,20 @@ export const INITIAL_ANNOUNCEMENTS: AnnouncementItem[] = [
     title: 'Welcome to Slime Defense Season 1!',
     tag: 'Event',
     date: 'Nov 2026',
-    body: 'Enter Infinity Mode to defend the Bastion, merge matching slimes up to 5★, and harvest Orichalcum into your Vault!',
+    body: 'Enter Infinity Mode to defend the Bastion, merge matching slimes up to 5★, and earn Ready Orichalcum directly!',
   },
   {
     id: 'ann_2',
-    title: '13 Guardian Slimes Across 4 Elements',
+    title: '3 Animated Guardian Slimes Live',
     tag: 'Shop',
     date: 'Nov 2026',
-    body: 'Recruit Fire, Ice, Lightning, and Nature Guardians in the Shop. Master the element triangle (Fire > Nature > Lightning > Ice > Fire) for ×1.2 advantage hits!',
+    body: 'Command Fire Slime, Ice Slime, and Lightning Slime with full 5-star evolutions. Master the element triangle (Fire > Nature > Lightning > Ice > Fire) for ×1.2 advantage hits!',
   },
   {
     id: 'ann_3',
-    title: 'Operator Exchange & Buffs Live',
+    title: 'Direct ORI → USD Withdrawal Live',
     tag: 'Exchange',
     date: 'Nov 2026',
-    body: 'Vault Orichalcum unlocks daily at 1/14 per batch into Ready balance. Spend Ready Ori on permanent ATK/Gold buffs or exchange with your Earner Pass!',
+    body: 'All earned Orichalcum is immediately Ready! Spend Ready Ori on permanent ATK/Gold buffs or convert and withdraw directly to USD with your SlimePass.',
   },
 ];

@@ -47,8 +47,9 @@ export function getGuardianSlimeSheetImage(
   let img = slimeSheetCache.get(url);
   if (!img) {
     img = new Image();
-    img.decoding = 'async';
+    img.decoding = 'sync';
     img.onload = () => {
+      img?.decode?.().catch(() => {});
       bakeSpritesheetGhostPreview(url, img!);
       onLoad?.();
     };

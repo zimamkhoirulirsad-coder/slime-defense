@@ -413,5 +413,33 @@ export function renderAutumnSanctuaryBackdrop(
   ctx.stroke();
   ctx.restore();
 
+  // 5. Four Corner Arcane Rune Pillars on the stone wall corners (zero DOM layers over canvas)
+  const pillarCorners = [
+    [wallLeft + 2, wallTop + 2],
+    [wallRight - 2, wallTop + 2],
+    [wallLeft + 2, wallBottom - 2],
+    [wallRight - 2, wallBottom - 2],
+  ];
+  for (let i = 0; i < pillarCorners.length; i++) {
+    const px = Math.round(pillarCorners[i][0]);
+    const py = Math.round(pillarCorners[i][1]);
+    // Stone pedestal base
+    ctx.fillStyle = '#1e262f';
+    ctx.fillRect(px - 8, py + 1, 16, 10);
+    ctx.fillStyle = '#465462';
+    ctx.fillRect(px - 6, py + 2, 12, 7);
+    // Glowing cyan diamond crystal
+    ctx.save();
+    ctx.translate(px, py - 3);
+    ctx.rotate(Math.PI / 4);
+    ctx.fillStyle = '#0f766e';
+    ctx.fillRect(-6, -6, 12, 12);
+    ctx.fillStyle = '#2dd4bf';
+    ctx.fillRect(-5, -5, 10, 10);
+    ctx.fillStyle = '#cffafe';
+    ctx.fillRect(-3, -3, 5, 5);
+    ctx.restore();
+  }
+
   ctx.restore();
 }

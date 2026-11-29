@@ -6,7 +6,6 @@ import {
   createPromoDirectorState,
 } from './promoDirector';
 import { isBossEnemyVariant } from './battleEngine';
-import { getTotalVaultOrichalcum } from './economy';
 
 test('promoDirector executes real summons, 2/3 stack merge, 5-star evolutions, upgrades, mine, boss defeat, and USD cash-out', () => {
   const start = createPromoDirectorState();
@@ -63,11 +62,10 @@ test('promoDirector executes real summons, 2/3 stack merge, 5-star evolutions, u
   assert.ok(afterBoss.battle.bossesDefeated >= 1);
   assert.ok(afterBoss.battle.orichalcumEarned > start.battle.orichalcumEarned);
 
-  // Exchange phase: Vault credited, vesting unlocks to 50,000 Ready, Pass unlocked, USD cashed out
+  // Exchange phase: earned ORI credited directly to Ready, Pass unlocked, USD cashed out
   const exchangeMid = advancePromoDirectorTo(23.2);
   assert.equal(exchangeMid.act, 'exchange');
-  assert.ok(getTotalVaultOrichalcum(exchangeMid.profile) > 0);
-  assert.ok(exchangeMid.profile.orichalcumReady >= 50000);
+  assert.ok(exchangeMid.profile.orichalcumReady >= 25000);
 
   const cashedOut = advancePromoDirectorTo(27.5);
   assert.equal(cashedOut.profile.hasEarnerPass, true);

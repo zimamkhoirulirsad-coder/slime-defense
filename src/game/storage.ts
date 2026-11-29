@@ -3,7 +3,6 @@ import {
   TICKET_MAX,
   createDefaultQuests,
   getDateKey,
-  processVaultVesting,
   regenerateTickets,
 } from './economy';
 import { SLIME_MAP } from './slimeCatalog';
@@ -12,11 +11,15 @@ import type {
   OwnedSlimeData,
   PlayerProfile,
   QuestItem,
-  VaultBatch,
   WithdrawalRequest,
 } from './types';
 
 export const STORAGE_KEY = 'slime_defense_save_v1';
+
+export function getWalletStorageKey(walletAddress?: string): string {
+  if (!walletAddress) return STORAGE_KEY;
+  return `${STORAGE_KEY}_${walletAddress.toLowerCase()}`;
+}
 
 export function getTodayKey(nowMs: number = Date.now()): string {
   return getDateKey(nowMs);
@@ -26,12 +29,9 @@ export function createDefaultSettings(): PlayerProfile['settings'] {
   return {
     sfxEnabled: true,
     sfxVolume: 85,
-    reducedMotion: false,
     showDamageNumbers: true,
     showRangeRing: true,
     defaultBattleSpeed: 1,
-    autoSelectSummoned: true,
-    autoPauseOnBlur: true,
     lowFxMode: false,
   };
 }
@@ -51,9 +51,6 @@ export function createInitialProfile(nowMs: number = Date.now()): PlayerProfile 
     lastTicketUpdateMs: nowMs,
     orichalcum: 120,
     orichalcumReady: 120,
-    orichalcumVaultBatches: [],
-    dailyUnlockDate: today,
-    dailyUnlockedToday: 0,
     hasEarnerPass: false,
     usdBalance: 0,
     withdrawalRequests: [],
@@ -102,17 +99,16 @@ export function applyDailyResetIfNeeded(
   nowMs: number = Date.now(),
 ): PlayerProfile {
   const today = getTodayKey(nowMs);
-  let next = profile;
   if (profile.lastDailyResetDate !== today) {
-    next = {
-      ...next,
+    return {
+      ...profile,
       lastDailyResetDate: today,
       freeRouletteAvailable: true,
       arenaBattlesToday: 0,
       quests: createDefaultQuests(),
     };
   }
-  return processVaultVesting(next, nowMs).profile;
+  return profile;
 }
 
 function countLegacyUnhatchedEggs(raw: Record<string, unknown>): number {
@@ -138,10 +134,18 @@ function countLegacyUnhatchedEggs(raw: Record<string, unknown>): number {
   return count;
 }
 
-function normalizeVaultBatches(
-  raw: Record<string, unknown>,
-  today: string,
-): { batches: VaultBatch[]; migratedFromLegacyVault: boolean } {
+function extractLegacyVaultOrichalcum(raw: Record<string, unknown>): {
+  legacyVaultAmount: number;
+  hadVaultFields: boolean;
+} {
+  let amount = 0;
+  const hadVaultFields =
+    'orichalcumVaultBatches' in raw ||
+    'vaultBatches' in raw ||
+    'orichalcumVault' in raw ||
+    'dailyUnlockDate' in raw ||
+    'dailyUnlockedToday' in raw;
+
   const sourceArray = Array.isArray(raw.orichalcumVaultBatches)
     ? raw.orichalcumVaultBatches
     : Array.isArray(raw.vaultBatches)
@@ -149,7 +153,6 @@ function normalizeVaultBatches(
       : null;
 
   if (sourceArray) {
-    const batches: VaultBatch[] = [];
     for (const entry of sourceArray) {
       if (!entry || typeof entry !== 'object') continue;
       const obj = entry as Record<string, unknown>;
@@ -159,48 +162,13 @@ function normalizeVaultBatches(
           : typeof obj.amount === 'number' && Number.isFinite(obj.amount)
             ? Math.max(0, Math.floor(obj.amount))
             : 0;
-      if (remaining <= 0) continue;
-      const original =
-        typeof obj.originalAmount === 'number' && Number.isFinite(obj.originalAmount)
-          ? Math.max(remaining, Math.floor(obj.originalAmount))
-          : remaining;
-      const dateKey = typeof obj.dateKey === 'string' ? obj.dateKey : today;
-      const lastVestedDate =
-        typeof obj.lastVestedDate === 'string'
-          ? obj.lastVestedDate
-          : typeof raw.lastVaultVestingDate === 'string'
-            ? raw.lastVaultVestingDate
-            : dateKey;
-      batches.push({
-        dateKey,
-        originalAmount: original,
-        remainingAmount: remaining,
-        lastVestedDate,
-      });
+      amount += remaining;
     }
-    return { batches, migratedFromLegacyVault: Array.isArray(raw.vaultBatches) };
+  } else if (typeof raw.orichalcumVault === 'number' && Number.isFinite(raw.orichalcumVault)) {
+    amount += Math.max(0, Math.floor(raw.orichalcumVault));
   }
 
-  if (typeof raw.orichalcumVault === 'number' && Number.isFinite(raw.orichalcumVault)) {
-    const amt = Math.max(0, Math.floor(raw.orichalcumVault));
-    if (amt > 0) {
-      const dateKey =
-        typeof raw.lastVaultVestingDate === 'string' ? raw.lastVaultVestingDate : today;
-      return {
-        batches: [
-          {
-            dateKey,
-            originalAmount: amt,
-            remainingAmount: amt,
-            lastVestedDate: dateKey,
-          },
-        ],
-        migratedFromLegacyVault: true,
-      };
-    }
-  }
-
-  return { batches: [], migratedFromLegacyVault: false };
+  return { legacyVaultAmount: amount, hadVaultFields };
 }
 
 function normalizeWithdrawals(input: unknown, fallbackDate: string): WithdrawalRequest[] {
@@ -280,18 +248,20 @@ export function migrateSavedProfile(
     didMigrate = true;
   }
 
-  // Preserve Vault batches & legacy orichalcumVault; migrate legacy plain `orichalcum` into `orichalcumReady`
-  const { batches: vaultBatches, migratedFromLegacyVault } = normalizeVaultBatches(raw, today);
-  if (migratedFromLegacyVault || 'orichalcumVault' in raw || 'vaultBatches' in raw) {
+  // Fold any legacy Harvest Vault amounts directly into Ready Orichalcum
+  const { legacyVaultAmount, hadVaultFields } = extractLegacyVaultOrichalcum(raw);
+  if (hadVaultFields) {
     didMigrate = true;
   }
 
-  const readyOrichalcum =
+  const baseReadyOrichalcum =
     typeof raw.orichalcumReady === 'number' && Number.isFinite(raw.orichalcumReady)
       ? Math.max(0, Math.floor(raw.orichalcumReady))
       : typeof raw.orichalcum === 'number' && Number.isFinite(raw.orichalcum)
         ? Math.max(0, Math.floor(raw.orichalcum))
         : base.orichalcumReady;
+
+  const readyOrichalcum = baseReadyOrichalcum + legacyVaultAmount;
 
   if (!('orichalcumReady' in raw) && 'orichalcum' in raw) {
     didMigrate = true;
@@ -376,7 +346,13 @@ export function migrateSavedProfile(
       ? (raw.settings as Partial<PlayerProfile['settings']>)
       : {};
 
+  const hasEarnerPass = typeof raw.hasEarnerPass === 'boolean' ? raw.hasEarnerPass : false;
+
   const migrated: PlayerProfile = {
+    walletAddress:
+      typeof raw.walletAddress === 'string' && raw.walletAddress.trim()
+        ? raw.walletAddress.trim()
+        : undefined,
     nickname: typeof raw.nickname === 'string' && raw.nickname.trim() ? raw.nickname : base.nickname,
     avatarSlimeId,
     accountCreatedAtMs:
@@ -389,14 +365,7 @@ export function migrateSavedProfile(
       typeof raw.lastTicketUpdateMs === 'number' ? raw.lastTicketUpdateMs : base.lastTicketUpdateMs,
     orichalcum: readyOrichalcum,
     orichalcumReady: readyOrichalcum,
-    orichalcumVaultBatches: vaultBatches,
-    dailyUnlockDate:
-      typeof raw.dailyUnlockDate === 'string' ? raw.dailyUnlockDate : today,
-    dailyUnlockedToday:
-      typeof raw.dailyUnlockedToday === 'number' && Number.isFinite(raw.dailyUnlockedToday)
-        ? Math.max(0, Math.floor(raw.dailyUnlockedToday))
-        : 0,
-    hasEarnerPass: typeof raw.hasEarnerPass === 'boolean' ? raw.hasEarnerPass : false,
+    hasEarnerPass,
     usdBalance:
       typeof raw.usdBalance === 'number' && Number.isFinite(raw.usdBalance)
         ? Math.max(0, Number(raw.usdBalance.toFixed(2)))
@@ -439,10 +408,6 @@ export function migrateSavedProfile(
         typeof rawSettings.sfxVolume === 'number' && Number.isFinite(rawSettings.sfxVolume)
           ? Math.max(0, Math.min(100, Math.round(rawSettings.sfxVolume)))
           : base.settings.sfxVolume,
-      reducedMotion:
-        typeof rawSettings.reducedMotion === 'boolean'
-          ? rawSettings.reducedMotion
-          : base.settings.reducedMotion,
       showDamageNumbers:
         typeof rawSettings.showDamageNumbers === 'boolean'
           ? rawSettings.showDamageNumbers
@@ -451,15 +416,8 @@ export function migrateSavedProfile(
         typeof rawSettings.showRangeRing === 'boolean'
           ? rawSettings.showRangeRing
           : base.settings.showRangeRing,
-      defaultBattleSpeed: rawSettings.defaultBattleSpeed === 2 ? 2 : 1,
-      autoSelectSummoned:
-        typeof rawSettings.autoSelectSummoned === 'boolean'
-          ? rawSettings.autoSelectSummoned
-          : base.settings.autoSelectSummoned,
-      autoPauseOnBlur:
-        typeof rawSettings.autoPauseOnBlur === 'boolean'
-          ? rawSettings.autoPauseOnBlur
-          : base.settings.autoPauseOnBlur,
+      defaultBattleSpeed:
+        hasEarnerPass && rawSettings.defaultBattleSpeed === 2 ? 2 : 1,
       lowFxMode:
         typeof rawSettings.lowFxMode === 'boolean'
           ? rawSettings.lowFxMode
@@ -470,25 +428,35 @@ export function migrateSavedProfile(
   return { profile: migrated, didMigrate };
 }
 
-export function loadProfile(nowMs: number = Date.now()): PlayerProfile {
+export function loadProfile(nowMs: number = Date.now(), walletAddress?: string): PlayerProfile {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return createInitialProfile(nowMs);
+    const key = getWalletStorageKey(walletAddress);
+    const raw =
+      window.localStorage.getItem(key) ??
+      (walletAddress ? window.localStorage.getItem(STORAGE_KEY) : null);
+    if (!raw) {
+      const fresh = createInitialProfile(nowMs);
+      return walletAddress ? { ...fresh, walletAddress } : fresh;
+    }
     const parsed = JSON.parse(raw) as unknown;
     const { profile: migrated, didMigrate } = migrateSavedProfile(parsed, nowMs);
-    const readyProfile = regenerateTickets(applyDailyResetIfNeeded(migrated, nowMs), nowMs);
-    if (didMigrate) {
-      saveProfile(readyProfile);
+    const withWallet = walletAddress ? { ...migrated, walletAddress } : migrated;
+    const readyProfile = regenerateTickets(applyDailyResetIfNeeded(withWallet, nowMs), nowMs);
+    if (didMigrate || (walletAddress && !window.localStorage.getItem(key))) {
+      saveProfile(readyProfile, walletAddress);
     }
     return readyProfile;
   } catch {
-    return createInitialProfile(nowMs);
+    const fresh = createInitialProfile(nowMs);
+    return walletAddress ? { ...fresh, walletAddress } : fresh;
   }
 }
 
-export function saveProfile(profile: PlayerProfile): void {
+export function saveProfile(profile: PlayerProfile, walletAddress?: string): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+    const targetWallet = walletAddress ?? profile.walletAddress;
+    const key = getWalletStorageKey(targetWallet);
+    window.localStorage.setItem(key, JSON.stringify(profile));
   } catch {
     // Ignore storage quota errors in restricted environments
   }

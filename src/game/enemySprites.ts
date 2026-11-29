@@ -105,8 +105,9 @@ export function getEnemySpriteSheetImage(variant: EnemyVariant): HTMLImageElemen
   let img = enemySheetCache.get(variant);
   if (!img) {
     img = new Image();
-    img.decoding = 'async';
+    img.decoding = 'sync';
     img.src = getEnemySpriteSheetUrl(variant);
+    img.decode?.().catch(() => {});
     enemySheetCache.set(variant, img);
   }
   return img;
@@ -120,9 +121,11 @@ export function preloadAllEnemySpriteSheets(onEachLoad?: () => void): Record<Ene
     let img = enemySheetCache.get(variant);
     if (!img) {
       img = new Image();
-      img.decoding = 'async';
+      img.decoding = 'sync';
+      img.onload = () => {
+        img?.decode?.().catch(() => {}).finally(() => onEachLoad?.());
+      };
       if (onEachLoad) {
-        img.onload = onEachLoad;
         img.onerror = onEachLoad;
       }
       img.src = ENEMY_SPRITE_META[variant].sheetUrl;
@@ -168,10 +171,10 @@ export function clampEnemyToPerimeterLane(
   rawPx: number,
   rawPy: number,
   baseR: number,
-  logicalX: number,
-  logicalY: number,
-  gridCols: number,
-  gridRows: number,
+  _logicalX: number,
+  _logicalY: number,
+  _gridCols: number,
+  _gridRows: number,
   bounds: PerimeterClampBounds,
 ): { cx: number; cy: number } {
   const padOut = baseR * 0.82;
@@ -180,39 +183,30 @@ export function clampEnemyToPerimeterLane(
   let cx = Math.max(bounds.minX + padOut, Math.min(bounds.maxX - padOut, rawPx));
   let cy = Math.max(bounds.minY + padOut, Math.min(bounds.maxY - padOut, rawPy));
 
-  // Enforce side-specific wall exclusion based on which edge of the loop the enemy is on
-  if (logicalY < 0 && logicalX >= 0 && logicalX <= gridCols) {
-    // Top lane: keep sprite completely above the top stone wall
-    cy = Math.min(cy, bounds.wallTop - padWall);
-  } else if (logicalY > gridRows && logicalX >= 0 && logicalX <= gridCols) {
-    // Bottom lane: keep sprite completely below the bottom stone wall
-    cy = Math.max(cy, bounds.wallBottom + padWall);
-  } else if (logicalX < 0 && logicalY >= 0 && logicalY <= gridRows) {
-    // Left lane: keep sprite completely to the left of the left stone wall
-    cx = Math.min(cx, bounds.wallLeft - padWall);
-  } else if (logicalX > gridCols && logicalY >= 0 && logicalY <= gridRows) {
-    // Right lane: keep sprite completely to the right of the right stone wall
-    cx = Math.max(cx, bounds.wallRight + padWall);
-  } else {
-    // Corner zones: eject from the stone wall rectangle along the axis of least penetration
-    const innerLeft = bounds.wallLeft - padWall;
-    const innerRight = bounds.wallRight + padWall;
-    const innerTop = bounds.wallTop - padWall;
-    const innerBottom = bounds.wallBottom + padWall;
-    if (cx > innerLeft && cx < innerRight && cy > innerTop && cy < innerBottom) {
-      const dLeft = cx - innerLeft;
-      const dRight = innerRight - cx;
-      const dTop = cy - innerTop;
-      const dBottom = innerBottom - cy;
-      const minD = Math.min(dLeft, dRight, dTop, dBottom);
-      if (minD === dTop) cy = innerTop;
-      else if (minD === dBottom) cy = innerBottom;
-      else if (minD === dLeft) cx = innerLeft;
-      else cx = innerRight;
-    }
+  // Continuous rounded-box distance clamp around the stone wall so corners never jump or snap
+  const qx = Math.max(bounds.wallLeft, Math.min(bounds.wallRight, cx));
+  const qy = Math.max(bounds.wallTop, Math.min(bounds.wallBottom, cy));
+  const dx = cx - qx;
+  const dy = cy - qy;
+  const distSq = dx * dx + dy * dy;
+
+  if (distSq === 0) {
+    // Strictly inside the stone wall rectangle: push out to nearest wall edge + padWall
+    const dLeft = cx - bounds.wallLeft;
+    const dRight = bounds.wallRight - cx;
+    const dTop = cy - bounds.wallTop;
+    const dBottom = bounds.wallBottom - cy;
+    const minD = Math.min(dLeft, dRight, dTop, dBottom);
+    if (minD === dTop) cy = bounds.wallTop - padWall;
+    else if (minD === dBottom) cy = bounds.wallBottom + padWall;
+    else if (minD === dLeft) cx = bounds.wallLeft - padWall;
+    else cx = bounds.wallRight + padWall;
+  } else if (distSq < padWall * padWall) {
+    const dist = Math.sqrt(distSq);
+    cx = qx + (dx / dist) * padWall;
+    cy = qy + (dy / dist) * padWall;
   }
 
-  // Final outer boundary clamp so we never push outside the outer arena border
   cx = Math.max(bounds.minX + padOut, Math.min(bounds.maxX - padOut, cx));
   cy = Math.max(bounds.minY + padOut, Math.min(bounds.maxY - padOut, cy));
   return { cx, cy };
@@ -256,7 +250,7 @@ export function drawEnemySpriteOnCanvas(
 
   // Choose animation row & frame matching atlas.json (782x392, 6x3 grid of 128x128 with 2px padding)
   let row = 1; // run
-  let col = Math.floor((elapsedSec + (options?.pathDist ?? 0) * 0.13) * 14) % 6;
+  let col = Math.floor(elapsedSec * 11) % 6;
   if (hitFlash) {
     row = 2; // hit
     // Frame 0 is crisp white hit flash silhouette, 1-3 are recoil frames

@@ -43,7 +43,6 @@ export type GameScreen =
   | 'battle'
   | 'shop'
   | 'exchange'
-  | 'market'
   | 'arena'
   | 'roulette'
   | 'quests'
@@ -230,13 +229,6 @@ export interface ArenaOpponent {
 
 export type LeagueTierName = 'Bronze' | 'Silver' | 'Gold' | 'Platinum' | 'Diamond' | 'Master';
 
-export interface VaultBatch {
-  dateKey: string;
-  originalAmount: number;
-  remainingAmount: number;
-  lastVestedDate: string;
-}
-
 export interface WithdrawalRequest {
   id: string;
   createdAtDate: string;
@@ -249,16 +241,23 @@ export interface WithdrawalRequest {
 export interface GameSettings {
   sfxEnabled: boolean;
   sfxVolume: number; // 0..100
-  reducedMotion: boolean;
   showDamageNumbers: boolean;
   showRangeRing: boolean;
-  defaultBattleSpeed: 1 | 2;
-  autoSelectSummoned: boolean;
-  autoPauseOnBlur: boolean;
+  defaultBattleSpeed: 1 | 2; // x2 requires SlimePass
   lowFxMode: boolean;
 }
 
+export interface WalletSession {
+  address: string;
+  chainId: number;
+  providerName: string;
+  mode: 'injected' | 'inapp';
+  issuedAt: number;
+  expiresAt: number;
+}
+
 export interface PlayerProfile {
+  walletAddress?: string;
   nickname: string;
   avatarSlimeId: string;
   accountCreatedAtMs: number;
@@ -267,9 +266,6 @@ export interface PlayerProfile {
   lastTicketUpdateMs: number;
   orichalcum: number; // synced to Ready Orichalcum balance
   orichalcumReady: number;
-  orichalcumVaultBatches: VaultBatch[];
-  dailyUnlockDate: string;
-  dailyUnlockedToday: number;
   hasEarnerPass: boolean;
   usdBalance: number;
   withdrawalRequests: WithdrawalRequest[];

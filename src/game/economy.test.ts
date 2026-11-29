@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   ARENA_DAILY_LIMIT,
   ARENA_ORICHALCUM_BY_TIER,
@@ -20,19 +22,15 @@ import {
   buyOperatorTicket,
   buySlimeFromShop,
   createDefaultQuests,
-  creditOrichalcumToVault,
-  exchangeOrichalcumToUsd,
+  creditOrichalcum,
   generateArenaOpponents,
-  getAccountAgeDays,
-  getDailyUnlockCap,
+  getEffectiveBattleSpeed,
   getPlayerSquadPower,
   getSlimeGemPrice,
-  getTotalVaultOrichalcum,
-  processVaultVesting,
   regenerateTickets,
-  requestUsdWithdrawal,
   resolveArenaMatch,
   syncReadyOrichalcum,
+  withdrawOrichalcumAsUsd,
 } from './economy';
 import { applyDailyResetIfNeeded, createInitialProfile, migrateSavedProfile } from './storage';
 import {
@@ -42,8 +40,6 @@ import {
   getSlimeGlowProfile,
   getSlimeSpriteSheetUrl,
 } from './slimeCatalog';
-
-const DAY_MS = 86_400_000;
 
 test('regenerateTickets refills up to maxTickets based on elapsed time', () => {
   const now = 1_000_000;
@@ -60,25 +56,21 @@ test('regenerateTickets refills up to maxTickets based on elapsed time', () => {
   assert.equal(afterLongTime.tickets, TICKET_MAX);
 });
 
-test('catalog has >=12 slimes across 4 elements and rarities, and players start with 3 Common slimes', () => {
-  assert.ok(SLIME_CATALOG.length >= 12);
-  const byRarity = {
-    Common: SLIME_CATALOG.filter((s) => s.rarity === 'Common'),
-    Rare: SLIME_CATALOG.filter((s) => s.rarity === 'Rare'),
-    Epic: SLIME_CATALOG.filter((s) => s.rarity === 'Epic'),
-    Legendary: SLIME_CATALOG.filter((s) => s.rarity === 'Legendary'),
-  };
-  assert.ok(byRarity.Common.length >= 3);
-  assert.ok(byRarity.Rare.length >= 4);
-  assert.ok(byRarity.Epic.length >= 3);
-  assert.ok(byRarity.Legendary.length >= 2);
-
-  for (const elem of ['Fire', 'Ice', 'Lightning', 'Nature'] as const) {
+test('catalog contains only asset-backed slimes across all 5 star tiers and players start with them', () => {
+  assert.equal(SLIME_CATALOG.length, 3);
+  for (const elem of ['Fire', 'Ice', 'Lightning'] as const) {
     assert.ok(SLIME_CATALOG.some((s) => s.element === elem), `Missing element ${elem}`);
   }
 
   for (const s of SLIME_CATALOG) {
     assert.ok(s.critChance > 0 && s.critDamage >= 150);
+    assert.ok(s.spriteFolder, `Missing spriteFolder for ${s.id}`);
+    for (const star of [1, 2, 3, 4, 5] as const) {
+      const url = getSlimeSpriteSheetUrl(s, star);
+      assert.ok(url, `Missing spritesheet URL for ${s.id} ${star}★`);
+      const diskPath = path.join(process.cwd(), 'public', url.replace(/^\//, ''));
+      assert.equal(fs.existsSync(diskPath), true, `Missing spritesheet on disk: ${diskPath}`);
+    }
   }
 
   const profile = createInitialProfile(1_000_000);
@@ -86,7 +78,6 @@ test('catalog has >=12 slimes across 4 elements and rarities, and players start 
   assert.equal(ownedIds.length, 3);
   for (const id of STARTER_SLIME_IDS) {
     assert.ok(profile.ownedSlimes[id]);
-    assert.equal(SLIME_MAP[id].rarity, 'Common');
   }
   assert.equal('coins' in (profile as unknown as Record<string, unknown>), false);
 });
@@ -99,106 +90,74 @@ test('direct slime shop uses rarity Gem prices (50/120/300/800) and blocks dupli
 
   const profile = {
     ...createInitialProfile(),
-    gems: 400,
+    gems: 200,
+    ownedSlimes: { ember_pup: { slimeId: 'ember_pup' } },
+    equippedDeckIds: ['ember_pup'],
   };
 
   const rarePurchase = buySlimeFromShop(profile, 'frost_blossom');
   assert.equal(rarePurchase.purchased, true);
   assert.equal(rarePurchase.price, 120);
-  assert.equal(rarePurchase.profile.gems, 280);
+  assert.equal(rarePurchase.profile.gems, 80);
   assert.ok(rarePurchase.profile.ownedSlimes.frost_blossom);
 
   const duplicate = buySlimeFromShop(rarePurchase.profile, 'frost_blossom');
   assert.equal(duplicate.purchased, false);
   assert.ok(duplicate.error?.includes('Already owned'));
 
-  const tooExpensive = buySlimeFromShop(rarePurchase.profile, 'crimson_king');
+  const tooExpensive = buySlimeFromShop(rarePurchase.profile, 'sunny_hero');
   assert.equal(tooExpensive.purchased, false);
   assert.ok(tooExpensive.error?.includes('Not enough Gems'));
 });
 
-test('ORI_PER_USD constant, 1/14 vault vesting math, and daily unlock cap by account age', () => {
-  assert.equal(ORI_PER_USD, 10000);
-
-  // Account age caps: days 1-7 -> 150, 8-30 -> 300, 31-60 -> 500, 61+ -> 800
-  assert.equal(getDailyUnlockCap(1), 150);
-  assert.equal(getDailyUnlockCap(7), 150);
-  assert.equal(getDailyUnlockCap(8), 300);
-  assert.equal(getDailyUnlockCap(30), 300);
-  assert.equal(getDailyUnlockCap(31), 500);
-  assert.equal(getDailyUnlockCap(60), 500);
-  assert.equal(getDailyUnlockCap(61), 800);
+test('ORI_PER_USD constant and direct Orichalcum crediting into Ready balance', () => {
+  assert.equal(ORI_PER_USD, 5000);
 
   const day1 = Date.UTC(2026, 0, 1, 12, 0, 0);
-  assert.equal(getAccountAgeDays(day1, day1), 1);
-  assert.equal(getAccountAgeDays(day1, day1 + 7 * DAY_MS), 8);
-
-  // 1,400 Ori batched on Day 1 => 1/14 = 100/day, under Day 2's 150 cap
   let p = syncReadyOrichalcum(createInitialProfile(day1), 0);
-  p = creditOrichalcumToVault(p, 1400, day1);
-  assert.equal(getTotalVaultOrichalcum(p), 1400);
-  assert.equal(p.orichalcumReady, 0);
+  p = creditOrichalcum(p, 1400);
+  assert.equal(p.orichalcumReady, 1400);
+  assert.equal(p.orichalcum, 1400);
 
-  // Advance 1 day -> unlocks floor(1400 / 14) = 100 Ready
-  const stepDay2 = processVaultVesting(p, day1 + DAY_MS);
-  assert.equal(stepDay2.unlockedAmount, 100);
-  assert.equal(stepDay2.dailyCap, 150);
-  assert.equal(stepDay2.profile.orichalcumReady, 100);
-  assert.equal(getTotalVaultOrichalcum(stepDay2.profile), 1300);
-
-  // Re-running on same day does not double unlock
-  const sameDay = processVaultVesting(stepDay2.profile, day1 + DAY_MS + 3600_000);
-  assert.equal(sameDay.unlockedAmount, 0);
-
-  // Huge batch (14,000 Ori -> 1,000/day due) is capped at 150/day on account day 2
-  const bigAccountDay1 = Date.UTC(2026, 1, 1, 12, 0, 0);
-  let pCap = syncReadyOrichalcum(createInitialProfile(bigAccountDay1), 0);
-  pCap = creditOrichalcumToVault(pCap, 14000, bigAccountDay1);
-  const cappedUnlock = processVaultVesting(pCap, bigAccountDay1 + DAY_MS);
-  assert.equal(cappedUnlock.dailyCap, 150);
-  assert.equal(cappedUnlock.unlockedAmount, 150);
-  assert.equal(cappedUnlock.profile.orichalcumReady, 150);
+  p = creditOrichalcum(p, 600);
+  assert.equal(p.orichalcumReady, 2000);
+  assert.equal(p.orichalcum, 2000);
 });
 
-test('exchange minimum ($5 = 50,000 Ori), Earner Pass gate, and 5% fee Friday withdrawal queue', () => {
+test('direct ORI->USD withdrawal minimum ($5 = 25,000 Ori), Earner Pass gate, and 5% fee Friday batch', () => {
   const now = Date.UTC(2026, 3, 1, 12, 0, 0);
-  let profile = syncReadyOrichalcum(createInitialProfile(now), 60_000);
+  let profile = syncReadyOrichalcum(createInitialProfile(now), 30_000);
 
-  // Gate: cannot exchange without Earner Pass
-  const noPass = exchangeOrichalcumToUsd(profile, MIN_EXCHANGE_ORI);
-  assert.equal(noPass.exchanged, false);
-  assert.ok(noPass.error?.includes('Earner Pass'));
+  // Gate: cannot withdraw without SlimePass
+  const noPass = withdrawOrichalcumAsUsd(profile, MIN_EXCHANGE_ORI, now);
+  assert.equal(noPass.requested, false);
+  assert.ok(noPass.error?.includes('SlimePass'));
 
-  // Buy Earner Pass ($1 simulation)
+  // Buy SlimePass ($1 simulation)
   const passRes = buyEarnerPass(profile);
   assert.equal(passRes.purchased, true);
   assert.equal(passRes.profile.hasEarnerPass, true);
   profile = passRes.profile;
 
-  // Below minimum 50,000 Ori is rejected
-  const belowMin = exchangeOrichalcumToUsd(profile, 40_000);
-  assert.equal(belowMin.exchanged, false);
-  assert.ok(belowMin.error?.includes('Minimum exchange'));
+  // Below minimum 25,000 Ori is rejected
+  const belowMin = withdrawOrichalcumAsUsd(profile, 20_000, now);
+  assert.equal(belowMin.requested, false);
+  assert.ok(belowMin.error?.includes('Minimum withdrawal'));
 
-  // Valid exchange of 50,000 Ori -> $5.00 USD
-  const okEx = exchangeOrichalcumToUsd(profile, MIN_EXCHANGE_ORI);
-  assert.equal(okEx.exchanged, true);
-  assert.equal(okEx.usdGained, 5);
-  assert.equal(okEx.profile.orichalcumReady, 10_000);
-  assert.equal(okEx.profile.usdBalance, 5);
-
-  // Withdrawal below $5 rejected, $5 succeeds with 5% fee & Friday batch status
-  const lowWd = requestUsdWithdrawal(okEx.profile, MIN_WITHDRAW_USD - 1, now);
-  assert.equal(lowWd.requested, false);
-
-  const okWd = requestUsdWithdrawal(okEx.profile, 5, now);
+  // Valid direct WD of 25,000 Ori -> $5.00 gross, $0.25 fee, $4.75 net queued for Friday
+  const okWd = withdrawOrichalcumAsUsd(profile, MIN_EXCHANGE_ORI, now);
   assert.equal(okWd.requested, true);
-  assert.equal(okWd.profile.usdBalance, 0);
+  assert.equal(okWd.grossUsd, 5);
+  assert.equal(okWd.feeUsd, 0.25);
+  assert.equal(okWd.netUsd, 4.75);
+  assert.equal(okWd.profile.orichalcumReady, 5_000);
+  assert.equal(okWd.profile.usdBalance, 4.75);
   assert.equal(okWd.request?.grossUsd, 5);
   assert.equal(okWd.request?.feeUsd, 0.25);
   assert.equal(okWd.request?.netUsd, 4.75);
   assert.equal(okWd.request?.status, 'Queued — Friday batch');
   assert.equal(okWd.profile.withdrawalRequests.length, 1);
+  assert.equal(MIN_WITHDRAW_USD, 5);
 });
 
 test('Operator Shop sells +5% ATK (max 5), +5% Gold (max 5), and Infinity Tickets for Ready Ori', () => {
@@ -233,11 +192,9 @@ test('arena squad power, +-20% dynamic bot opponents, 10/day limit, and tier rew
   const basePower = getPlayerSquadPower(baseProfile);
   assert.ok(basePower > 0);
 
-  // Adding operator ATK buff or upgrading squad increases calculated squad power
+  // Adding operator ATK buff increases calculated squad power
   const strongerProfile = {
     ...baseProfile,
-    ownedSlimes: { ...baseProfile.ownedSlimes, crimson_king: { slimeId: 'crimson_king' } },
-    equippedDeckIds: ['crimson_king', 'aqua_shell', 'sprout_hop'],
     operatorAtkLevel: 2,
   };
   assert.ok(getPlayerSquadPower(strongerProfile) > basePower);
@@ -253,14 +210,17 @@ test('arena squad power, +-20% dynamic bot opponents, 10/day limit, and tier rew
     );
   }
 
-  // Tier rewards go to Harvest Vault on win (+35 LP), loss = -15 LP & 0 Ori
+  // Tier rewards go directly to Ready Orichalcum on win (+35 LP), loss = -15 LP & 0 Ori
   const goldProfile = { ...baseProfile, leaguePoints: 1550 }; // Gold tier = 35 Ori
   const weakOpp = { ...opps[0], powerScore: 100 };
   const winRes = resolveArenaMatch(goldProfile, weakOpp, () => 0.5, 1_000_000);
   assert.equal(winRes.won, true);
   assert.equal(winRes.pointsDelta, 35);
   assert.equal(winRes.orichalcumReward, ARENA_ORICHALCUM_BY_TIER.Gold);
-  assert.equal(getTotalVaultOrichalcum(winRes.profile), ARENA_ORICHALCUM_BY_TIER.Gold);
+  assert.equal(
+    winRes.profile.orichalcumReady,
+    goldProfile.orichalcumReady + ARENA_ORICHALCUM_BY_TIER.Gold,
+  );
 
   const bossOpp = { ...opps[3], powerScore: 999_999 };
   const lossRes = resolveArenaMatch(goldProfile, bossOpp, () => 0.5, 1_000_000);
@@ -280,7 +240,7 @@ test('arena squad power, +-20% dynamic bot opponents, 10/day limit, and tier rew
   assert.equal(nextDayReset.arenaBattlesToday, 0);
 });
 
-test('roulette and quest Orichalcum rewards enter Harvest Vault and never use Coins', () => {
+test('roulette and quest Orichalcum rewards go directly to Ready Orichalcum and never use Coins', () => {
   for (const slice of ROULETTE_SLICES) {
     assert.notEqual(slice.rewardType as string, 'coins');
   }
@@ -290,10 +250,10 @@ test('roulette and quest Orichalcum rewards enter Harvest Vault and never use Co
 
   const profile = createInitialProfile();
   const rewarded = applyRewardToProfile(profile, 'orichalcum', 30);
-  assert.equal(getTotalVaultOrichalcum(rewarded), 30);
+  assert.equal(rewarded.orichalcumReady, profile.orichalcumReady + 30);
 });
 
-test('save migration preserves operator fields (vault, pass, usdBalance, withdrawals) and migrates legacy orichalcum to Ready', () => {
+test('save migration folds legacy vault into Ready Orichalcum and preserves operator fields', () => {
   const legacySave = {
     nickname: 'OperatorVeteran',
     avatarSlimeId: 'sunny_hero',
@@ -353,12 +313,11 @@ test('save migration preserves operator fields (vault, pass, usdBalance, withdra
   // Legacy Coins/Eggs still convert to Gems cleanly
   assert.equal(profile.gems, 524);
 
-  // Legacy plain orichalcum migrates into orichalcumReady
-  assert.equal(profile.orichalcumReady, 750);
-  assert.equal(profile.orichalcum, 750);
+  // Legacy plain orichalcum + legacy orichalcumVault fold directly into orichalcumReady
+  assert.equal(profile.orichalcumReady, 750 + 420);
+  assert.equal(profile.orichalcum, 750 + 420);
 
   // Operator fields are PRESERVED, never deleted
-  assert.equal(getTotalVaultOrichalcum(profile), 420);
   assert.equal(profile.hasEarnerPass, true);
   assert.equal(profile.usdBalance, 12.5);
   assert.equal(profile.withdrawalRequests.length, 1);
@@ -393,4 +352,33 @@ test('getSlimeGlowProfile intensifies glow and all 5 star sprite sheet URLs reso
   assert.equal(lowGlow.color, ELEMENT_META[rareFire.element].color);
   assert.ok(fourStar.blurMaxPx > lowGlow.blurMaxPx);
   assert.ok(fiveStar.blurMaxPx >= fourStar.blurMaxPx);
+});
+
+test('SlimePass gates x2 battle speed while Slime Range Ring remains free', () => {
+  const base = createInitialProfile(1_000_000);
+  assert.equal(base.hasEarnerPass, false);
+  assert.equal(base.settings.showRangeRing, true);
+  assert.equal(getEffectiveBattleSpeed(base, 2), 1);
+
+  // Legacy save with defaultBattleSpeed=2 without SlimePass resets to 1, while showRangeRing stays free
+  const legacyNoPass = migrateSavedProfile(
+    {
+      ...base,
+      hasEarnerPass: false,
+      settings: { ...base.settings, defaultBattleSpeed: 2, showRangeRing: false },
+    },
+    1_000_000,
+  ).profile;
+  assert.equal(legacyNoPass.settings.defaultBattleSpeed, 1);
+  assert.equal(legacyNoPass.settings.showRangeRing, false);
+  assert.equal(getEffectiveBattleSpeed(legacyNoPass, 2), 1);
+
+  // Unlocking SlimePass enables x2 battle speed
+  const withSlimePass = buyEarnerPass(base).profile;
+  const configuredWithPass = {
+    ...withSlimePass,
+    settings: { ...withSlimePass.settings, defaultBattleSpeed: 2 as const },
+  };
+  assert.equal(getEffectiveBattleSpeed(configuredWithPass), 2);
+  assert.equal(getEffectiveBattleSpeed(configuredWithPass, 1), 1);
 });
