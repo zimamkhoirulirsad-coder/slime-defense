@@ -152,7 +152,7 @@ const SlimeSpriteInner: React.FC<SlimeSpriteProps> = ({
               position: 'absolute',
               maxWidth: 'none',
               width: '610.9375%',
-              height: '306.25%',
+              height: slime.spriteRows === 4 ? '407.8125%' : '306.25%',
               left: '-1.5625%',
               top: SPRITE_ROW_TOP_PCT[animationMode],
               imageRendering: 'pixelated',

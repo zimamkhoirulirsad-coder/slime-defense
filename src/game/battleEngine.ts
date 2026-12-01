@@ -141,8 +141,9 @@ export function pickSummonSlimeId(
 }
 
 /**
- * Element advantage triangle:
+ * Element advantage rules:
  * Fire > Nature > Lightning > Ice > Fire
+ * Earth > Fire, Arcane > Earth
  */
 export function getElementAdvantageMultiplier(
   attacker: ElementType,
@@ -152,11 +153,15 @@ export function getElementAdvantageMultiplier(
   if (attacker === 'Nature' && defender === 'Lightning') return 1.2;
   if (attacker === 'Lightning' && defender === 'Ice') return 1.2;
   if (attacker === 'Ice' && defender === 'Fire') return 1.2;
+  if (attacker === 'Earth' && defender === 'Fire') return 1.2;
+  if (attacker === 'Arcane' && defender === 'Earth') return 1.2;
 
   if (defender === 'Fire' && attacker === 'Nature') return 0.85;
   if (defender === 'Nature' && attacker === 'Lightning') return 0.85;
   if (defender === 'Lightning' && attacker === 'Ice') return 0.85;
   if (defender === 'Ice' && attacker === 'Fire') return 0.85;
+  if (defender === 'Earth' && attacker === 'Fire') return 0.85;
+  if (defender === 'Arcane' && attacker === 'Earth') return 0.85;
 
   return 1.0;
 }
@@ -1000,7 +1005,7 @@ export function assignSlimeToMine(
   };
 }
 
-const ENEMY_ELEMENTS: ElementType[] = ['Fire', 'Ice', 'Lightning', 'Nature'];
+const ENEMY_ELEMENTS: ElementType[] = ['Fire', 'Ice', 'Lightning', 'Nature', 'Earth', 'Arcane'];
 
 export function spawnEnemyForRound(
   round: number,
@@ -1281,7 +1286,14 @@ export function spawnEnemyForRound(
 export interface BattleStepEvents {
   shotsFired: number;
   shotElement: ElementType | null;
-  effectTriggered: 'burn' | 'freeze' | 'chain_lightning' | 'poison' | null;
+  effectTriggered:
+    | 'burn'
+    | 'freeze'
+    | 'chain_lightning'
+    | 'poison'
+    | 'shatter'
+    | 'arcane_nova'
+    | null;
   critHits: number;
   advantageHits: number;
   enemiesKilled: number;
@@ -1700,6 +1712,35 @@ export function stepBattleSimulation(
           target.burnDps = Math.max(target.burnDps, proj.damage * poisonScale);
         } else if (eff.type === 'freeze') {
           target.freezeTimer = Math.max(target.freezeTimer, eff.durationSec);
+        } else if (eff.type === 'shatter') {
+          target.armor = Math.max(0, Number((target.armor - 0.12).toFixed(2)));
+          target.slowTimer = Math.max(target.slowTimer, eff.durationSec);
+        } else if (eff.type === 'arcane_nova') {
+          target.shockTimer = Math.max(target.shockTimer, eff.durationSec);
+          const maxSplash = Math.max(1, eff.targets - 1);
+          const splashDistSq = 2.5 * 2.5;
+          const nearby: Array<{ enemy: DarkSlimeEnemy; distSq: number }> = [];
+          for (const other of enemyMap.values()) {
+            if (other.id === target.id || other.hp <= 0) continue;
+            const dxNova = other.x - target.x;
+            const dyNova = other.y - target.y;
+            const distSq = dxNova * dxNova + dyNova * dyNova;
+            if (distSq <= splashDistSq) nearby.push({ enemy: other, distSq });
+          }
+          nearby.sort((a, b) => a.distSq - b.distSq);
+          for (const { enemy: splashed } of nearby.slice(0, maxSplash)) {
+            const novaElemMult = getElementAdvantageMultiplier(proj.element, splashed.element);
+            const novaDmg = Math.max(
+              1,
+              Math.round(proj.damage * 0.65 * Math.max(0.1, 1 - splashed.armor) * novaElemMult),
+            );
+            splashed.hp -= novaDmg;
+            splashed.hitFlashTimer = 0.08;
+            splashed.shockTimer = Math.max(splashed.shockTimer, eff.durationSec);
+            if (splashed.hp <= 0) {
+              creditEnemyDeath(splashed, proj.sourceSlimeInstanceId);
+            }
+          }
         }
       }
 

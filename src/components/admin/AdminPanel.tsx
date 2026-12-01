@@ -1,0 +1,439 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Database,
+  LogOut,
+  RefreshCw,
+  Search,
+  Shield,
+  SlidersHorizontal,
+  X,
+} from 'lucide-react';
+import type { AdminBootstrapPayload } from '../../game/adminTypes';
+import {
+  adminLogin,
+  adminLogout,
+  fetchAdminBootstrap,
+  getStoredAdminToken,
+  runAdminAction,
+  setStoredAdminToken,
+} from './adminApi';
+import { ADMIN_FEATURES, ADMIN_TABS, type AdminTabId } from './featureCatalog';
+import { AuditToolsSection } from './sections/AuditToolsSection';
+import { BattleArenaSection } from './sections/BattleArenaSection';
+import { DatabaseSection } from './sections/DatabaseSection';
+import { EconomySection } from './sections/EconomySection';
+import { LiveOpsMailSection } from './sections/LiveOpsMailSection';
+import { OverviewSection } from './sections/OverviewSection';
+import { PlayersSection } from './sections/PlayersSection';
+import { QuestsPromoSection } from './sections/QuestsPromoSection';
+import { SecuritySection } from './sections/SecuritySection';
+import { SlimesSection } from './sections/SlimesSection';
+
+export const AdminPanel: React.FC<{
+  walletToken?: string | null;
+  onExitAdmin: () => void;
+}> = ({ walletToken, onExitAdmin }) => {
+  const [token, setToken] = useState<string | null>(() => getStoredAdminToken());
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [loggingIn, setLoggingIn] = useState(false);
+
+  const [data, setData] = useState<AdminBootstrapPayload | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [activeTab, setActiveTab] = useState<AdminTabId>('overview');
+  const [compact, setCompact] = useState(false);
+  const [cmdOpen, setCmdOpen] = useState(false);
+  const [cmdQuery, setCmdQuery] = useState('');
+  const [toast, setToast] = useState<{ msg: string; tone: 'ok' | 'err' } | null>(null);
+
+  const notify = useCallback((msg: string, tone: 'ok' | 'err' = 'ok') => {
+    setToast({ msg, tone });
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = window.setTimeout(() => setToast(null), 3500);
+    return () => window.clearTimeout(id);
+  }, [toast]);
+
+  // Ctrl+K Command Palette (#100)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setCmdOpen((v) => !v);
+      } else if (e.key === 'Escape') {
+        setCmdOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
+
+  const refresh = useCallback(async () => {
+    if (!token) return;
+    setLoading(true);
+    try {
+      const boot = await fetchAdminBootstrap(token);
+      setData(boot);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Session expired';
+      setStoredAdminToken(null);
+      setToken(null);
+      setAuthError(message);
+    } finally {
+      setLoading(false);
+    }
+  }, [token]);
+
+  useEffect(() => {
+    if (token) void refresh();
+  }, [token, refresh]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError(null);
+    setLoggingIn(true);
+    try {
+      const res = await adminLogin({ password });
+      setToken(res.token);
+      setPassword('');
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Login failed');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleWalletAdminLogin = async () => {
+    if (!walletToken) return;
+    setAuthError(null);
+    setLoggingIn(true);
+    try {
+      const res = await adminLogin({ walletToken });
+      setToken(res.token);
+    } catch (err) {
+      setAuthError(err instanceof Error ? err.message : 'Wallet is not whitelisted as admin');
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const handleAction = useCallback(
+    async (
+      action: string,
+      payload: Record<string, unknown> = {},
+      featureId?: number,
+      successMsg?: string,
+    ) => {
+      if (!token) return null;
+      setBusy(true);
+      try {
+        const result = await runAdminAction(token, action, payload, featureId);
+        await refresh();
+        if (successMsg) notify(successMsg, 'ok');
+        return result;
+      } catch (err) {
+        notify(err instanceof Error ? err.message : 'Action failed', 'err');
+        return null;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [token, refresh, notify],
+  );
+
+  const cmdMatches = useMemo(() => {
+    const q = cmdQuery.trim().toLowerCase();
+    return ADMIN_FEATURES.filter(
+      (f) =>
+        !q ||
+        f.title.toLowerCase().includes(q) ||
+        f.description.toLowerCase().includes(q) ||
+        String(f.id).includes(q),
+    ).slice(0, 15);
+  }, [cmdQuery]);
+
+  if (!token) {
+    return (
+      <div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center p-4">
+        <div className="w-full max-w-md rounded-3xl bg-slate-900 border border-indigo-500/35 p-6 shadow-2xl space-y-5">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <div className="w-10 h-10 rounded-xl bg-indigo-600/30 border border-indigo-400/50 flex items-center justify-center">
+                <Shield className="w-5 h-5 text-indigo-300" />
+              </div>
+              <div>
+                <h1 className="font-display text-lg font-bold">Slime Defense Admin</h1>
+                <p className="text-[11px] text-slate-400">100-Feature LiveOps & Supabase Console</p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="px-2.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1 cursor-pointer"
+            >
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Game</span>
+            </button>
+          </div>
+
+          {authError && (
+            <div className="rounded-xl bg-rose-950/80 border border-rose-500/50 px-3 py-2 text-xs text-rose-200 font-bold">
+              {authError}
+            </div>
+          )}
+
+          <form onSubmit={handleLogin} className="space-y-3">
+            <label className="block space-y-1">
+              <span className="text-xs font-bold text-slate-300">Admin Console Password</span>
+              <input
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Default dev: slime-admin-2026"
+                className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400"
+                autoFocus
+              />
+            </label>
+            <button
+              type="submit"
+              disabled={loggingIn || !password}
+              className="w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-sm font-black text-white cursor-pointer disabled:opacity-50"
+            >
+              {loggingIn ? 'Signing in...' : 'Unlock Admin Panel'}
+            </button>
+          </form>
+
+          {walletToken && (
+            <button
+              type="button"
+              disabled={loggingIn}
+              onClick={() => void handleWalletAdminLogin()}
+              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-200 cursor-pointer"
+            >
+              Sign In with Connected Admin Wallet
+            </button>
+          )}
+
+          <p className="text-[11px] text-slate-400 leading-relaxed">
+            Atur <code className="text-indigo-300">ADMIN_PASSWORD</code> dan kredensial{' '}
+            <code className="text-indigo-300">SUPABASE_URL</code> di file <code className="text-indigo-300">.env</code> untuk production.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  const sectionProps = data
+    ? {
+        data,
+        busy,
+        onAction: handleAction,
+        onRefresh: refresh,
+        onNotify: notify,
+        onJumpTab: (tab: string) => setActiveTab(tab as AdminTabId),
+        token,
+        compact,
+      }
+    : null;
+
+  return (
+    <div className={`min-h-screen bg-[#070b1d] text-white flex flex-col lg:flex-row ${compact ? 'text-[11px]' : ''}`}>
+      {/* Sidebar */}
+      <aside className="lg:w-64 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 p-4 flex flex-col gap-3 shrink-0">
+        <div className="flex items-center justify-between">
+          <div>
+            <div className="font-display text-base font-black text-white">SLIME ADMIN</div>
+            <div className="text-[10px] font-bold text-indigo-300">100 Features · Supabase Ready</div>
+          </div>
+          <button
+            type="button"
+            onClick={onExitAdmin}
+            className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer"
+          >
+            ← Game
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setCmdOpen(true)}
+          className="w-full rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/60 px-3 py-2 flex items-center justify-between text-xs text-slate-400 cursor-pointer"
+        >
+          <span className="flex items-center gap-2">
+            <Search className="w-3.5 h-3.5" />
+            <span>Search 100 features...</span>
+          </span>
+          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Ctrl+K</kbd>
+        </button>
+
+        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
+          {ADMIN_TABS.map((t) => {
+            const active = activeTab === t.id;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setActiveTab(t.id)}
+                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                  active
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-300 hover:bg-slate-900'
+                }`}
+              >
+                <span className="truncate">{t.label}</span>
+                <span className={`text-[10px] font-mono ${active ? 'text-indigo-100' : 'text-slate-500'}`}>
+                  {t.range}
+                </span>
+              </button>
+            );
+          })}
+        </nav>
+
+        <div className="mt-auto hidden lg:block space-y-2 pt-3 border-t border-slate-800">
+          <div className="rounded-xl bg-slate-900 border border-slate-800 p-2.5 text-[11px] space-y-1">
+            <div className="flex items-center gap-1.5 font-black">
+              <Database className="w-3.5 h-3.5 text-emerald-400" />
+              <span>
+                {data?.supabaseStatus.connected ? 'Supabase Connected' : 'Local JSON Fallback'}
+              </span>
+            </div>
+            <div className="text-[10px] text-slate-400 truncate">
+              {data?.supabaseStatus.urlMasked ?? 'Configure .env to enable Postgres'}
+            </div>
+          </div>
+
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setCompact((v) => !v)}
+              className="flex-1 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-300 flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <SlidersHorizontal className="w-3 h-3" />
+              <span>{compact ? 'Normal' : 'Compact'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void adminLogout(token);
+                setToken(null);
+                setData(null);
+              }}
+              className="flex-1 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-[11px] font-bold text-rose-200 flex items-center justify-center gap-1 cursor-pointer"
+            >
+              <LogOut className="w-3 h-3" />
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      {/* Main Content */}
+      <main className="flex-1 min-w-0 p-4 sm:p-6 space-y-4 overflow-y-auto">
+        <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div>
+            <h1 className="font-display text-xl font-black text-white">
+              {ADMIN_TABS.find((t) => t.id === activeTab)?.label}
+            </h1>
+            <p className="text-xs text-slate-400">
+              {ADMIN_TABS.find((t) => t.id === activeTab)?.range} · Slime Defense Operations Console
+            </p>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void refresh()}
+              className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>Refresh</span>
+            </button>
+          </div>
+        </header>
+
+        {!sectionProps ? (
+          <div className="py-20 text-center text-sm text-slate-400">Loading admin console...</div>
+        ) : (
+          <>
+            {activeTab === 'overview' && <OverviewSection {...sectionProps} />}
+            {activeTab === 'players' && <PlayersSection {...sectionProps} />}
+            {activeTab === 'slimes' && <SlimesSection {...sectionProps} />}
+            {activeTab === 'economy' && <EconomySection {...sectionProps} />}
+            {activeTab === 'battle' && <BattleArenaSection {...sectionProps} />}
+            {activeTab === 'quests' && <QuestsPromoSection {...sectionProps} />}
+            {activeTab === 'liveops' && <LiveOpsMailSection {...sectionProps} />}
+            {activeTab === 'security' && <SecuritySection {...sectionProps} />}
+            {activeTab === 'database' && <DatabaseSection {...sectionProps} />}
+            {activeTab === 'audit' && <AuditToolsSection {...sectionProps} />}
+          </>
+        )}
+      </main>
+
+      {/* Toast */}
+      {toast && (
+        <div
+          className={`fixed bottom-4 right-4 z-50 rounded-2xl px-4 py-2.5 text-xs font-black shadow-2xl flex items-center gap-2 border ${
+            toast.tone === 'err'
+              ? 'bg-rose-950 border-rose-500 text-rose-100'
+              : 'bg-emerald-950 border-emerald-500 text-emerald-100'
+          }`}
+        >
+          <CheckCircle2 className="w-4 h-4 shrink-0" />
+          <span>{toast.msg}</span>
+        </div>
+      )}
+
+      {/* Ctrl+K Command Palette (#100) */}
+      {cmdOpen && (
+        <div className="fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-start justify-center p-4 pt-20">
+          <div className="w-full max-w-xl rounded-2xl bg-slate-900 border border-indigo-500/50 shadow-2xl overflow-hidden">
+            <div className="flex items-center gap-2 px-4 py-3 border-b border-slate-800">
+              <Search className="w-4 h-4 text-indigo-300" />
+              <input
+                autoFocus
+                value={cmdQuery}
+                onChange={(e) => setCmdQuery(e.target.value)}
+                placeholder="Jump to any of 100 features (e.g. supabase, withdraw, ban, 082)..."
+                className="flex-1 bg-transparent text-sm text-white focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={() => setCmdOpen(false)}
+                className="text-slate-400 hover:text-white cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="max-h-80 overflow-y-auto divide-y divide-slate-800/80">
+              {cmdMatches.map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveTab(f.tab);
+                    setCmdOpen(false);
+                  }}
+                  className="w-full text-left px-4 py-2.5 hover:bg-slate-800/80 flex items-center justify-between gap-3 cursor-pointer"
+                >
+                  <div>
+                    <div className="text-xs font-black text-white">
+                      <span className="text-indigo-300 mr-2">#{String(f.id).padStart(3, '0')}</span>
+                      {f.title}
+                    </div>
+                    <div className="text-[11px] text-slate-400">{f.description}</div>
+                  </div>
+                  <span className="text-[10px] uppercase font-bold text-slate-500">{f.tab}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

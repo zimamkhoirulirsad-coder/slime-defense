@@ -1,5 +1,35 @@
-import { Wallet } from 'ethers';
-import type { WalletSession } from './types';
+import type { PlayerProfile, WalletSession } from './types';
+
+export function isLocalDevHost(): boolean {
+  if (typeof window === 'undefined') return false;
+  const host = window.location.hostname.toLowerCase();
+  return host === 'localhost' || host === '127.0.0.1';
+}
+
+export async function signInAsLocalAdmin(): Promise<{
+  token: string;
+  session: WalletSession;
+  profile?: PlayerProfile;
+}> {
+  const res = await fetch('/api/auth/local-admin', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+  });
+  const data = (await res.json()) as {
+    token?: string;
+    session?: WalletSession;
+    profile?: PlayerProfile;
+    error?: string;
+  };
+  if (!res.ok || !data.token || !data.session) {
+    throw new Error(data.error || 'Local admin login failed.');
+  }
+  return {
+    token: data.token,
+    session: data.session,
+    profile: data.profile,
+  };
+}
 
 export interface Eip1193Provider {
   request: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>;
@@ -142,7 +172,7 @@ async function submitSignedChallenge(params: {
   signature: string;
   nonce: string;
   providerName: string;
-  mode: 'injected' | 'inapp';
+  mode: 'injected';
 }): Promise<{ token: string; session: WalletSession }> {
   const res = await fetch('/api/auth/verify', {
     method: 'POST',
@@ -205,28 +235,6 @@ export async function signInWithInjectedWallet(
     nonce: challenge.nonce,
     providerName: option.name,
     mode: 'injected',
-  });
-}
-
-export async function signInWithInAppWallet(
-  onStage?: (stage: WalletSignInStage) => void,
-): Promise<{ token: string; session: WalletSession }> {
-  onStage?.('connecting');
-  const ephemeralWallet = Wallet.createRandom();
-
-  onStage?.('challenging');
-  const challenge = await requestNonceChallenge(ephemeralWallet.address, 1);
-
-  onStage?.('signing');
-  const signature = await ephemeralWallet.signMessage(challenge.message);
-
-  onStage?.('verifying');
-  return submitSignedChallenge({
-    address: challenge.address,
-    signature,
-    nonce: challenge.nonce,
-    providerName: 'In-App EVM Wallet',
-    mode: 'inapp',
   });
 }
 

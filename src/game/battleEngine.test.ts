@@ -84,17 +84,23 @@ test('summon rarity weights shift at round 8+ and respect owned candidate pool',
   assert.deepEqual(w8, { Common: 100, Rare: 60, Epic: 35, Legendary: 18 });
 
   const fullCatalogIds = SLIME_CATALOG.map((s) => s.id);
-  // Catalog currently has Rare (60) and Epic (25 on Rd1 -> total 85; 35 on Rd8+ -> total 95)
-  const rareId = pickSummonSlimeId(1, fullCatalogIds, () => 0.1);
+  // Catalog has Common (100), Rare (60), Epic (25), Legendary (10) -> total 195 on Rd1; 213 on Rd8+
+  const commonId = pickSummonSlimeId(1, fullCatalogIds, () => 0.1);
+  assert.equal(SLIME_MAP[commonId!].rarity, 'Common');
+
+  const rareId = pickSummonSlimeId(1, fullCatalogIds, () => 120 / 195);
   assert.equal(SLIME_MAP[rareId!].rarity, 'Rare');
 
-  const epicId = pickSummonSlimeId(1, fullCatalogIds, () => 70 / 85);
+  const epicId = pickSummonSlimeId(1, fullCatalogIds, () => 170 / 195);
   assert.equal(SLIME_MAP[epicId!].rarity, 'Epic');
 
-  // Round 8+ boosts Epic weight from 25/85 to 35/95
+  const legId = pickSummonSlimeId(1, fullCatalogIds, () => 190 / 195);
+  assert.equal(SLIME_MAP[legId!].rarity, 'Legendary');
+
+  // Round 8+ boosts Epic & Legendary weights
   let epicRd1 = 0;
   let epicRd8 = 0;
-  const N = 85 * 19;
+  const N = 195 * 10;
   for (let i = 0; i < N; i++) {
     const r = (i + 0.5) / N;
     if (SLIME_MAP[pickSummonSlimeId(1, fullCatalogIds, () => r)!].rarity === 'Epic') epicRd1++;
@@ -621,8 +627,8 @@ test('arena grid is 8x4 (32 tiles) and shooting range matches slime catalog rang
   assert.equal(inRange.events.shotsFired, 1);
 });
 
-test('elemental status effects (burn, freeze, chain_lightning, poison) scale and trigger cleanly', () => {
-  for (const id of ['sunny_hero', 'ember_pup', 'frost_blossom'] as const) {
+test('elemental status effects (burn, freeze, chain_lightning, poison, shatter, arcane_nova) scale and trigger cleanly', () => {
+  for (const id of ['sunny_hero', 'ember_pup', 'frost_blossom', 'dusty_pebble', 'nebula_wish'] as const) {
     const def = SLIME_MAP[id];
     const lv1 = getEffectiveSlimeEffect(def, 1);
     const lv3 = getEffectiveSlimeEffect(def, 3);
@@ -634,10 +640,14 @@ test('elemental status effects (burn, freeze, chain_lightning, poison) scale and
   soundFx.playShoot('Ice');
   soundFx.playShoot('Lightning');
   soundFx.playShoot('Nature');
+  soundFx.playShoot('Earth');
+  soundFx.playShoot('Arcane');
   soundFx.playElementEffect('burn');
   soundFx.playElementEffect('freeze');
   soundFx.playElementEffect('chain_lightning');
   soundFx.playElementEffect('poison');
+  soundFx.playElementEffect('shatter');
+  soundFx.playElementEffect('arcane_nova');
 });
 
 test('all 6 monster variants and 4 rotating boss models spawn with distinct stats and boss leak/kill rules', () => {

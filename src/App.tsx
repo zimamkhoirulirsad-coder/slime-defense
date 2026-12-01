@@ -7,6 +7,7 @@ import { PromoAdScreen } from './components/PromoAdScreen';
 import { PromoFeatureAdScreen } from './components/PromoFeatureAdScreen';
 import { ExchangeScreen, ShopScreen } from './components/ShopExchangeMarket';
 import { WalletLoginScreen } from './components/WalletLoginScreen';
+import { AdminPanel } from './components/admin/AdminPanel';
 import {
   applyRewardToProfile,
   creditOrichalcum,
@@ -16,7 +17,11 @@ import {
 import { soundFx } from './game/sound';
 import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storage';
 import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
-import { logoutWalletSession } from './game/walletClient';
+import {
+  isLocalDevHost,
+  logoutWalletSession,
+  signInAsLocalAdmin,
+} from './game/walletClient';
 
 function shouldAutostart(): boolean {
   if (typeof window === 'undefined') return false;
@@ -31,10 +36,31 @@ function getInitialPromoMode(): 'gameplay' | 'features' | null {
   return null;
 }
 
+function isInitialAdminRoute(): boolean {
+  if (typeof window === 'undefined') return false;
+  return (
+    window.location.pathname.startsWith('/admin') ||
+    new URLSearchParams(window.location.search).get('admin') === '1'
+  );
+}
+
 export default function App() {
+  const [adminRoute, setAdminRoute] = useState<boolean>(() => isInitialAdminRoute());
+  const [maintenance, setMaintenance] = useState<{ active: boolean; message: string }>({
+    active: false,
+    message: '',
+  });
   // Wallet auth token & session live strictly in React memory (never persisted to localStorage)
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [walletSession, setWalletSession] = useState<WalletSession | null>(null);
+  const [localAdminBooting, setLocalAdminBooting] = useState<boolean>(
+    () =>
+      !isInitialAdminRoute() &&
+      !shouldAutostart() &&
+      !getInitialPromoMode() &&
+      isLocalDevHost(),
+  );
+  const localAdminAttemptedRef = useRef(false);
 
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const loaded = loadProfile();
@@ -68,6 +94,39 @@ export default function App() {
     soundFx.volume = (profile.settings.sfxVolume ?? 85) / 100;
   }, [profile, activeWalletAddr]);
 
+  // Sync profile to Supabase / backend when signed in (debounced 600ms)
+  useEffect(() => {
+    if (!authToken || !walletSession) return;
+    const id = window.setTimeout(() => {
+      void fetch('/api/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${authToken}`,
+        },
+        body: JSON.stringify({ profile }),
+      }).catch(() => {});
+    }, 600);
+    return () => window.clearTimeout(id);
+  }, [profile, authToken, walletSession]);
+
+  // Fetch public LiveOps config (maintenance mode, etc.)
+  useEffect(() => {
+    void fetch('/api/config/public')
+      .then((r) => (r.ok ? r.json() : null))
+      .then((cfg: { liveops?: { maintenanceMode?: boolean; maintenanceMessage?: string } } | null) => {
+        if (cfg?.liveops?.maintenanceMode) {
+          setMaintenance({
+            active: true,
+            message: cfg.liveops.maintenanceMessage || 'Server under maintenance.',
+          });
+        } else {
+          setMaintenance({ active: false, message: '' });
+        }
+      })
+      .catch(() => {});
+  }, [adminRoute]);
+
   // Ticket regeneration & daily reset ticker (1s)
   useEffect(() => {
     const id = window.setInterval(() => {
@@ -100,16 +159,55 @@ export default function App() {
   }, [walletSession, promoMode, screen, setBodyStateAttr]);
 
   const handleWalletAuthenticated = useCallback(
-    ({ token, session }: { token: string; session: WalletSession }) => {
-      const loaded = loadProfile(Date.now(), session.address);
+    ({
+      token,
+      session,
+      profile: serverProfile,
+    }: {
+      token: string;
+      session: WalletSession;
+      profile?: PlayerProfile;
+    }) => {
+      const loaded = serverProfile ?? loadProfile(Date.now(), session.address);
+      const initialProfile = { ...loaded, walletAddress: session.address };
       setAuthToken(token);
       setWalletSession(session);
-      setProfile({ ...loaded, walletAddress: session.address });
+      setProfile(initialProfile);
       setScreen('lobby');
       setLobbyModal(null);
+
+      // Sync with Supabase/server profile if exists
+      void fetch('/api/profile', {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ profile: initialProfile }),
+      }).catch(() => {});
     },
     [],
   );
+
+  // Auto-enter as Local Admin when running locally (localhost / 127.0.0.1)
+  useEffect(() => {
+    if (localAdminAttemptedRef.current) return;
+    if (!localAdminBooting || walletSession || adminRoute || promoMode || shouldAutostart()) {
+      setLocalAdminBooting(false);
+      return;
+    }
+    localAdminAttemptedRef.current = true;
+    signInAsLocalAdmin()
+      .then((res) => {
+        handleWalletAuthenticated(res);
+      })
+      .catch(() => {
+        // Fallback to standard WalletLoginScreen if local-admin endpoint is disabled
+      })
+      .finally(() => {
+        setLocalAdminBooting(false);
+      });
+  }, [localAdminBooting, walletSession, adminRoute, promoMode, handleWalletAuthenticated]);
 
   const handleDisconnectWallet = useCallback(() => {
     const currentToken = authToken;
@@ -198,8 +296,24 @@ export default function App() {
           quests,
         };
       });
+
+      if (authToken) {
+        void fetch('/api/battle/report', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            roundReached: summary.roundsSurvived,
+            kills: summary.kills,
+            orichalcumEarned: summary.orichalcumEarned,
+            durationSec: Math.max(10, summary.roundsSurvived * 15),
+          }),
+        }).catch(() => {});
+      }
     },
-    [],
+    [authToken],
   );
 
   const handleClaimQuest = useCallback((questId: string) => {
@@ -230,6 +344,38 @@ export default function App() {
     });
   }, []);
 
+  const openAdminPanel = useCallback(() => {
+    window.history.pushState(null, '', '/admin');
+    setAdminRoute(true);
+  }, []);
+
+  const exitAdminPanel = useCallback(() => {
+    window.history.pushState(null, '', '/');
+    setAdminRoute(false);
+  }, []);
+
+  if (adminRoute) {
+    return <AdminPanel walletToken={authToken} onExitAdmin={exitAdminPanel} />;
+  }
+
+  if (maintenance.active) {
+    return (
+      <div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center p-4 text-center">
+        <div className="max-w-md rounded-3xl bg-slate-900 border border-amber-400/40 p-6 space-y-4">
+          <h1 className="font-display text-xl font-black text-amber-300">Server Maintenance</h1>
+          <p className="text-sm text-slate-300">{maintenance.message}</p>
+          <button
+            type="button"
+            onClick={openAdminPanel}
+            className="px-4 py-2 rounded-xl bg-indigo-600 text-xs font-black text-white cursor-pointer"
+          >
+            Admin Console
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (promoMode === 'gameplay') {
     return (
       <PromoAdScreen
@@ -255,7 +401,17 @@ export default function App() {
   }
 
   if (!walletSession && !shouldAutostart()) {
-    return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} />;
+    if (localAdminBooting) {
+      return (
+        <div className="min-h-screen bg-[#090e2b] text-white flex items-center justify-center p-4">
+          <div className="text-center space-y-2">
+            <div className="font-display text-lg font-bold text-amber-300">Slime Defense</div>
+            <div className="text-xs text-slate-300">Entering as Local Admin...</div>
+          </div>
+        </div>
+      );
+    }
+    return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} onOpenAdmin={openAdminPanel} />;
   }
 
   if (screen === 'battle') {

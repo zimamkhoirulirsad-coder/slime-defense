@@ -5,7 +5,7 @@ export interface WalletAuthSession {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected' | 'inapp';
+  mode: 'injected';
   issuedAt: number;
   expiresAt: number;
 }
@@ -23,7 +23,7 @@ interface TokenPayload {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected' | 'inapp';
+  mode: 'injected';
   iat: number;
   exp: number;
 }
@@ -76,21 +76,27 @@ function base64UrlDecode(input: string): Buffer {
   return Buffer.from(input, 'base64url');
 }
 
+export interface ActiveSessionInfo extends WalletAuthSession {
+  jti: string;
+}
+
 export function createWalletAuthService(options?: {
   secret?: Buffer;
   now?: () => number;
 }) {
-  const signingKey = resolveSigningSecret(options?.secret);
+  let signingKey = resolveSigningSecret(options?.secret);
+  let nonceTtlMs = NONCE_TTL_MS;
+  let sessionTtlMs = SESSION_TTL_MS;
   const now = options?.now ?? (() => Date.now());
   const nonces = new Map<string, NonceRecord>();
-  const activeSessions = new Map<string, number>(); // jti -> expiresAt
+  const activeSessions = new Map<string, ActiveSessionInfo>(); // jti -> session
 
   const pruneExpired = (ts: number) => {
     for (const [key, rec] of nonces.entries()) {
       if (rec.expiresAt <= ts) nonces.delete(key);
     }
-    for (const [jti, exp] of activeSessions.entries()) {
-      if (exp <= ts) activeSessions.delete(jti);
+    for (const [jti, info] of activeSessions.entries()) {
+      if (info.expiresAt <= ts) activeSessions.delete(jti);
     }
   };
 
@@ -160,7 +166,7 @@ export function createWalletAuthService(options?: {
     pruneExpired(ts);
 
     const nonce = crypto.randomBytes(16).toString('hex');
-    const expiresAt = ts + NONCE_TTL_MS;
+    const expiresAt = ts + nonceTtlMs;
     const message = buildWalletSignInMessage({
       address,
       nonce,
@@ -232,35 +238,71 @@ export function createWalletAuthService(options?: {
       typeof params.providerName === 'string' && params.providerName.trim()
         ? params.providerName.trim().slice(0, 48)
         : 'Web3 Wallet';
-    const mode: 'injected' | 'inapp' = params.mode === 'inapp' ? 'inapp' : 'injected';
+    return {
+      ok: true,
+      ...createSessionRecord({
+        address,
+        chainId: record.chainId,
+        providerName,
+      }),
+    };
+  };
 
+  const createSessionRecord = (params: {
+    address: string;
+    chainId: number;
+    providerName: string;
+  }): { token: string; session: WalletAuthSession } => {
+    const ts = now();
+    pruneExpired(ts);
+    const mode = 'injected' as const;
     const jti = crypto.randomBytes(16).toString('hex');
-    const expiresAt = ts + SESSION_TTL_MS;
+    const expiresAt = ts + sessionTtlMs;
     const payload: TokenPayload = {
       jti,
-      address,
-      chainId: record.chainId,
-      providerName,
+      address: params.address,
+      chainId: params.chainId,
+      providerName: params.providerName,
       mode,
       iat: ts,
       exp: expiresAt,
     };
 
-    activeSessions.set(jti, expiresAt);
+    const sessionInfo: ActiveSessionInfo = {
+      jti,
+      address: params.address,
+      chainId: params.chainId,
+      providerName: params.providerName,
+      mode,
+      issuedAt: ts,
+      expiresAt,
+    };
+    activeSessions.set(jti, sessionInfo);
     const token = signToken(payload);
 
     return {
-      ok: true,
       token,
       session: {
-        address,
-        chainId: record.chainId,
-        providerName,
+        address: params.address,
+        chainId: params.chainId,
+        providerName: params.providerName,
         mode,
         issuedAt: ts,
         expiresAt,
       },
     };
+  };
+
+  const issueLocalAdminSession = (
+    rawAddress: string,
+  ): { token: string; session: WalletAuthSession } | null => {
+    const address = normalizeWalletAddress(rawAddress);
+    if (!address) return null;
+    return createSessionRecord({
+      address,
+      chainId: 1,
+      providerName: 'Local Admin',
+    });
   };
 
   const verifyBearerHeader = (authHeader: unknown): WalletAuthSession | null => {
@@ -277,8 +319,8 @@ export function createWalletAuthService(options?: {
       return null;
     }
 
-    const activeExp = activeSessions.get(payload.jti);
-    if (!activeExp || activeExp <= ts) {
+    const activeInfo = activeSessions.get(payload.jti);
+    if (!activeInfo || activeInfo.expiresAt <= ts) {
       return null;
     }
 
@@ -301,10 +343,49 @@ export function createWalletAuthService(options?: {
     return activeSessions.delete(payload.jti);
   };
 
+  const listActiveSessions = (): ActiveSessionInfo[] => {
+    const ts = now();
+    pruneExpired(ts);
+    return Array.from(activeSessions.values());
+  };
+
+  const revokeSessionById = (jti: string): boolean => activeSessions.delete(jti);
+
+  const revokeAllSessions = (): number => {
+    const count = activeSessions.size;
+    activeSessions.clear();
+    return count;
+  };
+
+  const rotateSigningSecret = (): string => {
+    signingKey = crypto.randomBytes(32);
+    activeSessions.clear();
+    return crypto.createHash('sha256').update(signingKey).digest('hex').slice(0, 12);
+  };
+
+  const setAuthConfig = (cfg: { nonceTtlMinutes?: number; sessionTtlHours?: number }) => {
+    if (typeof cfg.nonceTtlMinutes === 'number' && cfg.nonceTtlMinutes >= 1) {
+      nonceTtlMs = cfg.nonceTtlMinutes * 60 * 1000;
+    }
+    if (typeof cfg.sessionTtlHours === 'number' && cfg.sessionTtlHours >= 1) {
+      sessionTtlMs = cfg.sessionTtlHours * 60 * 60 * 1000;
+    }
+  };
+
+  const getSecretFingerprint = (): string =>
+    crypto.createHash('sha256').update(signingKey).digest('hex').slice(0, 12);
+
   return {
     issueNonce,
     verifyAndIssueSession,
+    issueLocalAdminSession,
     verifyBearerHeader,
     revokeBearerHeader,
+    listActiveSessions,
+    revokeSessionById,
+    revokeAllSessions,
+    rotateSigningSecret,
+    setAuthConfig,
+    getSecretFingerprint,
   };
 }

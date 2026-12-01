@@ -1,0 +1,395 @@
+{
+  "app": "PixelForge Studio",
+  "gridSize": 64,
+  "scale": 2,
+  "padding": 2,
+  "layout": "grid",
+  "sheetSize": {
+    "w": 782,
+    "h": 522
+  },
+  "animations": {
+    "idle": {
+      "row": 0,
+      "frameCount": 6,
+      "fps": 8,
+      "frames": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5
+      ]
+    },
+    "attack": {
+      "row": 1,
+      "frameCount": 6,
+      "fps": 12,
+      "frames": [
+        6,
+        7,
+        8,
+        9,
+        10,
+        11
+      ]
+    },
+    "ranged": {
+      "row": 2,
+      "frameCount": 6,
+      "fps": 12,
+      "frames": [
+        12,
+        13,
+        14,
+        15,
+        16,
+        17
+      ]
+    },
+    "hit": {
+      "row": 3,
+      "frameCount": 4,
+      "fps": 10,
+      "frames": [
+        18,
+        19,
+        20,
+        21
+      ]
+    }
+  },
+  "frames": [
+    {
+      "filename": "astral_owl_idle_00.png",
+      "animation": "idle",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_idle_01.png",
+      "animation": "idle",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_idle_02.png",
+      "animation": "idle",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_idle_03.png",
+      "animation": "idle",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_idle_04.png",
+      "animation": "idle",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_idle_05.png",
+      "animation": "idle",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 2,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_attack_00.png",
+      "animation": "attack",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_attack_01.png",
+      "animation": "attack",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_attack_02.png",
+      "animation": "attack",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_attack_03.png",
+      "animation": "attack",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_attack_04.png",
+      "animation": "attack",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_attack_05.png",
+      "animation": "attack",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 132,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_ranged_00.png",
+      "animation": "ranged",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_ranged_01.png",
+      "animation": "ranged",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_ranged_02.png",
+      "animation": "ranged",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_ranged_03.png",
+      "animation": "ranged",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_ranged_04.png",
+      "animation": "ranged",
+      "frameIndex": 4,
+      "frame": {
+        "x": 522,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_ranged_05.png",
+      "animation": "ranged",
+      "frameIndex": 5,
+      "frame": {
+        "x": 652,
+        "y": 262,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_hit_00.png",
+      "animation": "hit",
+      "frameIndex": 0,
+      "frame": {
+        "x": 2,
+        "y": 392,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_hit_01.png",
+      "animation": "hit",
+      "frameIndex": 1,
+      "frame": {
+        "x": 132,
+        "y": 392,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_hit_02.png",
+      "animation": "hit",
+      "frameIndex": 2,
+      "frame": {
+        "x": 262,
+        "y": 392,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    },
+    {
+      "filename": "astral_owl_hit_03.png",
+      "animation": "hit",
+      "frameIndex": 3,
+      "frame": {
+        "x": 392,
+        "y": 392,
+        "w": 128,
+        "h": 128
+      },
+      "sourceSize": {
+        "w": 128,
+        "h": 128
+      }
+    }
+  ]
+}

@@ -187,12 +187,18 @@ class SoundManager {
       this.playTone(960, 420, 0.048, 'sawtooth', 0.024, 0, true);
     } else if (element === 'Nature') {
       this.playTone(540, 740, 0.055, 'triangle', 0.028, 0, true);
+    } else if (element === 'Earth') {
+      this.playTone(210, 120, 0.065, 'triangle', 0.032, 0, true);
+    } else if (element === 'Arcane') {
+      this.playTone(720, 1080, 0.055, 'sine', 0.028, 0, true);
     } else {
       this.playTone(390, 220, 0.055, 'triangle', 0.03, 0, true);
     }
   }
 
-  playElementEffect(type: 'burn' | 'freeze' | 'chain_lightning' | 'poison') {
+  playElementEffect(
+    type: 'burn' | 'freeze' | 'chain_lightning' | 'poison' | 'shatter' | 'arcane_nova',
+  ) {
     if (!this.canPlayThrottled(`fx_${type}`, 120)) return;
     if (type === 'freeze') {
       this.playTone(1160, 1540, 0.08, 'sine', 0.036, 0, true);
@@ -201,6 +207,11 @@ class SoundManager {
       this.playTone(1440, 880, 0.055, 'triangle', 0.028, 35, true);
     } else if (type === 'poison') {
       this.playTone(460, 290, 0.085, 'sine', 0.032, 0, true);
+    } else if (type === 'shatter') {
+      this.playTone(260, 110, 0.09, 'sawtooth', 0.034, 0, true);
+    } else if (type === 'arcane_nova') {
+      this.playTone(920, 1380, 0.075, 'sine', 0.032, 0, true);
+      this.playTone(680, 1020, 0.075, 'triangle', 0.028, 30, true);
     } else {
       this.playTone(320, 150, 0.085, 'triangle', 0.034, 0, true);
     }

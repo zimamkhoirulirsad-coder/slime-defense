@@ -548,7 +548,13 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: PromoPar
 
 function resolveSpriteFolder(slimeId: string): SpriteElementFolder | null {
   const def = SLIME_MAP[slimeId];
-  if (def?.spriteFolder) return def.spriteFolder;
+  if (
+    def?.spriteFolder === 'fire' ||
+    def?.spriteFolder === 'ice' ||
+    def?.spriteFolder === 'lightning'
+  ) {
+    return def.spriteFolder;
+  }
   return null;
 }
 

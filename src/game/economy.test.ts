@@ -57,8 +57,8 @@ test('regenerateTickets refills up to maxTickets based on elapsed time', () => {
 });
 
 test('catalog contains only asset-backed slimes across all 5 star tiers and players start with them', () => {
-  assert.equal(SLIME_CATALOG.length, 3);
-  for (const elem of ['Fire', 'Ice', 'Lightning'] as const) {
+  assert.equal(SLIME_CATALOG.length, 20);
+  for (const elem of ['Fire', 'Ice', 'Lightning', 'Nature', 'Earth', 'Arcane'] as const) {
     assert.ok(SLIME_CATALOG.some((s) => s.element === elem), `Missing element ${elem}`);
   }
 

@@ -1,0 +1,478 @@
+[
+  {
+    "id": "cinder_pop",
+    "name": "Cinder Pop",
+    "rarity": "common",
+    "gemCost": 50,
+    "element": "Fire",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "common/cinder_pop/bintang_1",
+      "common/cinder_pop/bintang_2",
+      "common/cinder_pop/bintang_3",
+      "common/cinder_pop/bintang_4",
+      "common/cinder_pop/bintang_5"
+    ],
+    "atk": 9,
+    "spd": 1.12,
+    "rng": 2.2,
+    "critRate": 6,
+    "critDmg": 150,
+    "procText": "18% Fire Burn (1.8s)",
+    "modelSummary": "Tubuh oranye-merah bertema petasan, ikat kepala pita merah, sumbu ubun-ubun berpercik bintang kuning, pita api kanan, satu mata melotot putih & satu mata hitam, serta cengiran lebar."
+  },
+  {
+    "id": "snow_mochi",
+    "name": "Snow Mochi",
+    "rarity": "common",
+    "gemCost": 50,
+    "element": "Ice",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "common/snow_mochi/bintang_1",
+      "common/snow_mochi/bintang_2",
+      "common/snow_mochi/bintang_3",
+      "common/snow_mochi/bintang_4",
+      "common/snow_mochi/bintang_5"
+    ],
+    "atk": 9,
+    "spd": 1.12,
+    "rng": 2.2,
+    "critRate": 6,
+    "critDmg": 150,
+    "procText": "15% Ice Freeze (1.0s)",
+    "modelSummary": "Tubuh biru salju lembut dengan sepasang telinga kelinci salju putih-biru, syal rajut merah menjuntai di dada, pipi merona pink, dan mulut kucing (w)."
+  },
+  {
+    "id": "volt_spark",
+    "name": "Volt Spark",
+    "rarity": "common",
+    "gemCost": 50,
+    "element": "Lightning",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "common/volt_spark/bintang_1",
+      "common/volt_spark/bintang_2",
+      "common/volt_spark/bintang_3",
+      "common/volt_spark/bintang_4",
+      "common/volt_spark/bintang_5"
+    ],
+    "atk": 9,
+    "spd": 1.14,
+    "rng": 2.2,
+    "critRate": 6,
+    "critDmg": 150,
+    "procText": "18% Chain Lightning (0.5s, 2 target)",
+    "modelSummary": "Tubuh kuning elektrik bertelinga lancip berujung hitam, ekor petir zigzag di kiri, lambang petir di dahi, mata kiri mengedip, dan kantong pipi listrik oranye."
+  },
+  {
+    "id": "sprout_hop",
+    "name": "Sprout Hop",
+    "rarity": "common",
+    "gemCost": 50,
+    "element": "Nature",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "common/sprout_hop/bintang_1",
+      "common/sprout_hop/bintang_2",
+      "common/sprout_hop/bintang_3",
+      "common/sprout_hop/bintang_4",
+      "common/sprout_hop/bintang_5"
+    ],
+    "atk": 9,
+    "spd": 1.12,
+    "rng": 2.2,
+    "critRate": 6,
+    "critDmg": 150,
+    "procText": "22% Nature Poison (2.0s)",
+    "modelSummary": "Siluet katak-mochi melebar hijau cerah, mata katak menonjol di atas kepala, berkaki pendek, bertunas daun hijau + bunga kuning-oranye, dan pipi berbintik."
+  },
+  {
+    "id": "dusty_pebble",
+    "name": "Dusty Pebble",
+    "rarity": "common",
+    "gemCost": 50,
+    "element": "Earth",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "common/dusty_pebble/bintang_1",
+      "common/dusty_pebble/bintang_2",
+      "common/dusty_pebble/bintang_3",
+      "common/dusty_pebble/bintang_4",
+      "common/dusty_pebble/bintang_5"
+    ],
+    "atk": 11,
+    "spd": 0.92,
+    "rng": 2.3,
+    "critRate": 5,
+    "critDmg": 155,
+    "procText": "22% Earth Shatter (1.6s, pecah armor + slow)",
+    "modelSummary": "Tubuh cokelat-amber tambang memakai helm penambang kuning dengan lampu senter biru-es, kacamata bulat besar, hidung merah muda, kaki batu abu-abu, dan tekstur kerikil."
+  },
+  {
+    "id": "rune_puff",
+    "name": "Rune Puff",
+    "rarity": "common",
+    "gemCost": 50,
+    "element": "Arcane",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "common/rune_puff/bintang_1",
+      "common/rune_puff/bintang_2",
+      "common/rune_puff/bintang_3",
+      "common/rune_puff/bintang_4",
+      "common/rune_puff/bintang_5"
+    ],
+    "atk": 10,
+    "spd": 1,
+    "rng": 2.4,
+    "critRate": 6,
+    "critDmg": 150,
+    "procText": "20% Arcane Nova (0.7s, splash 2 target)",
+    "modelSummary": "Tubuh ungu mistik bertudung penyihir ungu tua runcing dengan sigil wajik magenta bersinar di dahi, iris ungu neon, serta dua orb mana (pink & biru) mengambang."
+  },
+  {
+    "id": "storm_lynx",
+    "name": "Storm Lynx",
+    "rarity": "rare",
+    "gemCost": 120,
+    "element": "Lightning",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "rare/storm_lynx/bintang_1",
+      "rare/storm_lynx/bintang_2",
+      "rare/storm_lynx/bintang_3",
+      "rare/storm_lynx/bintang_4",
+      "rare/storm_lynx/bintang_5"
+    ],
+    "atk": 13,
+    "spd": 1.14,
+    "rng": 2.3,
+    "critRate": 10,
+    "critDmg": 165,
+    "procText": "22% Chain Lightning (0.6s, 2 target)",
+    "modelSummary": "Tubuh kuning emas bertelinga lynx lancip berpercik api oranye, permata biru di dahi, ekor petir bercabang, kumis samping, dan mata celah vertikal biru elektrik."
+  },
+  {
+    "id": "clover_bloom",
+    "name": "Clover Bloom",
+    "rarity": "rare",
+    "gemCost": 120,
+    "element": "Nature",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "rare/clover_bloom/bintang_1",
+      "rare/clover_bloom/bintang_2",
+      "rare/clover_bloom/bintang_3",
+      "rare/clover_bloom/bintang_4",
+      "rare/clover_bloom/bintang_5"
+    ],
+    "atk": 14,
+    "spd": 1.04,
+    "rng": 2.4,
+    "critRate": 11,
+    "critDmg": 165,
+    "procText": "25% Nature Poison (2.4s)",
+    "modelSummary": "Tubuh zamrud dengan perut bergelombang mint, sayap/lengan daun mint, bulu mata lentik, dan mahkota semanggi berdaun empat lengkap dengan kumbang kepik merah kecil."
+  },
+  {
+    "id": "quartz_crag",
+    "name": "Quartz Crag",
+    "rarity": "rare",
+    "gemCost": 120,
+    "element": "Earth",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "rare/quartz_crag/bintang_1",
+      "rare/quartz_crag/bintang_2",
+      "rare/quartz_crag/bintang_3",
+      "rare/quartz_crag/bintang_4",
+      "rare/quartz_crag/bintang_5"
+    ],
+    "atk": 16,
+    "spd": 0.92,
+    "rng": 2.3,
+    "critRate": 9,
+    "critDmg": 165,
+    "procText": "26% Earth Shatter (2.0s)",
+    "modelSummary": "Golem batu oranye-terakota bertanduk kristal kuarsa amber di kiri-kanan & puncak kepala, lempeng batu gelap di sisi tubuh, alis tajam garang, dan mata kuning menyala."
+  },
+  {
+    "id": "astral_owl",
+    "name": "Astral Owl",
+    "rarity": "rare",
+    "gemCost": 120,
+    "element": "Arcane",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "rare/astral_owl/bintang_1",
+      "rare/astral_owl/bintang_2",
+      "rare/astral_owl/bintang_3",
+      "rare/astral_owl/bintang_4",
+      "rare/astral_owl/bintang_5"
+    ],
+    "atk": 14,
+    "spd": 1.04,
+    "rng": 2.5,
+    "critRate": 10,
+    "critDmg": 165,
+    "procText": "24% Arcane Nova (0.8s, splash 3 target)",
+    "modelSummary": "Burung hantu ungu-violet bersayap bulu & jambul telinga lancip, bingkai wajah putih-lavender dengan mata biru bersinar, paruh segitiga emas, dan permata bintang di dahi."
+  },
+  {
+    "id": "solar_phoenix",
+    "name": "Solar Phoenix",
+    "rarity": "epic",
+    "gemCost": 300,
+    "element": "Fire",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "epic/solar_phoenix/bintang_1",
+      "epic/solar_phoenix/bintang_2",
+      "epic/solar_phoenix/bintang_3",
+      "epic/solar_phoenix/bintang_4",
+      "epic/solar_phoenix/bintang_5"
+    ],
+    "atk": 21,
+    "spd": 1.06,
+    "rng": 2.6,
+    "critRate": 12,
+    "critDmg": 175,
+    "procText": "28% Fire Burn (2.8s)",
+    "modelSummary": "Tubuh oranye-merah menyala dengan perut kuning surya, sayap api membentang, jambul mahkota surya emas, permata wajik emas di dahi, serta alis tajam dan mata kuning bersinar."
+  },
+  {
+    "id": "aurora_wisp",
+    "name": "Aurora Wisp",
+    "rarity": "epic",
+    "gemCost": 300,
+    "element": "Ice",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "epic/aurora_wisp/bintang_1",
+      "epic/aurora_wisp/bintang_2",
+      "epic/aurora_wisp/bintang_3",
+      "epic/aurora_wisp/bintang_4",
+      "epic/aurora_wisp/bintang_5"
+    ],
+    "atk": 19,
+    "spd": 1.15,
+    "rng": 2.7,
+    "critRate": 13,
+    "critDmg": 175,
+    "procText": "24% Ice Freeze (1.5s)",
+    "modelSummary": "Roh es cyan terang dilingkari pita cahaya aurora toska di atas, bermahkota tiara bintang es 8-sudut, iris mata toska bercahaya, dan rona pipi ungu pastel."
+  },
+  {
+    "id": "elder_dryad",
+    "name": "Elder Dryad",
+    "rarity": "epic",
+    "gemCost": 300,
+    "element": "Nature",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "epic/elder_dryad/bintang_1",
+      "epic/elder_dryad/bintang_2",
+      "epic/elder_dryad/bintang_3",
+      "epic/elder_dryad/bintang_4",
+      "epic/elder_dryad/bintang_5"
+    ],
+    "atk": 20,
+    "spd": 1.1,
+    "rng": 2.6,
+    "critRate": 13,
+    "critDmg": 175,
+    "procText": "30% Nature Poison (2.8s)",
+    "modelSummary": "Tubuh hijau hutan tua bertanduk ranting emas bercabang di kanan-kiri kepala, mahkota tiga bunga (emas berinti rubi + dua bunga pink), lengan daun, dan mata hijau bercahaya."
+  },
+  {
+    "id": "terra_boulder",
+    "name": "Pebble Knight",
+    "rarity": "epic",
+    "gemCost": 300,
+    "element": "Earth",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "epic/terra_boulder/bintang_1",
+      "epic/terra_boulder/bintang_2",
+      "epic/terra_boulder/bintang_3",
+      "epic/terra_boulder/bintang_4",
+      "epic/terra_boulder/bintang_5"
+    ],
+    "atk": 24,
+    "spd": 0.92,
+    "rng": 2.4,
+    "critRate": 12,
+    "critDmg": 185,
+    "procText": "30% Earth Shatter (2.4s)",
+    "modelSummary": "Tubuh batu-amber keemasan memakai helm baja abu-abu bertanduk gading melengkung & hiasan daun kecil, pelindung bahu batu runcing, perban plester di pipi kanan, dan tatapan tegas."
+  },
+  {
+    "id": "crimson_king",
+    "name": "Blaze Rex",
+    "rarity": "legendary",
+    "gemCost": 800,
+    "element": "Fire",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "legendary/crimson_king/bintang_1",
+      "legendary/crimson_king/bintang_2",
+      "legendary/crimson_king/bintang_3",
+      "legendary/crimson_king/bintang_4",
+      "legendary/crimson_king/bintang_5"
+    ],
+    "atk": 32,
+    "spd": 1.08,
+    "rng": 2.7,
+    "critRate": 18,
+    "critDmg": 205,
+    "procText": "34% Fire Burn (3.2s)",
+    "modelSummary": "Naga merah crimson bersayap naga berduri, bertanduk gading melengkung, mahkota raja emas berpermata rubi, sisik perut emas bergaris, mata celah naga kuning, dan seringai bertaring ganda."
+  },
+  {
+    "id": "glacial_archon",
+    "name": "Glacial Archon",
+    "rarity": "legendary",
+    "gemCost": 800,
+    "element": "Ice",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "legendary/glacial_archon/bintang_1",
+      "legendary/glacial_archon/bintang_2",
+      "legendary/glacial_archon/bintang_3",
+      "legendary/glacial_archon/bintang_4",
+      "legendary/glacial_archon/bintang_5"
+    ],
+    "atk": 29,
+    "spd": 1.18,
+    "rng": 2.8,
+    "critRate": 18,
+    "critDmg": 205,
+    "procText": "28% Ice Freeze (1.8s)",
+    "modelSummary": "Penguasa es biru toska bermahkota tiga taring kristal es besar, dikelilingi pecahan es melayang di kiri-kanan, lapisan salju runcing di bagian bawah tubuh, dan mata biru kristal bersinar."
+  },
+  {
+    "id": "nebula_wish",
+    "name": "Nebula Star",
+    "rarity": "legendary",
+    "gemCost": 800,
+    "element": "Arcane",
+    "starTiers": [
+      1,
+      2,
+      3,
+      4,
+      5
+    ],
+    "folders": [
+      "legendary/nebula_wish/bintang_1",
+      "legendary/nebula_wish/bintang_2",
+      "legendary/nebula_wish/bintang_3",
+      "legendary/nebula_wish/bintang_4",
+      "legendary/nebula_wish/bintang_5"
+    ],
+    "atk": 28,
+    "spd": 1.24,
+    "rng": 2.9,
+    "critRate": 19,
+    "critDmg": 200,
+    "procText": "32% Arcane Nova (1.0s, splash 4 target)",
+    "modelSummary": "Slime kosmik ungu galaksi bertelinga kucing dengan taburan bintang di perut, cincin orbit halo + bulan sabit emas di atas kepala, sayap kecil magenta, kumis cahaya, dan pupil bintang 4-sudut."
+  }
+]

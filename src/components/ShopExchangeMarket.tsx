@@ -71,6 +71,18 @@ function formatSlimeEffectLine(slime: SlimeDefinition): {
         scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s venom`,
         badgeClass: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200',
       };
+    case 'shatter':
+      return {
+        title: 'Earth Shatter',
+        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s armor break & slow`,
+        badgeClass: 'bg-amber-600/20 border-amber-500/45 text-amber-200',
+      };
+    case 'arcane_nova':
+      return {
+        title: 'Arcane Nova',
+        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s splash (${lv1.targets}→${lv5.targets} foes)`,
+        badgeClass: 'bg-purple-500/15 border-purple-400/40 text-purple-200',
+      };
     case 'none':
     default:
       return {
@@ -137,6 +149,7 @@ export const ShopScreen: React.FC<{
   onBack: () => void;
 }> = ({ profile, onUpdateProfile, onBack }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [rarityFilter, setRarityFilter] = useState<'All' | 'Common' | 'Rare' | 'Epic' | 'Legendary'>('All');
 
   const handleBuySlime = (slimeId: string) => {
     const res = buySlimeFromShop(profile, slimeId);
@@ -392,13 +405,31 @@ export const ShopScreen: React.FC<{
         <section>
           <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
             <h3 className="font-display text-lg font-bold text-white">Guardian Slimes</h3>
-            <span className="text-xs font-bold text-slate-300 tabular-nums">
-              Owned: {Object.keys(profile.ownedSlimes).length}/{SLIME_CATALOG.length}
-            </span>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['All', 'Common', 'Rare', 'Epic', 'Legendary'] as const).map((tier) => (
+                <button
+                  key={tier}
+                  type="button"
+                  onClick={() => setRarityFilter(tier)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-black cursor-pointer transition ${
+                    rarityFilter === tier
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'bg-slate-800 text-slate-300 border border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {tier}
+                </button>
+              ))}
+              <span className="text-xs font-bold text-slate-300 tabular-nums ml-2">
+                Owned: {Object.keys(profile.ownedSlimes).length}/{SLIME_CATALOG.length}
+              </span>
+            </div>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 sm:gap-4">
-            {SLIME_CATALOG.map((slime) => {
+            {SLIME_CATALOG.filter(
+              (slime) => rarityFilter === 'All' || slime.rarity === rarityFilter,
+            ).map((slime) => {
               const owned = Boolean(profile.ownedSlimes[slime.id]);
               const price = getSlimeGemPrice(slime.rarity);
               const canAfford = profile.gems >= price;

@@ -1,8 +1,15 @@
-export type ElementType = 'Fire' | 'Ice' | 'Lightning' | 'Nature';
+export type ElementType = 'Fire' | 'Ice' | 'Lightning' | 'Nature' | 'Earth' | 'Arcane';
 
 export type RarityTier = 'Common' | 'Rare' | 'Epic' | 'Legendary';
 
-export type SlimeEffectType = 'none' | 'chain_lightning' | 'burn' | 'freeze' | 'poison';
+export type SlimeEffectType =
+  | 'none'
+  | 'chain_lightning'
+  | 'burn'
+  | 'freeze'
+  | 'poison'
+  | 'shatter'
+  | 'arcane_nova';
 
 export type SlimeStarLevel = 1 | 2 | 3 | 4 | 5;
 
@@ -23,7 +30,8 @@ export interface SlimeDefinition {
   secondaryColor: string;
   highlightColor: string;
   accessory: 'crown' | 'flame' | 'crystal' | 'leaf' | 'bolt' | 'halo' | 'helmet' | 'star';
-  spriteFolder?: 'fire' | 'ice' | 'lightning';
+  spriteFolder?: string;
+  spriteRows?: 3 | 4;
   description: string;
   effectType: SlimeEffectType;
   effectBaseChancePct: number; // % chance at 1★ (Lv.1)
@@ -251,7 +259,7 @@ export interface WalletSession {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected' | 'inapp';
+  mode: 'injected';
   issuedAt: number;
   expiresAt: number;
 }

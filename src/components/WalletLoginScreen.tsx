@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
-  KeyRound,
   Loader2,
   ShieldCheck,
   Sparkles,
@@ -16,7 +15,8 @@ import {
   type DetectedWalletOption,
   type WalletSignInStage,
   discoverInjectedWallets,
-  signInWithInAppWallet,
+  isLocalDevHost,
+  signInAsLocalAdmin,
   signInWithInjectedWallet,
 } from '../game/walletClient';
 import { SlimeSprite } from './SlimeSprite';
@@ -30,7 +30,8 @@ const STAGE_LABEL: Record<WalletSignInStage, string> = {
 
 export const WalletLoginScreen: React.FC<{
   onAuthenticated: (result: { token: string; session: WalletSession }) => void;
-}> = ({ onAuthenticated }) => {
+  onOpenAdmin?: () => void;
+}> = ({ onAuthenticated, onOpenAdmin }) => {
   const [detectedWallets, setDetectedWallets] = useState<DetectedWalletOption[]>([]);
   const [discovering, setDiscovering] = useState(true);
   const [busyWalletId, setBusyWalletId] = useState<string | null>(null);
@@ -86,25 +87,24 @@ export const WalletLoginScreen: React.FC<{
     } else {
       soundFx.playError();
       setErrorMsg(
-        'No browser wallet extension detected (MetaMask / Rabby / OKX). Open in a Web3 wallet browser or use Quick In-App EVM Wallet below.',
+        'No browser wallet extension detected (MetaMask / Rabby / OKX). Install a Web3 wallet extension or open in a Web3 wallet browser.',
       );
     }
   };
 
-  const handleInAppWalletSignIn = async () => {
+  const handleLocalAdminSignIn = async () => {
     if (busyWalletId) return;
     soundFx.playClick();
     setErrorMsg(null);
-    setBusyWalletId('inapp');
-    setStage('connecting');
+    setBusyWalletId('local-admin');
+    setStage('verifying');
     try {
-      const auth = await signInWithInAppWallet(setStage);
+      const auth = await signInAsLocalAdmin();
       soundFx.playWin();
       onAuthenticated(auth);
     } catch (err) {
       soundFx.playError();
-      const message = err instanceof Error ? err.message : 'Unable to sign in with In-App Wallet.';
-      setErrorMsg(message);
+      setErrorMsg(err instanceof Error ? err.message : 'Local admin login failed.');
     } finally {
       setBusyWalletId(null);
       setStage(null);
@@ -222,24 +222,6 @@ export const WalletLoginScreen: React.FC<{
                 <span>Connect MetaMask / Web3 Wallet</span>
               </button>
             )}
-
-            <div className="relative flex items-center py-1">
-              <div className="flex-1 border-t border-slate-700/80" />
-              <span className="px-3 text-[10px] font-black uppercase tracking-wider text-slate-400">
-                or preview keypair
-              </span>
-              <div className="flex-1 border-t border-slate-700/80" />
-            </div>
-
-            <button
-              type="button"
-              disabled={Boolean(busyWalletId)}
-              onClick={handleInAppWalletSignIn}
-              className="w-full min-h-[46px] py-2.5 px-4 rounded-2xl bg-slate-800/90 hover:bg-slate-700/90 border border-sky-400/45 text-xs sm:text-sm font-black text-sky-100 flex items-center justify-center gap-2 cursor-pointer transition disabled:opacity-60 disabled:cursor-not-allowed"
-            >
-              <KeyRound className="w-4 h-4 text-sky-300 shrink-0" />
-              <span>Sign In with In-App EVM Wallet</span>
-            </button>
           </div>
 
           <div className="rounded-2xl bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-slate-400 leading-relaxed">
@@ -248,6 +230,29 @@ export const WalletLoginScreen: React.FC<{
               Zero gas fees. Login uses an off-chain cryptographic signature verified by the server.
             </span>
           </div>
+
+          {isLocalDevHost() && (
+            <button
+              type="button"
+              disabled={Boolean(busyWalletId)}
+              onClick={handleLocalAdminSignIn}
+              className="w-full py-2.5 px-4 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 text-xs font-black text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+            >
+              <span>Enter as Local Admin (No Wallet)</span>
+            </button>
+          )}
+
+          {onOpenAdmin && (
+            <div className="pt-1 flex justify-center">
+              <button
+                type="button"
+                onClick={onOpenAdmin}
+                className="text-[11px] font-bold text-slate-400 hover:text-indigo-300 underline underline-offset-4 cursor-pointer"
+              >
+                Open Admin Panel (/admin)
+              </button>
+            </div>
+          )}
         </section>
       </main>
     </div>
