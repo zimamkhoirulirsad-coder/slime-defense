@@ -628,9 +628,9 @@ var RARITY_META = {
 
 // src/game/economy.ts
 var ORI_PER_USD = 5e3;
-var MIN_EXCHANGE_USD = 5;
+var MIN_EXCHANGE_USD = 1;
 var MIN_EXCHANGE_ORI = MIN_EXCHANGE_USD * ORI_PER_USD;
-var MIN_WITHDRAW_USD = 5;
+var MIN_WITHDRAW_USD = 1;
 var WITHDRAW_FEE_RATE = 0.05;
 var EARNER_PASS_PRICE_USD = 0.3;
 var EARNER_PASS_PRICE_ETH = "0.00012";
@@ -675,10 +675,10 @@ var GEM_TOPUP_PACKAGES = [
 ];
 var OPERATOR_BUFF_COST_ORI = 2e3;
 var OPERATOR_BUFF_MAX_LEVEL = 5;
-var OPERATOR_TICKET_COST_ORI = 500;
+var OPERATOR_TICKET_COST_ORI = 1200;
 var ARENA_DAILY_LIMIT = 10;
 var TICKET_MAX = 5;
-var TICKET_REGEN_MS = 10 * 60 * 1e3;
+var TICKET_REGEN_MS = 20 * 60 * 1e3;
 var STARTER_SLIME_IDS = ["ember_pup", "frost_blossom", "sunny_hero"];
 function isStarterSlime(slimeId) {
   return STARTER_SLIME_IDS.includes(slimeId);

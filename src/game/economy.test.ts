@@ -145,40 +145,40 @@ test('ORI_PER_USD constant and direct Orichalcum crediting into Ready balance', 
   assert.equal(p.orichalcum, 2000);
 });
 
-test('direct ORI->USD withdrawal minimum ($5 = 25,000 Ori), Earner Pass gate, and 5% fee Friday batch', () => {
+test('direct ORI->USD withdrawal minimum ($1 = 5,000 Ori), Earner Pass gate, and 5% fee Friday batch', () => {
   const now = Date.UTC(2026, 3, 1, 12, 0, 0);
-  let profile = syncReadyOrichalcum(createInitialProfile(now), 30_000);
+  let profile = syncReadyOrichalcum(createInitialProfile(now), 10_000);
 
   // Gate: cannot withdraw without SlimePass
   const noPass = withdrawOrichalcumAsUsd(profile, MIN_EXCHANGE_ORI, now);
   assert.equal(noPass.requested, false);
   assert.ok(noPass.error?.includes('SlimePass'));
 
-  // Buy SlimePass ($1 simulation)
+  // Buy SlimePass ($0.30 simulation)
   const passRes = buyEarnerPass(profile);
   assert.equal(passRes.purchased, true);
   assert.equal(passRes.profile.hasEarnerPass, true);
   profile = passRes.profile;
 
-  // Below minimum 25,000 Ori is rejected
-  const belowMin = withdrawOrichalcumAsUsd(profile, 20_000, now);
+  // Below minimum 5,000 Ori is rejected
+  const belowMin = withdrawOrichalcumAsUsd(profile, 3_000, now);
   assert.equal(belowMin.requested, false);
   assert.ok(belowMin.error?.includes('Minimum withdrawal'));
 
-  // Valid direct WD of 25,000 Ori -> $5.00 gross, $0.25 fee, $4.75 net queued for Friday
+  // Valid direct WD of 5,000 Ori -> $1.00 gross, $0.05 fee, $0.95 net queued for Friday
   const okWd = withdrawOrichalcumAsUsd(profile, MIN_EXCHANGE_ORI, now);
   assert.equal(okWd.requested, true);
-  assert.equal(okWd.grossUsd, 5);
-  assert.equal(okWd.feeUsd, 0.25);
-  assert.equal(okWd.netUsd, 4.75);
+  assert.equal(okWd.grossUsd, 1);
+  assert.equal(okWd.feeUsd, 0.05);
+  assert.equal(okWd.netUsd, 0.95);
   assert.equal(okWd.profile.orichalcumReady, 5_000);
-  assert.equal(okWd.profile.usdBalance, 4.75);
-  assert.equal(okWd.request?.grossUsd, 5);
-  assert.equal(okWd.request?.feeUsd, 0.25);
-  assert.equal(okWd.request?.netUsd, 4.75);
+  assert.equal(okWd.profile.usdBalance, 0.95);
+  assert.equal(okWd.request?.grossUsd, 1);
+  assert.equal(okWd.request?.feeUsd, 0.05);
+  assert.equal(okWd.request?.netUsd, 0.95);
   assert.equal(okWd.request?.status, 'Queued — Friday batch');
   assert.equal(okWd.profile.withdrawalRequests.length, 1);
-  assert.equal(MIN_WITHDRAW_USD, 5);
+  assert.equal(MIN_WITHDRAW_USD, 1);
 });
 
 test('Operator Shop sells +5% ATK (max 5), +5% Gold (max 5), and Infinity Tickets for Ready Ori', () => {

@@ -11,9 +11,9 @@ import type {
 } from './types';
 
 export const ORI_PER_USD = 5000;
-export const MIN_EXCHANGE_USD = 5;
+export const MIN_EXCHANGE_USD = 1;
 export const MIN_EXCHANGE_ORI = MIN_EXCHANGE_USD * ORI_PER_USD;
-export const MIN_WITHDRAW_USD = 5;
+export const MIN_WITHDRAW_USD = 1;
 export const WITHDRAW_FEE_RATE = 0.05;
 export const EARNER_PASS_PRICE_USD = 0.3;
 export const EARNER_PASS_PRICE_ETH = '0.00012';
@@ -73,12 +73,12 @@ export const GEM_TOPUP_PACKAGES: GemTopupPackage[] = [
 
 export const OPERATOR_BUFF_COST_ORI = 2000;
 export const OPERATOR_BUFF_MAX_LEVEL = 5;
-export const OPERATOR_TICKET_COST_ORI = 500;
+export const OPERATOR_TICKET_COST_ORI = 1200;
 
 export const ARENA_DAILY_LIMIT = 10;
 
 export const TICKET_MAX = 5;
-export const TICKET_REGEN_MS = 10 * 60 * 1000; // 10 minutes
+export const TICKET_REGEN_MS = 20 * 60 * 1000; // 20 minutes
 
 export const STARTER_SLIME_IDS = ['ember_pup', 'frost_blossom', 'sunny_hero'] as const;
 
