@@ -4,7 +4,6 @@ import {
   ArrowLeftRight,
   Check,
   Clock,
-  Copy,
   Dices,
   DollarSign,
   Lock,
@@ -106,21 +105,9 @@ export const ShopScreen: React.FC<{
 }> = ({ profile, authToken, onUpdateProfile, onBack, onOpenGacha }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [payingKey, setPayingKey] = useState<string | null>(null);
-  const [copiedTreasury, setCopiedTreasury] = useState(false);
   const [manualTxHash, setManualTxHash] = useState('');
   const [manualTarget, setManualTarget] = useState<string>('pouch');
   const [paymentAsset, setPaymentAsset] = useState<PaymentAsset>('USDC_BASE');
-
-  const handleCopyTreasury = async () => {
-    try {
-      await navigator.clipboard.writeText(TREASURY_WALLET_ADDRESS);
-      soundFx.playPop();
-      setCopiedTreasury(true);
-      window.setTimeout(() => setCopiedTreasury(false), 1800);
-    } catch {
-      soundFx.playError();
-    }
-  };
 
   const handleWalletTopup = async (pkg: GemTopupPackage) => {
     if (payingKey) return;
@@ -131,7 +118,7 @@ export const ShopScreen: React.FC<{
     }
     setPayingKey(pkg.id);
     const assetLabel = paymentAsset === 'USDC_BASE' ? `${pkg.priceUsd} USDC` : `${pkg.priceEth} ETH`;
-    setFeedback(`Confirm ${assetLabel} on Base transfer to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)}) in your wallet...`);
+    setFeedback(`Confirm ${assetLabel} on Base payment in your wallet...`);
     try {
       const { txHash, chainId } = await sendTreasuryPayment({
         toAddress: TREASURY_WALLET_ADDRESS,
@@ -336,7 +323,7 @@ export const ShopScreen: React.FC<{
                   Gems Top-Up Vault (Base Network)
                 </h3>
                 <p className="text-[11px] text-slate-300">
-                  Pay on Base Mainnet with <strong className="text-sky-200">USDC</strong> or <strong className="text-amber-200">ETH</strong> to our Treasury Wallet for instant Gems &amp; Slime Gacha spins.
+                  Pay on Base Mainnet with <strong className="text-sky-200">USDC</strong> or <strong className="text-amber-200">ETH</strong> for instant Gems &amp; Slime Gacha spins.
                 </p>
               </div>
             </div>
@@ -365,20 +352,6 @@ export const ShopScreen: React.FC<{
                   ETH (Base)
                 </button>
               </div>
-              <button
-                type="button"
-                onClick={handleCopyTreasury}
-                title={TREASURY_WALLET_ADDRESS}
-                className="pixel-inset px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-mono font-bold text-amber-200 hover:border-amber-300 cursor-pointer shrink-0"
-              >
-                <Wallet className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                <span>Treasury: {shortenWalletAddress(TREASURY_WALLET_ADDRESS)}</span>
-                {copiedTreasury ? (
-                  <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-                ) : (
-                  <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                )}
-              </button>
             </div>
           </div>
 
@@ -662,7 +635,7 @@ export const ExchangeScreen: React.FC<{
         paymentAsset === 'USDC_BASE'
           ? `${EARNER_PASS_PRICE_USD.toFixed(2)} USDC`
           : `${EARNER_PASS_PRICE_ETH} ETH`;
-      setStatusMsg(`Confirm ${assetLabel} on Base SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
+      setStatusMsg(`Confirm ${assetLabel} on Base SlimePass payment in your wallet...`);
       try {
         const { txHash, chainId } = await sendTreasuryPayment({
           toAddress: TREASURY_WALLET_ADDRESS,
@@ -808,9 +781,7 @@ export const ExchangeScreen: React.FC<{
             <div className="pixel-inset p-3 space-y-2.5">
               <div className="flex items-center justify-between gap-2 text-[11px]">
                 <span className="font-bold text-slate-300">Select Base Asset</span>
-                <span className="font-mono text-amber-200">
-                  Treasury: {shortenWalletAddress(TREASURY_WALLET_ADDRESS)}
-                </span>
+                <span className="font-bold text-sky-300">Base Mainnet</span>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
