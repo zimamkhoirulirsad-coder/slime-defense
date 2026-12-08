@@ -173,12 +173,13 @@ export const ShopScreen: React.FC<{
     }
     setPayingKey('manual');
     try {
-      const res = await apiSubmitPayment(
-        authToken,
-        manualTarget === 'slimepass'
-          ? { itemType: 'slimepass', asset: paymentAsset, txHash: cleanHash, chainId: BASE_CHAIN_ID }
-          : { itemType: 'gems', asset: paymentAsset, packageId: manualTarget, txHash: cleanHash, chainId: BASE_CHAIN_ID },
-      );
+      const res = await apiSubmitPayment(authToken, {
+        itemType: 'gems',
+        asset: paymentAsset,
+        packageId: manualTarget,
+        txHash: cleanHash,
+        chainId: BASE_CHAIN_ID,
+      });
       soundFx.playWin();
       onUpdateProfile(res.profile);
       setManualTxHash('');
@@ -290,50 +291,6 @@ export const ShopScreen: React.FC<{
     setFeedback('Purchased +1 Infinity Ticket with Ready Orichalcum!');
   };
 
-  const handleBuyEarnerPass = async () => {
-    if (payingKey) return;
-    if (authToken) {
-      setPayingKey('slimepass');
-      const assetLabel =
-        paymentAsset === 'USDC_BASE'
-          ? `${EARNER_PASS_PRICE_USD} USDC`
-          : `${EARNER_PASS_PRICE_ETH} ETH`;
-      setFeedback(`Confirm ${assetLabel} on Base SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
-      try {
-        const { txHash, chainId } = await sendTreasuryPayment({
-          toAddress: TREASURY_WALLET_ADDRESS,
-          asset: paymentAsset,
-          amountEth: EARNER_PASS_PRICE_ETH,
-          amountUsd: EARNER_PASS_PRICE_USD,
-        });
-        const res = await apiSubmitPayment(authToken, {
-          itemType: 'slimepass',
-          asset: paymentAsset,
-          txHash,
-          chainId,
-        });
-        soundFx.playWin();
-        onUpdateProfile(res.profile);
-        setFeedback(res.message);
-      } catch (err) {
-        soundFx.playError();
-        setFeedback(err instanceof Error ? err.message : 'SlimePass payment cancelled or failed.');
-      } finally {
-        setPayingKey(null);
-      }
-      return;
-    }
-    const res = buyEarnerPass(profile);
-    if (!res.purchased) {
-      soundFx.playError();
-      setFeedback(res.error ?? 'SlimePass already active');
-      return;
-    }
-    soundFx.playWin();
-    onUpdateProfile(res.profile);
-    setFeedback('SlimePass activated! Unlocked ORI → USD withdrawals & ×2 Battle Speed.');
-  };
-
   return (
     <div className="pixel-screen-shell text-white pb-12">
       <SubScreenHeader title="Citadel Shop" profile={profile} onBack={onBack} />
@@ -342,7 +299,7 @@ export const ShopScreen: React.FC<{
         <div className="pixel-panel-gold p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h2 className="font-display text-lg sm:text-2xl font-bold text-amber-300">
-              Operator Buffs, Tickets &amp; SlimePass
+              Operator Buffs &amp; Tickets
             </h2>
             <p className="text-xs sm:text-sm text-slate-200 max-w-2xl mt-0.5 leading-relaxed">
               Invest Ready Orichalcum into permanent buffs, refill Infinity Tickets, or spin the Lucky Slime Wheel to unlock new Guardians.
@@ -481,9 +438,6 @@ export const ShopScreen: React.FC<{
                   {p.name} ({p.gems + p.bonusGems} Gems · {paymentAsset === 'USDC_BASE' ? `${p.priceUsd} USDC` : `${p.priceEth} ETH`})
                 </option>
               ))}
-              <option value="slimepass">
-                SlimePass ({paymentAsset === 'USDC_BASE' ? `${EARNER_PASS_PRICE_USD} USDC` : `${EARNER_PASS_PRICE_ETH} ETH`})
-              </option>
             </select>
             <input
               type="text"
@@ -502,7 +456,7 @@ export const ShopScreen: React.FC<{
           </form>
         </section>
 
-        {/* Operator Shop (Orichalcum Sink + Earner Pass) */}
+        {/* Operator Shop (Orichalcum Sink) */}
         <section className="pixel-panel p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
@@ -610,55 +564,6 @@ export const ShopScreen: React.FC<{
                 <span className="tabular-nums">Buy Ticket · {OPERATOR_TICKET_COST_ORI} Ori</span>
               </button>
             </div>
-
-            {/* SlimePass ($1 simulated) */}
-            <div className="rounded-2xl bg-slate-900/85 border border-emerald-400/40 p-3.5 sm:p-4 flex flex-col justify-between gap-3">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <div className="font-display text-base font-bold text-emerald-300 flex items-center gap-1.5">
-                    <ShieldCheck className="w-4 h-4 shrink-0" />
-                    <span>SlimePass</span>
-                  </div>
-                  <span
-                    className={`px-2 py-0.5 rounded-lg text-[11px] font-black border shrink-0 ${
-                      profile.hasEarnerPass
-                        ? 'bg-emerald-500/20 border-emerald-400/50 text-emerald-200'
-                        : 'bg-rose-500/15 border-rose-400/40 text-rose-200'
-                    }`}
-                  >
-                    {profile.hasEarnerPass ? 'ACTIVE' : 'LOCKED'}
-                  </span>
-                </div>
-                <p className="text-xs text-slate-300 mt-1">
-                  Unlocks direct ORI → USD withdrawals &amp; ×2 Battle Speed.
-                </p>
-              </div>
-              {profile.hasEarnerPass ? (
-                <button
-                  type="button"
-                  disabled
-                  className="w-full min-h-[42px] py-2.5 px-4 rounded-xl bg-emerald-900/60 border border-emerald-400/50 text-emerald-200 text-xs font-black flex items-center justify-center gap-1.5 cursor-default"
-                >
-                  <Check className="w-4 h-4 shrink-0" />
-                  <span>SlimePass Active</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleBuyEarnerPass}
-                  className="btn-gloss-emerald w-full min-h-[42px] py-2.5 px-4 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1 cursor-pointer"
-                >
-                  <DollarSign className="w-4 h-4 shrink-0" />
-                  <span>
-                    Unlock SlimePass ·{' '}
-                    {paymentAsset === 'USDC_BASE'
-                      ? `${EARNER_PASS_PRICE_USD} USDC`
-                      : `${EARNER_PASS_PRICE_ETH} ETH`}{' '}
-                    (Base)
-                  </span>
-                </button>
-              )}
-            </div>
           </div>
         </section>
 
@@ -741,6 +646,8 @@ export const ExchangeScreen: React.FC<{
   const [oriInput, setOriInput] = useState(String(MIN_EXCHANGE_ORI));
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [paymentAsset, setPaymentAsset] = useState<PaymentAsset>('USDC_BASE');
+  const [payingPass, setPayingPass] = useState(false);
+  const [manualPassTx, setManualPassTx] = useState('');
 
   const parsedOri = Math.max(0, Math.floor(Number(oriInput) || 0));
   const grossUsdPreview = Number((parsedOri / ORI_PER_USD).toFixed(2));
@@ -748,10 +655,12 @@ export const ExchangeScreen: React.FC<{
   const withdrawNetPreview = Number((grossUsdPreview - withdrawFeePreview).toFixed(2));
 
   const handleActivatePass = async () => {
+    if (payingPass) return;
     if (authToken) {
+      setPayingPass(true);
       const assetLabel =
         paymentAsset === 'USDC_BASE'
-          ? `${EARNER_PASS_PRICE_USD} USDC`
+          ? `${EARNER_PASS_PRICE_USD.toFixed(2)} USDC`
           : `${EARNER_PASS_PRICE_ETH} ETH`;
       setStatusMsg(`Confirm ${assetLabel} on Base SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
       try {
@@ -773,6 +682,8 @@ export const ExchangeScreen: React.FC<{
       } catch (err) {
         soundFx.playError();
         setStatusMsg(err instanceof Error ? err.message : 'SlimePass payment cancelled or failed.');
+      } finally {
+        setPayingPass(false);
       }
       return;
     }
@@ -784,7 +695,41 @@ export const ExchangeScreen: React.FC<{
     }
     soundFx.playWin();
     onUpdateProfile(res.profile);
-    setStatusMsg('SlimePass activated (simulated $1 checkout)! Direct ORI → USD withdrawal unlocked.');
+    setStatusMsg(`SlimePass activated ($${EARNER_PASS_PRICE_USD.toFixed(2)} checkout)! Direct ORI → USD withdrawal unlocked.`);
+  };
+
+  const handleManualPassVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (payingPass) return;
+    if (!authToken) {
+      soundFx.playError();
+      setStatusMsg('Connect your Web3 wallet first to verify a TX hash.');
+      return;
+    }
+    const cleanHash = manualPassTx.trim();
+    if (!/^0x[a-fA-F0-9]{64}$/.test(cleanHash)) {
+      soundFx.playError();
+      setStatusMsg('Enter a valid 0x transaction hash (66 characters).');
+      return;
+    }
+    setPayingPass(true);
+    try {
+      const res = await apiSubmitPayment(authToken, {
+        itemType: 'slimepass',
+        asset: paymentAsset,
+        txHash: cleanHash,
+        chainId: BASE_CHAIN_ID,
+      });
+      soundFx.playWin();
+      onUpdateProfile(res.profile);
+      setManualPassTx('');
+      setStatusMsg(res.message);
+    } catch (err) {
+      soundFx.playError();
+      setStatusMsg(err instanceof Error ? err.message : 'SlimePass TX verification failed.');
+    } finally {
+      setPayingPass(false);
+    }
   };
 
   const handleDirectWithdraw = async (e: React.FormEvent) => {
@@ -818,14 +763,150 @@ export const ExchangeScreen: React.FC<{
 
   return (
     <div
-      className={`text-white ${
+      className={`relative text-white ${
         compactMobileLayout ? 'h-full w-full overflow-hidden flex flex-col bg-[#0b1026]' : 'pixel-screen-shell pb-12'
       }`}
     >
       <SubScreenHeader title="Operator Exchange" profile={profile} onBack={onBack} />
 
+      {/* Blocking SlimePass Gate Popup when Exchange is locked */}
+      {!profile.hasEarnerPass && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="slimepass-gate-title"
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
+        >
+          <div className="pixel-panel-gold w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5 text-emerald-300" />
+                </div>
+                <div>
+                  <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                    Exchange Access Locked
+                  </div>
+                  <h2 id="slimepass-gate-title" className="font-display text-lg sm:text-xl font-bold text-white leading-tight">
+                    Unlock SlimePass (${EARNER_PASS_PRICE_USD.toFixed(2)})
+                  </h2>
+                </div>
+              </div>
+              <span className="px-2 py-0.5 rounded-lg bg-rose-500/20 border border-rose-400/50 text-[10px] font-black text-rose-200 shrink-0">
+                LOCKED
+              </span>
+            </div>
+
+            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
+              Activate <strong className="text-emerald-300">SlimePass</strong> once for{' '}
+              <strong className="text-white">${EARNER_PASS_PRICE_USD.toFixed(2)}</strong> on{' '}
+              <strong className="text-sky-300">Base Mainnet</strong> to unlock the{' '}
+              <strong className="text-white">ORI → USD Exchange</strong> and{' '}
+              <strong className="text-amber-300">×2 Battle Speed</strong>.
+            </p>
+
+            <div className="pixel-inset p-3 space-y-2.5">
+              <div className="flex items-center justify-between gap-2 text-[11px]">
+                <span className="font-bold text-slate-300">Select Base Asset</span>
+                <span className="font-mono text-amber-200">
+                  Treasury: {shortenWalletAddress(TREASURY_WALLET_ADDRESS)}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPaymentAsset('USDC_BASE')}
+                  className={`py-2 px-3 rounded-lg text-xs font-black border cursor-pointer transition-colors ${
+                    paymentAsset === 'USDC_BASE'
+                      ? 'bg-sky-500 text-slate-950 border-sky-300'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {EARNER_PASS_PRICE_USD.toFixed(2)} USDC (Base)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentAsset('ETH_BASE')}
+                  className={`py-2 px-3 rounded-lg text-xs font-black border cursor-pointer transition-colors ${
+                    paymentAsset === 'ETH_BASE'
+                      ? 'bg-amber-400 text-slate-950 border-amber-200'
+                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+                  }`}
+                >
+                  {EARNER_PASS_PRICE_ETH} ETH (Base)
+                </button>
+              </div>
+            </div>
+
+            {statusMsg && (
+              <div className="px-3 py-2 rounded-xl bg-purple-500/20 border border-purple-300/60 text-purple-100 text-xs font-bold">
+                {statusMsg}
+              </div>
+            )}
+
+            <div className="space-y-2">
+              <button
+                type="button"
+                data-promo-target="exchange-pass"
+                disabled={payingPass}
+                onClick={handleActivatePass}
+                className={`btn-gloss-emerald w-full py-2.5 px-4 rounded-xl text-sm font-black text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 ${
+                  promoPassPress ? 'scale-95 ring-2 ring-white brightness-125' : ''
+                }`}
+              >
+                <Wallet className="w-4 h-4 shrink-0" />
+                <span>
+                  {payingPass
+                    ? 'Verifying Base TX...'
+                    : `Unlock SlimePass · ${
+                        paymentAsset === 'USDC_BASE'
+                          ? `${EARNER_PASS_PRICE_USD.toFixed(2)} USDC`
+                          : `${EARNER_PASS_PRICE_ETH} ETH`
+                      }`}
+                </span>
+              </button>
+
+              {authToken && (
+                <form onSubmit={handleManualPassVerify} className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={manualPassTx}
+                    onChange={(e) => setManualPassTx(e.target.value)}
+                    placeholder="Already paid on Base? Paste 0x... TX Hash"
+                    className="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-[11px] font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-300"
+                  />
+                  <button
+                    type="submit"
+                    disabled={payingPass || !manualPassTx.trim()}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-black text-white cursor-pointer disabled:opacity-50 shrink-0"
+                  >
+                    Verify
+                  </button>
+                </form>
+              )}
+
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  onBack();
+                }}
+                className="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                <span>Back to Lobby</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <main
+        aria-hidden={!profile.hasEarnerPass}
         className={`mx-auto ${
+          !profile.hasEarnerPass ? 'pointer-events-none select-none opacity-35' : ''
+        } ${
           compactMobileLayout
             ? 'w-full px-3 pt-2 pb-2.5 space-y-2 flex-1 flex flex-col justify-start'
             : 'max-w-4xl safe-px pt-4 sm:pt-6 space-y-4 sm:space-y-5'

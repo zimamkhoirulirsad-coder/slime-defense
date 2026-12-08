@@ -660,19 +660,7 @@ export function registerPlayerRoutes(
     }
 
     if (action === 'earner_pass') {
-      const r = buyEarnerPass(player.profile);
-      if (!r.purchased) {
-        res.status(400).json({ error: r.error || 'SlimePass already active.' });
-        return;
-      }
-      player.profile = r.profile;
-      db.saveToDisk();
-      db.syncPlayerToSupabase(player);
-      res.json({
-        ok: true,
-        profile: player.profile,
-        message: 'SlimePass activated! Unlocked ORI → USD withdrawals & ×2 Battle Speed.',
-      });
+      res.status(400).json({ error: 'SlimePass can only be purchased with Base ETH/USDC in the Exchange menu.' });
       return;
     }
 
