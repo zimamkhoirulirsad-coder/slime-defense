@@ -1409,7 +1409,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
   // Shared sub-panels rendered in desktop drawer or mobile active tab
   const inspectorCard = (
-    <div className="lobby-hud-panel h-full lg:h-[252px] rounded-2xl p-3 sm:p-3.5 mobile-landscape:p-2.5 flex flex-col justify-between gap-2 mobile-landscape:gap-1.5 overflow-hidden">
+    <div className="lobby-hud-panel h-full lg:h-[252px] rounded-2xl p-3 sm:p-3.5 mobile-landscape:p-2.5 flex flex-col justify-between gap-2 mobile-landscape:gap-1.5 overflow-y-auto overscroll-contain">
       <div className="flex items-center justify-between gap-2 h-5 shrink-0">
         <span className="text-[11px] font-black uppercase tracking-wider text-indigo-300 truncate">
           Selected Guardian
@@ -1429,7 +1429,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
       </div>
 
       {selectedSlime && selectedDef && selectedStats ? (
-        <div className="flex-1 flex flex-col justify-between gap-2 min-h-0">
+        <div className="flex flex-col gap-2 mobile-landscape:gap-1.5 shrink-0">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-12 h-12 rounded-xl bg-[#140b2e] border border-indigo-300/40 flex items-center justify-center shrink-0">
               <SlimeSprite
