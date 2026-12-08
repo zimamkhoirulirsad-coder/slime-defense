@@ -293,18 +293,6 @@ export function createWalletAuthService(options?: {
     };
   };
 
-  const issueLocalAdminSession = (
-    rawAddress: string,
-  ): { token: string; session: WalletAuthSession } | null => {
-    const address = normalizeWalletAddress(rawAddress);
-    if (!address) return null;
-    return createSessionRecord({
-      address,
-      chainId: 1,
-      providerName: 'Local Admin',
-    });
-  };
-
   const verifyBearerHeader = (authHeader: unknown): WalletAuthSession | null => {
     if (typeof authHeader !== 'string') return null;
     const match = /^Bearer\s+(.+)$/i.exec(authHeader.trim());
@@ -378,7 +366,6 @@ export function createWalletAuthService(options?: {
   return {
     issueNonce,
     verifyAndIssueSession,
-    issueLocalAdminSession,
     verifyBearerHeader,
     revokeBearerHeader,
     listActiveSessions,

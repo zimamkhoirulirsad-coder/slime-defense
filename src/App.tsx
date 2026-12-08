@@ -21,11 +21,7 @@ import {
 import { soundFx } from './game/sound';
 import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storage';
 import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
-import {
-  isLocalDevHost,
-  logoutWalletSession,
-  signInAsLocalAdmin,
-} from './game/walletClient';
+import { logoutWalletSession } from './game/walletClient';
 
 const AdminPanel = lazy(() =>
   import('./components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel })),
@@ -67,14 +63,6 @@ export default function App() {
   // Wallet auth token & session live strictly in React memory (never persisted to localStorage)
   const [authToken, setAuthToken] = useState<string | null>(null);
   const [walletSession, setWalletSession] = useState<WalletSession | null>(null);
-  const [localAdminBooting, setLocalAdminBooting] = useState<boolean>(
-    () =>
-      !isInitialAdminRoute() &&
-      !shouldAutostart() &&
-      !getInitialPromoMode() &&
-      isLocalDevHost(),
-  );
-  const localAdminAttemptedRef = useRef(false);
 
   const [profile, setProfile] = useState<PlayerProfile>(() => {
     const loaded = loadProfile();
@@ -202,26 +190,6 @@ export default function App() {
     },
     [],
   );
-
-  // Auto-enter as Local Admin when running locally (localhost / 127.0.0.1)
-  useEffect(() => {
-    if (localAdminAttemptedRef.current) return;
-    if (!localAdminBooting || walletSession || adminRoute || promoMode || shouldAutostart()) {
-      setLocalAdminBooting(false);
-      return;
-    }
-    localAdminAttemptedRef.current = true;
-    signInAsLocalAdmin()
-      .then((res) => {
-        handleWalletAuthenticated(res);
-      })
-      .catch(() => {
-        // Fallback to standard WalletLoginScreen if local-admin endpoint is disabled
-      })
-      .finally(() => {
-        setLocalAdminBooting(false);
-      });
-  }, [localAdminBooting, walletSession, adminRoute, promoMode, handleWalletAuthenticated]);
 
   const handleDisconnectWallet = useCallback(() => {
     const currentToken = authToken;
@@ -457,16 +425,6 @@ export default function App() {
     }
 
     if (!walletSession && !shouldAutostart()) {
-      if (localAdminBooting) {
-        return (
-          <div className="min-h-screen bg-[#090e2b] text-white flex items-center justify-center p-4">
-            <div className="text-center space-y-2">
-              <div className="font-display text-lg font-bold text-amber-300">Slime Defense</div>
-              <div className="text-xs text-slate-300">Entering as Local Admin...</div>
-            </div>
-          </div>
-        );
-      }
       return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} onOpenAdmin={openAdminPanel} />;
     }
 

@@ -2,37 +2,6 @@ import { Interface, parseEther, parseUnits } from 'ethers';
 import { BASE_CHAIN_ID, BASE_USDC_CONTRACT, BASE_USDC_DECIMALS, type PaymentAsset } from './economy';
 import type { PlayerProfile, WalletSession } from './types';
 
-export function isLocalDevHost(): boolean {
-  if (typeof window === 'undefined') return false;
-  const host = window.location.hostname.toLowerCase();
-  return host === 'localhost' || host === '127.0.0.1';
-}
-
-export async function signInAsLocalAdmin(): Promise<{
-  token: string;
-  session: WalletSession;
-  profile?: PlayerProfile;
-}> {
-  const res = await fetch('/api/auth/local-admin', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-  });
-  const data = (await res.json()) as {
-    token?: string;
-    session?: WalletSession;
-    profile?: PlayerProfile;
-    error?: string;
-  };
-  if (!res.ok || !data.token || !data.session) {
-    throw new Error(data.error || 'Local admin login failed.');
-  }
-  return {
-    token: data.token,
-    session: data.session,
-    profile: data.profile,
-  };
-}
-
 export interface Eip1193Provider {
   request: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>;
   providers?: Eip1193Provider[];

@@ -126,60 +126,6 @@ export function createExpressApp() {
     res.json({ ok: true });
   });
 
-  // Local development Admin instant sign-in (strictly blocked outside local dev)
-  app.post('/api/auth/local-admin', authEndpointLimiter, (req, res) => {
-    const isProd = process.env.NODE_ENV === 'production';
-    const host = (req.hostname || '').toLowerCase();
-    const remoteIp = req.ip || req.socket.remoteAddress || '';
-    const isLoopbackIp =
-      remoteIp === '127.0.0.1' ||
-      remoteIp === '::1' ||
-      remoteIp === '::ffff:127.0.0.1';
-    const isLocalHost = host === 'localhost' || host === '127.0.0.1';
-
-    if (isProd || !isLocalHost || !isLoopbackIp) {
-      res.status(403).json({ error: 'Local admin login is only allowed on localhost dev server.' });
-      return;
-    }
-
-    const localAdminAddress = '0xad00000000000000000000000000000000000001';
-    const issued = walletAuth.issueLocalAdminSession(localAdminAddress);
-    if (!issued) {
-      res.status(500).json({ error: 'Failed to issue local admin session.' });
-      return;
-    }
-
-    const checksummedAdmin = issued.session.address;
-    const st = db.getState();
-    const isNew = !st.players[checksummedAdmin.toLowerCase()];
-    const player = db.getOrCreatePlayer(checksummedAdmin);
-    if (isNew) {
-      player.profile.nickname = 'Local Admin';
-      player.role = 'superadmin';
-    }
-    if (
-      !st.adminUsers.some(
-        (u) => u.walletAddress.toLowerCase() === checksummedAdmin.toLowerCase(),
-      )
-    ) {
-      st.adminUsers.unshift({
-        walletAddress: checksummedAdmin,
-        label: 'Local Admin',
-        role: 'superadmin',
-        isActive: true,
-        createdAt: new Date().toISOString(),
-      });
-    }
-    db.saveToDisk();
-    db.syncPlayerToSupabase(player);
-
-    res.json({
-      token: issued.token,
-      session: issued.session,
-      profile: player.profile,
-    });
-  });
-
   registerPlayerRoutes(app, db, walletAuth);
   registerAdminRoutes(app, db, walletAuth, () => ({
     totalRequests,
