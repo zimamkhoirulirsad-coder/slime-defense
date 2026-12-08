@@ -1,25 +1,38 @@
 import React, { useState } from 'react';
 import {
+  ArrowUp,
   Bell,
   Check,
   Copy,
   Crosshair,
   FastForward,
+  Flame,
   Gauge,
   Lock,
   LogOut,
   Mail,
   Settings,
+  Shield,
   ShieldCheck,
+  Snowflake,
   Sparkles,
+  Swords,
   Volume2,
   VolumeX,
   Wallet,
   X,
 } from 'lucide-react';
+import { apiClaimGuildSupply, apiUpgradeSlime } from '../game/apiClient';
 import {
   INITIAL_ANNOUNCEMENTS,
   OPERATOR_BUFF_MAX_LEVEL,
+  SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV,
+  SLIME_UPGRADE_MAX_LEVEL,
+  applyRewardToProfile,
+  getDateKey,
+  getSlimeUpgradeCost,
+  isStarterSlime,
+  upgradeSlimeForArena,
 } from '../game/economy';
 import { ELEMENT_META, RARITY_META, SLIME_CATALOG, SLIME_MAP } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
@@ -33,22 +46,22 @@ export const QuestsScreen: React.FC<{
   onClaimQuest: (questId: string) => void;
   onBack: () => void;
 }> = ({ profile, onClaimQuest, onBack }) => (
-  <div className="min-h-screen bg-gradient-to-b from-emerald-950 via-slate-900 to-slate-950 text-white pb-12">
+  <div className="pixel-screen-shell text-white pb-12">
     <SubScreenHeader title="Daily Quests" profile={profile} onBack={onBack} />
-    <main className="max-w-3xl mx-auto px-4 pt-6 space-y-3">
+    <main className="max-w-3xl mx-auto safe-px pt-4 sm:pt-6 mobile-landscape:pt-3 space-y-2.5 sm:space-y-3">
       {profile.quests.map((q) => {
         const ready = !q.claimed && q.progress >= q.target;
         const pct = Math.min(100, Math.round((q.progress / q.target) * 100));
         return (
           <div
             key={q.id}
-            className="rounded-2xl bg-slate-800/85 border border-slate-700 p-4 flex flex-wrap items-center justify-between gap-4"
+            className="pixel-panel p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3 sm:gap-4"
           >
             <div className="flex-1 min-w-[200px]">
-              <h2 className="font-display text-lg font-bold text-white">{q.title}</h2>
+              <h2 className="font-display text-base sm:text-lg font-bold text-white">{q.title}</h2>
               <p className="text-xs text-slate-300 mt-0.5">{q.description}</p>
-              <div className="mt-2.5 flex items-center gap-3">
-                <div className="flex-1 h-2.5 rounded-full bg-slate-950 overflow-hidden">
+              <div className="mt-2 flex items-center gap-3">
+                <div className="pixel-inset flex-1 h-2.5 overflow-hidden">
                   <div
                     className="h-full bg-gradient-to-r from-emerald-400 to-amber-300 transition-all"
                     style={{ width: `${pct}%` }}
@@ -67,12 +80,12 @@ export const QuestsScreen: React.FC<{
                 soundFx.playWin();
                 onClaimQuest(q.id);
               }}
-              className={`px-4 py-2.5 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer ${
+              className={`px-4 py-2.5 rounded text-xs font-black flex items-center gap-1.5 cursor-pointer border-2 border-[#060916] ${
                 q.claimed
-                  ? 'bg-slate-700 text-slate-400 cursor-default'
+                  ? 'bg-slate-800 text-slate-400 cursor-default'
                   : ready
                     ? 'btn-gloss-emerald text-white'
-                    : 'bg-slate-900 text-slate-400 border border-slate-700 cursor-not-allowed'
+                    : 'bg-slate-900 text-slate-400 cursor-not-allowed'
               }`}
             >
               {q.rewardType === 'orichalcum' && <OrichalcumIcon className="w-4 h-4" />}
@@ -87,16 +100,168 @@ export const QuestsScreen: React.FC<{
   </div>
 );
 
+export const GuildScreen: React.FC<{
+  profile: PlayerProfile;
+  authToken?: string | null;
+  onUpdateProfile: (next: PlayerProfile) => void;
+  onBack: () => void;
+}> = ({ profile, authToken, onUpdateProfile, onBack }) => {
+  const [guildNotice, setGuildNotice] = useState<string | null>(null);
+  const today = getDateKey(Date.now());
+  const dailyClaimed = profile.lastGuildClaimDate === today;
+
+  const GUILD_ORDERS = [
+    {
+      id: 'ember' as const,
+      name: 'Ember Vanguard',
+      motto: 'Forged in volcanic fire · Raid Frontline',
+      bonus: '+10% Guild Raid Score (Preview)',
+      icon: Flame,
+      tone: 'from-rose-700 to-amber-700',
+    },
+    {
+      id: 'glacial' as const,
+      name: 'Glacial Citadel',
+      motto: 'Unbreakable frost bastion · Crowd Control',
+      bonus: '+10% Fortress Defense Rating',
+      icon: Snowflake,
+      tone: 'from-sky-700 to-indigo-800',
+    },
+    {
+      id: 'astral' as const,
+      name: 'Astral Covenant',
+      motto: 'Arcane starlight scholars · Relic Seekers',
+      bonus: '+10% Relic Drop Affinity',
+      icon: Sparkles,
+      tone: 'from-purple-700 to-indigo-900',
+    },
+  ];
+
+  const handleJoinGuild = (guildId: 'ember' | 'glacial' | 'astral', name: string) => {
+    soundFx.playSelect();
+    onUpdateProfile({ ...profile, guildId });
+    setGuildNotice(`Joined ${name}! Claim your daily Guild Supply Crate below.`);
+  };
+
+  const handleClaimGuildSupply = async () => {
+    if (!profile.guildId) {
+      soundFx.playError();
+      setGuildNotice('Join a Guild Order first to claim daily supplies.');
+      return;
+    }
+    if (dailyClaimed) {
+      soundFx.playError();
+      setGuildNotice('Daily Guild Supply Crate already claimed today.');
+      return;
+    }
+    if (authToken) {
+      try {
+        const res = await apiClaimGuildSupply(authToken);
+        soundFx.playWin();
+        onUpdateProfile(res.profile);
+        setGuildNotice('Claimed Guild Supply Crate: +25 Gems & +15 Ready Orichalcum!');
+      } catch (err) {
+        soundFx.playError();
+        setGuildNotice(err instanceof Error ? err.message : 'Unable to claim daily supply.');
+      }
+      return;
+    }
+    soundFx.playWin();
+    const withGems = applyRewardToProfile(profile, 'gems', 25, Date.now());
+    const withOri = applyRewardToProfile(withGems, 'orichalcum', 15, Date.now());
+    onUpdateProfile({
+      ...withOri,
+      lastGuildClaimDate: today,
+    });
+    setGuildNotice('Claimed Guild Supply Crate: +25 Gems & +15 Ready Orichalcum!');
+  };
+
+  return (
+    <div className="pixel-screen-shell text-white pb-12">
+      <SubScreenHeader title="Guardian Guild Hall" profile={profile} onBack={onBack} />
+      <main className="max-w-4xl mx-auto safe-px pt-4 sm:pt-5 space-y-4">
+        <section className="pixel-panel-gold p-4 flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex items-center gap-2">
+              <Shield className="w-5 h-5 text-amber-300 shrink-0" />
+              <h2 className="font-display text-lg sm:text-xl font-bold text-amber-300">
+                Guild Orders &amp; Daily Supply Crate
+              </h2>
+            </div>
+            <p className="text-xs text-slate-200 mt-1">
+              Pledge allegiance to a Guardian Order and claim +25 Gems &amp; +15 Ready Orichalcum daily while Guild Boss Raids prepare.
+            </p>
+          </div>
+          <button
+            type="button"
+            disabled={!profile.guildId || dailyClaimed}
+            onClick={handleClaimGuildSupply}
+            className="lobby-infinite-cta px-4 py-2.5 rounded font-display text-xs sm:text-sm font-black text-[#2f1503] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+          >
+            {dailyClaimed ? 'Daily Crate Claimed ✓' : 'Claim Daily Supply (+25G / +15 Ori)'}
+          </button>
+        </section>
+
+        {guildNotice && (
+          <div className="pixel-panel border-emerald-400/70 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-emerald-200">
+            {guildNotice}
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          {GUILD_ORDERS.map((g) => {
+            const Icon = g.icon;
+            const joined = profile.guildId === g.id;
+            return (
+              <div
+                key={g.id}
+                className={`pixel-panel p-4 flex flex-col justify-between gap-3 ${
+                  joined ? 'border-amber-300' : ''
+                }`}
+              >
+                <div className="space-y-2">
+                  <div className={`w-11 h-11 rounded bg-gradient-to-b ${g.tone} border-2 border-[#060916] flex items-center justify-center`}>
+                    <Icon className="w-6 h-6 text-white" />
+                  </div>
+                  <h3 className="font-display text-base font-bold text-white">{g.name}</h3>
+                  <p className="text-xs text-slate-300 leading-snug">{g.motto}</p>
+                  <div className="pixel-inset px-2.5 py-1.5 text-[11px] font-bold text-amber-200">
+                    {g.bonus}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={joined}
+                  onClick={() => handleJoinGuild(g.id, g.name)}
+                  className={`lobby-cmd-btn w-full py-2 rounded text-xs font-black cursor-pointer ${
+                    joined
+                      ? 'bg-emerald-700 text-white cursor-default'
+                      : 'bg-indigo-600 hover:bg-indigo-500 text-white'
+                  }`}
+                >
+                  {joined ? 'Active Guild ✓' : 'Pledge to Order'}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </main>
+    </div>
+  );
+};
+
 export const ProfileScreen: React.FC<{
   profile: PlayerProfile;
+  authToken?: string | null;
   walletSession: WalletSession | null;
   onUpdateProfile: (next: PlayerProfile) => void;
   onDisconnectWallet: () => void;
   onBack: () => void;
-}> = ({ profile, walletSession, onUpdateProfile, onDisconnectWallet, onBack }) => {
+}> = ({ profile, authToken, walletSession, onUpdateProfile, onDisconnectWallet, onBack }) => {
   const [nameDraft, setNameDraft] = useState(profile.nickname);
   const [savedFlag, setSavedFlag] = useState(false);
   const [copiedAddr, setCopiedAddr] = useState(false);
+  const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
 
   const handleCopyAddress = async () => {
     const addr = walletSession?.address ?? profile.walletAddress;
@@ -124,12 +289,56 @@ export const ProfileScreen: React.FC<{
     setTimeout(() => setSavedFlag(false), 1800);
   };
 
-  return (
-    <div className="min-h-screen bg-gradient-to-b from-indigo-950 via-slate-900 to-slate-950 text-white pb-12">
-      <SubScreenHeader title="Player Profile" profile={profile} onBack={onBack} />
+  const handleUpgradeSlime = async (slimeId: string) => {
+    const name = SLIME_MAP[slimeId]?.name ?? 'Slime';
+    if (authToken) {
+      try {
+        const res = await apiUpgradeSlime(authToken, slimeId);
+        soundFx.playUpgrade();
+        onUpdateProfile(res.profile);
+        setUpgradeNotice(
+          `Upgraded ${name} to Arena Lv.${res.newLevel}! (+${(res.newLevel - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Arena Squad Power)`,
+        );
+      } catch (err) {
+        soundFx.playError();
+        setUpgradeNotice(err instanceof Error ? err.message : 'Unable to upgrade slime');
+      }
+      return;
+    }
+    const res = upgradeSlimeForArena(profile, slimeId);
+    if (!res.ok) {
+      soundFx.playError();
+      setUpgradeNotice(res.error ?? 'Unable to upgrade slime');
+      return;
+    }
+    soundFx.playUpgrade();
+    onUpdateProfile(res.profile);
+    setUpgradeNotice(
+      `Upgraded ${name} to Arena Lv.${res.newLevel}! (+${(res.newLevel - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Arena Squad Power)`,
+    );
+  };
 
-      <main className="max-w-3xl mx-auto px-4 pt-6 space-y-6">
-        <section className="rounded-3xl bg-slate-800/85 border-2 border-sky-400/35 p-5 flex flex-wrap items-center gap-5">
+  const handleToggleArenaDeck = (slimeId: string) => {
+    soundFx.playSelect();
+    const cur = profile.equippedDeckIds ?? [];
+    if (cur.includes(slimeId)) {
+      if (cur.length <= 1) return;
+      onUpdateProfile({
+        ...profile,
+        equippedDeckIds: cur.filter((id) => id !== slimeId),
+      });
+      return;
+    }
+    const next = cur.length < 3 ? [...cur, slimeId] : [...cur.slice(1), slimeId];
+    onUpdateProfile({ ...profile, equippedDeckIds: next });
+  };
+
+  return (
+    <div className="pixel-screen-shell text-white pb-12">
+      <SubScreenHeader title="Player Profile & Slime Barracks" profile={profile} onBack={onBack} />
+
+      <main className="max-w-4xl mx-auto safe-px pt-4 sm:pt-6 mobile-landscape:pt-3 space-y-4 sm:space-y-5">
+        <section className="pixel-panel p-4 sm:p-5 flex flex-wrap items-center gap-4 sm:gap-5">
           <div className="w-24 h-24 rounded-3xl bg-sky-200 border-4 border-amber-300 flex items-center justify-center shrink-0">
             <SlimeSprite slime={avatarDef} size={78} animate />
           </div>
@@ -296,52 +505,128 @@ export const ProfileScreen: React.FC<{
           </div>
         </section>
 
-        {/* Slime Collection */}
-        <section className="rounded-3xl bg-slate-800/80 border border-slate-700 p-5">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-display text-lg font-bold text-white">
-              Slime Collection ({ownedSlimes.length}/{SLIME_CATALOG.length})
-            </h2>
-            <span className="text-xs font-bold text-slate-400">Tap to set Lobby Avatar</span>
+        {/* Slime Collection & Arena-Only Upgrades */}
+        <section className="pixel-panel p-4 sm:p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-display text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
+                <Swords className="w-4 h-4 text-rose-400 shrink-0" />
+                <span>Slime Barracks &amp; Arena Upgrades ({ownedSlimes.length}/{SLIME_CATALOG.length})</span>
+              </h2>
+              <p className="text-[11px] text-slate-300 mt-0.5">
+                Non-starter slimes can be upgraded with <strong className="text-sky-300">Duplicates + Gems</strong> for{' '}
+                <strong className="text-amber-300">+{SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Arena Power / Lv</strong> (Arena only — does not affect Infinity Mode).
+              </p>
+            </div>
           </div>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+
+          {upgradeNotice && (
+            <div className="pixel-inset border-amber-400/70 px-3 py-2 text-xs font-extrabold text-amber-200">
+              {upgradeNotice}
+            </div>
+          )}
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {ownedSlimes.map((slime) => {
               const rarity = RARITY_META[slime.rarity];
               const elem = ELEMENT_META[slime.element];
               const isAvatar = profile.avatarSlimeId === slime.id;
+              const inDeck = (profile.equippedDeckIds ?? []).includes(slime.id);
+              const isStarter = isStarterSlime(slime.id);
+              const ownedData = profile.ownedSlimes[slime.id];
+              const lv = isStarter ? 1 : Math.max(1, ownedData?.level ?? 1);
+              const dups = isStarter ? 0 : Math.max(0, ownedData?.duplicates ?? 0);
+              const isMax = lv >= SLIME_UPGRADE_MAX_LEVEL;
+              const { duplicatesRequired, gemsCost } = getSlimeUpgradeCost(lv, slime.rarity);
+              const canUpgrade = !isStarter && !isMax && dups >= duplicatesRequired && profile.gems >= gemsCost;
+
               return (
-                <button
+                <div
                   key={slime.id}
-                  type="button"
-                  onClick={() => {
-                    soundFx.playSelect();
-                    onUpdateProfile({ ...profile, avatarSlimeId: slime.id });
-                  }}
-                  aria-label={`Select ${slime.name} avatar`}
-                  className={`rounded-2xl p-3 flex items-center gap-3 text-left border-2 cursor-pointer transition ${
-                    isAvatar
-                      ? 'bg-amber-400/20 border-amber-300'
-                      : 'bg-slate-900 border-slate-700 hover:border-slate-500'
+                  className={`pixel-panel p-3 flex flex-col justify-between gap-2.5 ${
+                    inDeck ? 'border-amber-300/80' : ''
                   }`}
                 >
-                  <div className="shrink-0">
-                    <SlimeSprite slime={slime} size={48} glow />
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <div className="text-xs font-black text-white truncate">{slime.name}</div>
-                    <div className="flex items-center gap-1.5 mt-0.5">
-                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${rarity.badgeBg}`}>
-                        {rarity.label}
-                      </span>
-                      <span className={`text-[10px] font-extrabold ${elem.textClass}`}>
-                        {elem.label}
-                      </span>
+                  <div className="flex items-start gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        soundFx.playSelect();
+                        onUpdateProfile({ ...profile, avatarSlimeId: slime.id });
+                      }}
+                      title="Set as Lobby Avatar"
+                      className={`pixel-rarity-${slime.rarity} w-13 h-13 rounded flex items-center justify-center shrink-0 cursor-pointer relative ${
+                        isAvatar ? 'ring-2 ring-amber-300' : ''
+                      }`}
+                    >
+                      <SlimeSprite slime={slime} size={42} glow staticMode />
+                      {isAvatar && (
+                        <span className="absolute -bottom-1 px-1 rounded bg-amber-300 text-slate-950 text-[8px] font-black">
+                          AVATAR
+                        </span>
+                      )}
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-black text-white truncate">{slime.name}</span>
+                        {!isStarter && (
+                          <span className="pixel-tag px-1.5 py-0.5 bg-indigo-600 text-[9px] font-black text-white tabular-nums shrink-0">
+                            Arena Lv.{lv}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${rarity.badgeBg}`}>
+                          {rarity.label}
+                        </span>
+                        <span className={`text-[10px] font-extrabold ${elem.textClass}`}>
+                          {elem.label}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-300 mt-1 tabular-nums">
+                        {isStarter
+                          ? 'Starter Guardian · Base Stats'
+                          : `Dups: ${dups} · Arena +${(lv - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}%`}
+                      </div>
                     </div>
-                    <div className="text-[10px] font-bold text-slate-400 mt-1 tabular-nums">
-                      ATK {slime.baseAtk} · SPD {slime.baseSpd} · RNG {slime.rangeTiles.toFixed(1)}
-                    </div>
                   </div>
-                </button>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleArenaDeck(slime.id)}
+                      className={`px-2 py-1.5 rounded text-[10px] font-black cursor-pointer border shrink-0 ${
+                        inDeck
+                          ? 'bg-emerald-700/80 border-emerald-400 text-white'
+                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      {inDeck ? 'In Arena ✓' : '+ Arena'}
+                    </button>
+
+                    {isStarter ? (
+                      <div className="flex-1 py-1.5 px-2 rounded bg-slate-950/70 border border-slate-800 text-[10px] font-bold text-slate-400 text-center">
+                        Starter (No Upgrade)
+                      </div>
+                    ) : isMax ? (
+                      <div className="flex-1 py-1.5 px-2 rounded bg-amber-500/20 border border-amber-400/50 text-[10px] font-black text-amber-200 text-center">
+                        MAX ARENA LV.{SLIME_UPGRADE_MAX_LEVEL}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleUpgradeSlime(slime.id)}
+                        disabled={!canUpgrade}
+                        className="lobby-cmd-btn flex-1 py-1.5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-[10px] font-black text-slate-950 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed tabular-nums"
+                      >
+                        <ArrowUp className="w-3 h-3 stroke-[3] shrink-0" />
+                        <span>
+                          {dups}/{duplicatesRequired} Dup + {gemsCost}G
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
               );
             })}
           </div>
@@ -376,15 +661,21 @@ export const LobbyModalOverlay: React.FC<{
       role="dialog"
       aria-modal="true"
       aria-label={modal}
-      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          soundFx.playModalClose();
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center safe-px py-3 sm:py-4"
     >
-      <div className="w-full max-w-md rounded-3xl bg-slate-900 border-2 border-white/25 p-5 shadow-2xl max-h-[85vh] overflow-y-auto text-white">
-        <div className="flex items-center justify-between mb-4">
+      <div className="lobby-hud-panel w-full max-w-md mobile-landscape:max-w-xl rounded-2xl p-4 sm:p-5 mobile-landscape:p-3.5 max-h-[88dvh] overflow-y-auto text-white">
+        <div className="flex items-center justify-between mb-3.5 mobile-landscape:mb-2.5">
           <div className="flex items-center gap-2">
             {modal === 'announcements' && <Bell className="w-5 h-5 text-amber-300" />}
             {modal === 'mail' && <Mail className="w-5 h-5 text-sky-300" />}
             {modal === 'settings' && <Settings className="w-5 h-5 text-purple-300" />}
-            <h2 className="font-display text-xl font-bold text-white capitalize">
+            <h2 className="font-display text-lg sm:text-xl font-bold text-white capitalize">
               {modal}
             </h2>
           </div>
@@ -395,9 +686,9 @@ export const LobbyModalOverlay: React.FC<{
               onClose();
             }}
             aria-label="Close modal"
-            className="w-9 h-9 rounded-full bg-slate-800 hover:bg-slate-700 flex items-center justify-center cursor-pointer"
+            className="lobby-icon-tile w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center hover:brightness-115 cursor-pointer"
           >
-            <X className="w-5 h-5" />
+            <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
 

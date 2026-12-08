@@ -1,3 +1,4 @@
+import { parseEther } from 'ethers';
 import type { PlayerProfile, WalletSession } from './types';
 
 export function isLocalDevHost(): boolean {
@@ -33,6 +34,7 @@ export async function signInAsLocalAdmin(): Promise<{
 
 export interface Eip1193Provider {
   request: (args: { method: string; params?: unknown[] | Record<string, unknown> }) => Promise<unknown>;
+  providers?: Eip1193Provider[];
   isMetaMask?: boolean;
   isCoinbaseWallet?: boolean;
   isRabby?: boolean;
@@ -102,7 +104,7 @@ function inferLegacyProviderName(eth: Eip1193Provider): string {
   return 'Browser Web3 Wallet';
 }
 
-export function discoverInjectedWallets(timeoutMs = 150): Promise<DetectedWalletOption[]> {
+export function discoverInjectedWallets(timeoutMs = 350): Promise<DetectedWalletOption[]> {
   if (typeof window === 'undefined') return Promise.resolve([]);
 
   const found = new Map<string, DetectedWalletOption>();
@@ -130,10 +132,15 @@ export function discoverInjectedWallets(timeoutMs = 150): Promise<DetectedWallet
     window.setTimeout(() => {
       window.removeEventListener('eip6963:announceProvider', onAnnounce);
       if (found.size === 0 && window.ethereum) {
-        found.set('legacy_ethereum', {
-          id: 'legacy_ethereum',
-          name: inferLegacyProviderName(window.ethereum),
-          provider: window.ethereum,
+        const multi = Array.isArray(window.ethereum.providers) && window.ethereum.providers.length > 0
+          ? window.ethereum.providers
+          : [window.ethereum];
+        multi.forEach((prov, idx) => {
+          const name = inferLegacyProviderName(prov);
+          const id = `legacy_${name.toLowerCase().replace(/[^a-z0-9]/g, '_')}_${idx}`;
+          if (!found.has(id)) {
+            found.set(id, { id, name, provider: prov });
+          }
         });
       }
       resolve(Array.from(found.values()));
@@ -196,9 +203,18 @@ async function submitSignedChallenge(params: {
 export async function signInWithInjectedWallet(
   option: DetectedWalletOption,
   onStage?: (stage: WalletSignInStage) => void,
-): Promise<{ token: string; session: WalletSession }> {
+): Promise<{ token: string; session: WalletSession; profile?: PlayerProfile }> {
   onStage?.('connecting');
-  const accountsRaw = await option.provider.request({ method: 'eth_requestAccounts' });
+  let accountsRaw: unknown;
+  try {
+    accountsRaw = await option.provider.request({ method: 'eth_requestAccounts' });
+  } catch (err) {
+    const code = (err as { code?: number } | null)?.code;
+    if (code === 4001) {
+      throw new Error('Wallet connection request was rejected.');
+    }
+    throw err;
+  }
   const accounts = Array.isArray(accountsRaw) ? accountsRaw : [];
   const primaryAccount = typeof accounts[0] === 'string' ? accounts[0] : '';
   if (!primaryAccount) {
@@ -220,22 +236,54 @@ export async function signInWithInjectedWallet(
   const challenge = await requestNonceChallenge(primaryAccount, chainId);
 
   onStage?.('signing');
-  const sigRaw = await option.provider.request({
-    method: 'personal_sign',
-    params: [challenge.message, challenge.address],
-  });
+  let sigRaw: unknown;
+  try {
+    sigRaw = await option.provider.request({
+      method: 'personal_sign',
+      params: [challenge.message, challenge.address],
+    });
+  } catch (err) {
+    const code = (err as { code?: number } | null)?.code;
+    if (code === 4001) {
+      throw new Error('Signature request was cancelled in your wallet.');
+    }
+    // Fallback parameter order for older mobile wallet providers
+    sigRaw = await option.provider.request({
+      method: 'personal_sign',
+      params: [challenge.address, challenge.message],
+    });
+  }
   if (typeof sigRaw !== 'string' || !sigRaw) {
     throw new Error('Wallet signature was cancelled or empty.');
   }
 
   onStage?.('verifying');
-  return submitSignedChallenge({
+  const auth = await submitSignedChallenge({
     address: challenge.address,
     signature: sigRaw,
     nonce: challenge.nonce,
     providerName: option.name,
     mode: 'injected',
   });
+
+  // Fetch server-persisted profile if available
+  let serverProfile: PlayerProfile | undefined;
+  try {
+    const profRes = await fetch('/api/profile', {
+      headers: { Authorization: `Bearer ${auth.token}` },
+    });
+    if (profRes.ok) {
+      const profJson = (await profRes.json()) as { profile?: PlayerProfile };
+      if (profJson.profile) serverProfile = profJson.profile;
+    }
+  } catch {
+    // Fallback to local profile in App.tsx if offline
+  }
+
+  return {
+    ...auth,
+    profile: serverProfile,
+  };
 }
 
 export async function logoutWalletSession(token: string | null): Promise<void> {
@@ -250,4 +298,63 @@ export async function logoutWalletSession(token: string | null): Promise<void> {
   } catch {
     // Ignore network errors during sign-out cleanup
   }
+}
+
+export async function sendTreasuryPayment(params: {
+  toAddress: string;
+  amountEth: string;
+}): Promise<{ txHash: string; chainId: number }> {
+  const wallets = await discoverInjectedWallets(300);
+  const provider = wallets[0]?.provider ?? window.ethereum;
+  if (!provider) {
+    throw new Error(
+      'No Web3 wallet detected. Connect MetaMask / Trust / OKX or submit your TX hash manually.',
+    );
+  }
+
+  let accountsRaw: unknown;
+  try {
+    accountsRaw = await provider.request({ method: 'eth_requestAccounts' });
+  } catch (err) {
+    const code = (err as { code?: number } | null)?.code;
+    if (code === 4001) throw new Error('Wallet connection rejected.');
+    throw err;
+  }
+  const from = Array.isArray(accountsRaw) && typeof accountsRaw[0] === 'string' ? accountsRaw[0] : '';
+  if (!from) throw new Error('No active wallet account selected.');
+
+  let chainId = 1;
+  try {
+    const hex = await provider.request({ method: 'eth_chainId' });
+    if (typeof hex === 'string') {
+      const parsed = Number.parseInt(hex, 16);
+      if (Number.isInteger(parsed) && parsed > 0) chainId = parsed;
+    }
+  } catch {
+    chainId = 1;
+  }
+
+  const valueHex = `0x${parseEther(params.amountEth).toString(16)}`;
+  let txHashRaw: unknown;
+  try {
+    txHashRaw = await provider.request({
+      method: 'eth_sendTransaction',
+      params: [
+        {
+          from,
+          to: params.toAddress,
+          value: valueHex,
+        },
+      ],
+    });
+  } catch (err) {
+    const code = (err as { code?: number } | null)?.code;
+    if (code === 4001) throw new Error('Transaction was cancelled in your wallet.');
+    throw err;
+  }
+
+  if (typeof txHashRaw !== 'string' || !/^0x[a-fA-F0-9]{64}$/.test(txHashRaw)) {
+    throw new Error('Invalid transaction hash returned by wallet.');
+  }
+  return { txHash: txHashRaw, chainId };
 }

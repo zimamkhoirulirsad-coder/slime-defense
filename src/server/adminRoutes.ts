@@ -18,6 +18,7 @@ import {
   createDefaultSlimes,
   type DatabaseService,
 } from './database.ts';
+import { createRateLimiter } from './security.ts';
 import type { createWalletAuthService } from './walletAuth.ts';
 
 type WalletAuthService = ReturnType<typeof createWalletAuthService>;
@@ -97,8 +98,20 @@ export function registerAdminRoutes(
     next();
   };
 
+  const adminLoginLimiter = createRateLimiter({
+    windowMs: 5 * 60 * 1000,
+    max: 8,
+    name: 'admin-login',
+  });
+  const adminApiLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 120,
+    name: 'admin-api',
+  });
+  app.use('/api/admin/', adminApiLimiter);
+
   // Admin Login / Session / Logout
-  app.post('/api/admin/login', (req, res) => {
+  app.post('/api/admin/login', adminLoginLimiter, (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const password = typeof body.password === 'string' ? body.password : '';
     const walletToken = typeof body.walletToken === 'string' ? body.walletToken : '';

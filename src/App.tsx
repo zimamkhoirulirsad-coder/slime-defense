@@ -1,13 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { ArenaScreen, RouletteScreen } from './components/ArenaAndRoulette';
 import { BattleScreen } from './components/BattleScreen';
-import { LobbyModalOverlay, ProfileScreen, QuestsScreen } from './components/HubModals';
+import { GuildScreen, LobbyModalOverlay, ProfileScreen, QuestsScreen } from './components/HubModals';
 import { LobbyScreen } from './components/LobbyScreen';
-import { PromoAdScreen } from './components/PromoAdScreen';
-import { PromoFeatureAdScreen } from './components/PromoFeatureAdScreen';
+import { MobileLandscapeGuard } from './components/MobileLandscapeGuard';
 import { ExchangeScreen, ShopScreen } from './components/ShopExchangeMarket';
 import { WalletLoginScreen } from './components/WalletLoginScreen';
-import { AdminPanel } from './components/admin/AdminPanel';
+import {
+  apiClaimMail,
+  apiClaimQuest,
+  apiReportBattle,
+  apiStartBattle,
+} from './game/apiClient';
 import {
   applyRewardToProfile,
   creditOrichalcum,
@@ -23,13 +27,23 @@ import {
   signInAsLocalAdmin,
 } from './game/walletClient';
 
+const AdminPanel = lazy(() =>
+  import('./components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel })),
+);
+const PromoAdScreen = lazy(() =>
+  import('./components/PromoAdScreen').then((m) => ({ default: m.PromoAdScreen })),
+);
+const PromoFeatureAdScreen = lazy(() =>
+  import('./components/PromoFeatureAdScreen').then((m) => ({ default: m.PromoFeatureAdScreen })),
+);
+
 function shouldAutostart(): boolean {
-  if (typeof window === 'undefined') return false;
+  if (typeof window === 'undefined' || !import.meta.env.DEV) return false;
   return new URLSearchParams(window.location.search).get('autostart') === '1';
 }
 
 function getInitialPromoMode(): 'gameplay' | 'features' | null {
-  if (typeof window === 'undefined') return null;
+  if (typeof window === 'undefined' || !import.meta.env.DEV) return null;
   const ad = new URLSearchParams(window.location.search).get('ad');
   if (ad === '1') return 'gameplay';
   if (ad === '2') return 'features';
@@ -219,6 +233,21 @@ export default function App() {
   }, [authToken]);
 
   const handleStartBattle = useCallback(() => {
+    if (profile.tickets < 1) return;
+    if (authToken) {
+      void apiStartBattle(authToken)
+        .then((res) => {
+          soundFx.playPop();
+          setProfile(res.profile);
+          setBattleRunId((n) => n + 1);
+          setScreen('battle');
+          setBodyStateAttr('playing');
+        })
+        .catch(() => {
+          soundFx.playError();
+        });
+      return;
+    }
     setProfile((prev) => {
       if (prev.tickets < 1) return prev;
       soundFx.playPop();
@@ -233,7 +262,7 @@ export default function App() {
     setBattleRunId((n) => n + 1);
     setScreen('battle');
     setBodyStateAttr('playing');
-  }, [setBodyStateAttr]);
+  }, [authToken, profile.tickets, setBodyStateAttr]);
 
   // Allow Enter or Space on Lobby to launch INFINITE battle when signed in and no modal is open
   useEffect(() => {
@@ -276,6 +305,22 @@ export default function App() {
       summonsUsed: number;
       mergesDone: number;
     }) => {
+      if (authToken) {
+        void apiReportBattle(authToken, {
+          roundReached: summary.roundsSurvived,
+          kills: summary.kills,
+          summonsUsed: summary.summonsUsed,
+          mergesDone: summary.mergesDone,
+          orichalcumEarned: summary.orichalcumEarned,
+          durationSec: Math.max(10, summary.roundsSurvived * 15),
+        })
+          .then((res) => {
+            if (res.profile) setProfile(res.profile);
+          })
+          .catch(() => {});
+        return;
+      }
+
       setProfile((prev) => {
         let quests = incrementQuestProgress(prev.quests, 'kills', summary.kills);
         quests = incrementQuestProgress(quests, 'summons', summary.summonsUsed);
@@ -296,53 +341,55 @@ export default function App() {
           quests,
         };
       });
-
-      if (authToken) {
-        void fetch('/api/battle/report', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${authToken}`,
-          },
-          body: JSON.stringify({
-            roundReached: summary.roundsSurvived,
-            kills: summary.kills,
-            orichalcumEarned: summary.orichalcumEarned,
-            durationSec: Math.max(10, summary.roundsSurvived * 15),
-          }),
-        }).catch(() => {});
-      }
     },
     [authToken],
   );
 
-  const handleClaimQuest = useCallback((questId: string) => {
-    const now = Date.now();
-    setProfile((prev) => {
-      const q = prev.quests.find((item) => item.id === questId);
-      if (!q || q.claimed || q.progress < q.target) return prev;
-      const rewarded = applyRewardToProfile(prev, q.rewardType, q.rewardAmount, now);
-      return {
-        ...rewarded,
-        quests: prev.quests.map((item) =>
-          item.id === questId ? { ...item, claimed: true } : item,
-        ),
-      };
-    });
-  }, []);
+  const handleClaimQuest = useCallback(
+    (questId: string) => {
+      if (authToken) {
+        void apiClaimQuest(authToken, questId)
+          .then((res) => setProfile(res.profile))
+          .catch(() => {});
+        return;
+      }
+      const now = Date.now();
+      setProfile((prev) => {
+        const q = prev.quests.find((item) => item.id === questId);
+        if (!q || q.claimed || q.progress < q.target) return prev;
+        const rewarded = applyRewardToProfile(prev, q.rewardType, q.rewardAmount, now);
+        return {
+          ...rewarded,
+          quests: prev.quests.map((item) =>
+            item.id === questId ? { ...item, claimed: true } : item,
+          ),
+        };
+      });
+    },
+    [authToken],
+  );
 
-  const handleClaimMail = useCallback((mailId: string) => {
-    const now = Date.now();
-    setProfile((prev) => {
-      const item = prev.mail.find((m) => m.id === mailId);
-      if (!item || item.claimed || !item.rewardType || !item.rewardAmount) return prev;
-      const rewarded = applyRewardToProfile(prev, item.rewardType, item.rewardAmount, now);
-      return {
-        ...rewarded,
-        mail: prev.mail.map((m) => (m.id === mailId ? { ...m, claimed: true } : m)),
-      };
-    });
-  }, []);
+  const handleClaimMail = useCallback(
+    (mailId: string) => {
+      if (authToken) {
+        void apiClaimMail(authToken, mailId)
+          .then((res) => setProfile(res.profile))
+          .catch(() => {});
+        return;
+      }
+      const now = Date.now();
+      setProfile((prev) => {
+        const item = prev.mail.find((m) => m.id === mailId);
+        if (!item || item.claimed || !item.rewardType || !item.rewardAmount) return prev;
+        const rewarded = applyRewardToProfile(prev, item.rewardType, item.rewardAmount, now);
+        return {
+          ...rewarded,
+          mail: prev.mail.map((m) => (m.id === mailId ? { ...m, claimed: true } : m)),
+        };
+      });
+    },
+    [authToken],
+  );
 
   const openAdminPanel = useCallback(() => {
     window.history.pushState(null, '', '/admin');
@@ -355,158 +402,193 @@ export default function App() {
   }, []);
 
   if (adminRoute) {
-    return <AdminPanel walletToken={authToken} onExitAdmin={exitAdminPanel} />;
-  }
-
-  if (maintenance.active) {
     return (
-      <div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center p-4 text-center">
-        <div className="max-w-md rounded-3xl bg-slate-900 border border-amber-400/40 p-6 space-y-4">
-          <h1 className="font-display text-xl font-black text-amber-300">Server Maintenance</h1>
-          <p className="text-sm text-slate-300">{maintenance.message}</p>
-          <button
-            type="button"
-            onClick={openAdminPanel}
-            className="px-4 py-2 rounded-xl bg-indigo-600 text-xs font-black text-white cursor-pointer"
-          >
-            Admin Console
-          </button>
-        </div>
-      </div>
+      <Suspense fallback={<div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center text-sm font-bold">Loading Admin Console...</div>}>
+        <AdminPanel walletToken={authToken} onExitAdmin={exitAdminPanel} />
+      </Suspense>
     );
   }
 
-  if (promoMode === 'gameplay') {
-    return (
-      <PromoAdScreen
-        onSwitchToAd2={() => setPromoMode('features')}
-        onExitToGame={() => {
-          setPromoMode(null);
-          setScreen('lobby');
-        }}
-      />
-    );
-  }
-
-  if (promoMode === 'features') {
-    return (
-      <PromoFeatureAdScreen
-        onSwitchToAd1={() => setPromoMode('gameplay')}
-        onExitToGame={() => {
-          setPromoMode(null);
-          setScreen('lobby');
-        }}
-      />
-    );
-  }
-
-  if (!walletSession && !shouldAutostart()) {
-    if (localAdminBooting) {
+  const renderGameView = () => {
+    if (maintenance.active) {
       return (
-        <div className="min-h-screen bg-[#090e2b] text-white flex items-center justify-center p-4">
-          <div className="text-center space-y-2">
-            <div className="font-display text-lg font-bold text-amber-300">Slime Defense</div>
-            <div className="text-xs text-slate-300">Entering as Local Admin...</div>
+        <div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center p-4 text-center">
+          <div className="max-w-md rounded-3xl bg-slate-900 border border-amber-400/40 p-6 space-y-4">
+            <h1 className="font-display text-xl font-black text-amber-300">Server Maintenance</h1>
+            <p className="text-sm text-slate-300">{maintenance.message}</p>
+            <button
+              type="button"
+              onClick={openAdminPanel}
+              className="px-4 py-2 rounded-xl bg-indigo-600 text-xs font-black text-white cursor-pointer"
+            >
+              Admin Console
+            </button>
           </div>
         </div>
       );
     }
-    return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} onOpenAdmin={openAdminPanel} />;
-  }
 
-  if (screen === 'battle') {
-    return (
-      <BattleScreen
-        key={battleRunId}
-        profile={profile}
-        onFinishBattle={handleFinishBattle}
-        onRestartBattle={handleRestartBattle}
-        onExitToLobby={() => setScreen('lobby')}
-        onStateAttrChange={setBodyStateAttr}
-      />
-    );
-  }
+    if (promoMode === 'gameplay') {
+      return (
+        <Suspense fallback={null}>
+          <PromoAdScreen
+            onSwitchToAd2={() => setPromoMode('features')}
+            onExitToGame={() => {
+              setPromoMode(null);
+              setScreen('lobby');
+            }}
+          />
+        </Suspense>
+      );
+    }
 
-  if (screen === 'shop') {
-    return (
-      <ShopScreen
-        profile={profile}
-        onUpdateProfile={setProfile}
-        onBack={() => setScreen('lobby')}
-      />
-    );
-  }
+    if (promoMode === 'features') {
+      return (
+        <Suspense fallback={null}>
+          <PromoFeatureAdScreen
+            onSwitchToAd1={() => setPromoMode('gameplay')}
+            onExitToGame={() => {
+              setPromoMode(null);
+              setScreen('lobby');
+            }}
+          />
+        </Suspense>
+      );
+    }
 
-  if (screen === 'exchange') {
-    return (
-      <ExchangeScreen
-        profile={profile}
-        onUpdateProfile={setProfile}
-        onBack={() => setScreen('lobby')}
-      />
-    );
-  }
+    if (!walletSession && !shouldAutostart()) {
+      if (localAdminBooting) {
+        return (
+          <div className="min-h-screen bg-[#090e2b] text-white flex items-center justify-center p-4">
+            <div className="text-center space-y-2">
+              <div className="font-display text-lg font-bold text-amber-300">Slime Defense</div>
+              <div className="text-xs text-slate-300">Entering as Local Admin...</div>
+            </div>
+          </div>
+        );
+      }
+      return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} onOpenAdmin={openAdminPanel} />;
+    }
 
-  if (screen === 'arena') {
-    return (
-      <ArenaScreen
-        profile={profile}
-        onUpdateProfile={setProfile}
-        onBack={() => setScreen('lobby')}
-      />
-    );
-  }
+    if (screen === 'battle') {
+      return (
+        <BattleScreen
+          key={battleRunId}
+          profile={profile}
+          onFinishBattle={handleFinishBattle}
+          onRestartBattle={handleRestartBattle}
+          onExitToLobby={() => setScreen('lobby')}
+          onStateAttrChange={setBodyStateAttr}
+        />
+      );
+    }
 
-  if (screen === 'roulette') {
-    return (
-      <RouletteScreen
-        profile={profile}
-        onUpdateProfile={setProfile}
-        onBack={() => setScreen('lobby')}
-      />
-    );
-  }
+    if (screen === 'shop') {
+      return (
+        <ShopScreen
+          profile={profile}
+          authToken={authToken}
+          onUpdateProfile={setProfile}
+          onBack={() => setScreen('lobby')}
+          onOpenGacha={() => setScreen('roulette')}
+        />
+      );
+    }
 
-  if (screen === 'quests') {
-    return (
-      <QuestsScreen
-        profile={profile}
-        onClaimQuest={handleClaimQuest}
-        onBack={() => setScreen('lobby')}
-      />
-    );
-  }
+    if (screen === 'exchange') {
+      return (
+        <ExchangeScreen
+          profile={profile}
+          authToken={authToken}
+          onUpdateProfile={setProfile}
+          onBack={() => setScreen('lobby')}
+        />
+      );
+    }
 
-  if (screen === 'profile') {
+    if (screen === 'arena') {
+      return (
+        <ArenaScreen
+          profile={profile}
+          authToken={authToken}
+          onUpdateProfile={setProfile}
+          onBack={() => setScreen('lobby')}
+          onNavigate={setScreen}
+        />
+      );
+    }
+
+    if (screen === 'guild') {
+      return (
+        <GuildScreen
+          profile={profile}
+          authToken={authToken}
+          onUpdateProfile={setProfile}
+          onBack={() => setScreen('lobby')}
+        />
+      );
+    }
+
+    if (screen === 'roulette') {
+      return (
+        <RouletteScreen
+          profile={profile}
+          authToken={authToken}
+          onUpdateProfile={setProfile}
+          onBack={() => setScreen('lobby')}
+        />
+      );
+    }
+
+    if (screen === 'quests') {
+      return (
+        <QuestsScreen
+          profile={profile}
+          onClaimQuest={handleClaimQuest}
+          onBack={() => setScreen('lobby')}
+        />
+      );
+    }
+
+    if (screen === 'profile') {
+      return (
+        <ProfileScreen
+          profile={profile}
+          authToken={authToken}
+          walletSession={walletSession}
+          onUpdateProfile={setProfile}
+          onDisconnectWallet={handleDisconnectWallet}
+          onBack={() => setScreen('lobby')}
+        />
+      );
+    }
+
     return (
-      <ProfileScreen
-        profile={profile}
-        walletSession={walletSession}
-        onUpdateProfile={setProfile}
-        onDisconnectWallet={handleDisconnectWallet}
-        onBack={() => setScreen('lobby')}
-      />
+      <>
+        <LobbyScreen
+          profile={profile}
+          nowMs={nowMs}
+          onStartBattle={handleStartBattle}
+          onNavigate={setScreen}
+          onOpenModal={setLobbyModal}
+        />
+        {lobbyModal && (
+          <LobbyModalOverlay
+            modal={lobbyModal}
+            profile={profile}
+            onUpdateProfile={setProfile}
+            onClaimMail={handleClaimMail}
+            onClose={() => setLobbyModal(null)}
+          />
+        )}
+      </>
     );
-  }
+  };
 
   return (
     <>
-      <LobbyScreen
-        profile={profile}
-        nowMs={nowMs}
-        onStartBattle={handleStartBattle}
-        onNavigate={setScreen}
-        onOpenModal={setLobbyModal}
-      />
-      {lobbyModal && (
-        <LobbyModalOverlay
-          modal={lobbyModal}
-          profile={profile}
-          onUpdateProfile={setProfile}
-          onClaimMail={handleClaimMail}
-          onClose={() => setLobbyModal(null)}
-        />
-      )}
+      <MobileLandscapeGuard />
+      {renderGameView()}
     </>
   );
 }

@@ -172,6 +172,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   const [showLeaveConfirm, setShowLeaveConfirm] = useState(false);
   const [bpSpeedNotice, setBpSpeedNotice] = useState<string | null>(null);
   const bpNoticeTimerRef = useRef<number | null>(null);
+  const [showQuickGuide, setShowQuickGuide] = useState<boolean>(() => {
+    if (demo || profile.totalBattles > 0 || typeof window === 'undefined') return false;
+    try {
+      return window.localStorage.getItem('slime_defense_tutorial_seen') !== '1';
+    } catch {
+      return false;
+    }
+  });
 
   const backdropImgRef = useRef<HTMLImageElement | null>(null);
   const offscreenBackdropRef = useRef<HTMLCanvasElement | null>(null);
@@ -331,6 +339,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     } = m;
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = false;
     ctx.clearRect(0, 0, w, h);
 
     // Pure piecewise-linear mapping from logical coordinates onto exact lane/grid pixels
@@ -371,11 +380,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         const ryRange = rangeTiles * cellH;
 
         ctx.save();
+        ctx.setLineDash([6, 4]);
         ctx.beginPath();
-        ctx.ellipse(center.x, center.y, rxRange, ryRange, 0, 0, Math.PI * 2);
-        ctx.strokeStyle = '#ffffff';
-        ctx.globalAlpha = 0.72;
-        ctx.lineWidth = 1.2;
+        ctx.ellipse(Math.round(center.x), Math.round(center.y), Math.round(rxRange), Math.round(ryRange), 0, 0, Math.PI * 2);
+        ctx.strokeStyle = '#67e8f9';
+        ctx.globalAlpha = 0.82;
+        ctx.lineWidth = 2;
         ctx.stroke();
         ctx.restore();
       }
@@ -443,22 +453,22 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
       const isBoss = isBossEnemyVariant(enemy.variant);
       const rawR =
         enemy.variant === 'boss_titan'
-          ? Math.min(cellW, cellH) * 0.56
+          ? Math.min(cellW, cellH) * 0.62
           : enemy.variant === 'boss_overlord'
-            ? Math.min(cellW, cellH) * 0.54
+            ? Math.min(cellW, cellH) * 0.6
             : isBoss
-              ? Math.min(cellW, cellH) * 0.5
+              ? Math.min(cellW, cellH) * 0.56
               : enemy.variant === 'berserker'
-                ? Math.min(cellW, cellH) * 0.34
+                ? Math.min(cellW, cellH) * 0.4
                 : enemy.variant === 'armored'
-                  ? Math.min(cellW, cellH) * 0.32
+                  ? Math.min(cellW, cellH) * 0.38
                   : enemy.variant === 'swarm'
-                    ? Math.min(cellW, cellH) * 0.21
+                    ? Math.min(cellW, cellH) * 0.27
                     : enemy.variant === 'fast'
-                      ? Math.min(cellW, cellH) * 0.24
-                      : Math.min(cellW, cellH) * 0.26;
-      const laneCapR = trenchHalf * (isBoss ? 0.86 : 0.62);
-      const baseR = Math.max(6.5, Math.min(rawR, laneCapR));
+                      ? Math.min(cellW, cellH) * 0.31
+                      : Math.min(cellW, cellH) * 0.34;
+      const laneCapR = trenchHalf * (isBoss ? 0.92 : 0.78);
+      const baseR = Math.max(10, Math.min(rawR, laneCapR));
 
       const { cx, cy } = clampEnemyToPerimeterLane(
         pos.x,
@@ -505,26 +515,30 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
     const lowFx = !demoRef.current && settingsRef.current.lowFxMode;
 
-    // 2. Draw Elemental Projectiles (two-pass soft halo instead of expensive shadowBlur)
+    // 2. Draw Elemental Projectiles as crisp stepped pixel-art bolts
     if (state.projectiles.length > 0) {
       for (const proj of state.projectiles) {
         const p = toArenaPx(proj.x, proj.y);
+        const px = Math.round(p.x);
+        const py = Math.round(p.y);
         if (!lowFx) {
-          ctx.globalAlpha = 0.28;
+          ctx.globalAlpha = 0.32;
           ctx.fillStyle = proj.color;
-          ctx.beginPath();
-          ctx.arc(p.x, p.y, 8.5, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.fillRect(px - 7, py - 5, 14, 10);
+          ctx.fillRect(px - 5, py - 7, 10, 14);
           ctx.globalAlpha = 1;
         }
+        // Dark pixel outline
+        ctx.fillStyle = '#090d1e';
+        ctx.fillRect(px - 5, py - 3, 10, 6);
+        ctx.fillRect(px - 3, py - 5, 6, 10);
+        // Elemental pixel core
         ctx.fillStyle = proj.color;
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, 5, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(px - 4, py - 2, 8, 4);
+        ctx.fillRect(px - 2, py - 4, 4, 8);
+        // Bright pixel highlight
         ctx.fillStyle = '#ffffff';
-        ctx.beginPath();
-        ctx.arc(p.x - 1.5, p.y - 1.5, 1.8, 0, Math.PI * 2);
-        ctx.fill();
+        ctx.fillRect(px - 2, py - 2, 3, 3);
       }
     }
 
@@ -729,13 +743,15 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         offscreen = document.createElement('canvas');
         offscreenBackdropRef.current = offscreen;
       }
-      if (offscreen.width !== targetW || offscreen.height !== targetH) {
-        offscreen.width = targetW;
-        offscreen.height = targetH;
+      const offW = Math.max(1, Math.round(w));
+      const offH = Math.max(1, Math.round(h));
+      if (offscreen.width !== offW || offscreen.height !== offH) {
+        offscreen.width = offW;
+        offscreen.height = offH;
       }
       const bctx = offscreen.getContext('2d');
       if (bctx && arenaMetricsRef.current) {
-        renderAutumnSanctuaryBackdrop(bctx, arenaMetricsRef.current);
+        renderAutumnSanctuaryBackdrop(bctx, { ...arenaMetricsRef.current, dpr: 1 });
         if (backdropImgRef.current) {
           backdropImgRef.current.src = offscreen.toDataURL('image/png');
         }
@@ -1393,7 +1409,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
   // Shared sub-panels rendered in desktop drawer or mobile active tab
   const inspectorCard = (
-    <div className="h-full lg:h-[252px] rounded-2xl bg-slate-900/85 border border-indigo-400/30 p-3 sm:p-3.5 shadow-lg flex flex-col justify-between gap-2 overflow-hidden">
+    <div className="lobby-hud-panel h-full lg:h-[252px] rounded-2xl p-3 sm:p-3.5 mobile-landscape:p-2.5 flex flex-col justify-between gap-2 mobile-landscape:gap-1.5 overflow-hidden">
       <div className="flex items-center justify-between gap-2 h-5 shrink-0">
         <span className="text-[11px] font-black uppercase tracking-wider text-indigo-300 truncate">
           Selected Guardian
@@ -1611,11 +1627,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   );
 
   const forgeCard = (
-    <div className="h-full lg:h-[232px] rounded-2xl bg-slate-900/85 border border-indigo-400/30 p-3 sm:p-3.5 shadow-lg flex flex-col justify-between gap-2 overflow-hidden">
+    <div className="lobby-hud-panel h-full lg:h-[232px] rounded-2xl p-3 sm:p-3.5 mobile-landscape:p-2.5 flex flex-col justify-between gap-2 mobile-landscape:gap-1.5 overflow-hidden">
       <div className="flex items-center justify-between gap-2 h-5 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
           <Swords className="w-4 h-4 text-amber-300 shrink-0" />
-          <h2 className="font-display text-sm font-bold text-indigo-200 tracking-wide truncate">
+          <h2 className="font-display text-sm font-bold text-amber-200 tracking-wide truncate">
             Citadel Forge
           </h2>
         </div>
@@ -1624,7 +1640,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         </span>
       </div>
 
-      <div className={`grid grid-cols-3 gap-2 my-auto ${isCompactMobile ? '' : 'lg:grid-cols-1 lg:my-0 lg:flex-1'}`}>
+      <div className={`grid grid-cols-3 gap-2 my-auto ${isCompactMobile ? '' : 'lg:grid-cols-1 lg:my-0 lg:flex-1 mobile-landscape:grid-cols-1 mobile-landscape:my-0 mobile-landscape:flex-1 mobile-landscape:gap-1.5'}`}>
         <button
           type="button"
           data-promo-target="battle-upgrade-atk"
@@ -1635,34 +1651,34 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               ? 'Attack Power Maxed'
               : `Upgrade Attack Power to Level ${battle.upgrades.atkLevel} for ${atkUpgradeCost} Gold`
           }
-          className={`flex flex-col ${isCompactMobile ? '' : 'lg:flex-row'} items-center justify-between gap-1.5 py-2.5 px-1.5 ${isCompactMobile ? '' : 'sm:px-2 lg:px-2.5 lg:h-[52px]'} rounded-xl bg-rose-500/15 hover:bg-rose-500/30 border border-rose-400/50 disabled:opacity-55 disabled:saturate-50 cursor-pointer disabled:cursor-not-allowed transition min-w-0 ${
+          className={`lobby-cmd-btn flex flex-col ${isCompactMobile ? '' : 'lg:flex-row mobile-landscape:flex-row'} items-center justify-between gap-1.5 py-2.5 mobile-landscape:py-1.5 px-1.5 ${isCompactMobile ? '' : 'sm:px-2 lg:px-2.5 lg:h-[52px] mobile-landscape:px-2'} rounded-xl bg-rose-600/25 hover:bg-rose-500/35 border border-rose-400/55 disabled:opacity-55 disabled:saturate-50 cursor-pointer disabled:cursor-not-allowed transition min-w-0 ${
             demo?.promoUpgradePress === 'atk' ? 'scale-95 ring-2 ring-white brightness-125' : ''
           }`}
         >
           <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
-            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-rose-500 flex items-center justify-center shadow shrink-0">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 mobile-landscape:w-6 mobile-landscape:h-6 rounded-lg bg-rose-500 border border-[#090d1e] flex items-center justify-center shadow shrink-0">
               <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white stroke-[3]" />
             </div>
-            <div className={`text-center min-w-0 ${isCompactMobile ? '' : 'lg:text-left'}`}>
+            <div className={`text-center min-w-0 ${isCompactMobile ? '' : 'lg:text-left mobile-landscape:text-left'}`}>
               <div className="text-[11px] sm:text-xs font-black text-white leading-none whitespace-nowrap">
                 ATK Power
               </div>
-              <div className={`${isCompactMobile ? 'hidden' : 'hidden lg:block'} text-[10px] font-semibold text-rose-200/80 mt-0.5 whitespace-nowrap`}>
-                +{UPGRADE_ATK_PCT_PER_LV}% Squad Damage
+              <div className={`${isCompactMobile ? 'hidden' : 'hidden lg:block mobile-landscape:block'} text-[10px] font-semibold text-rose-200/85 mt-0.5 whitespace-nowrap`}>
+                +{UPGRADE_ATK_PCT_PER_LV}% Squad DMG
               </div>
             </div>
           </div>
           <div className="flex items-center justify-center gap-1 shrink-0 whitespace-nowrap">
-            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/75 text-[10px] sm:text-[11px] font-black text-emerald-300 tabular-nums min-w-[34px] text-center">
+            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/85 text-[10px] sm:text-[11px] font-black text-emerald-300 tabular-nums min-w-[32px] text-center">
               Lv.{getBattleUpgradePurchasedLevel(battle.upgrades.atkLevel)}
             </span>
             <span
-              className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black tabular-nums border min-w-[44px] text-center ${
+              className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black tabular-nums border min-w-[42px] text-center ${
                 atkMaxed
                   ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
                   : battle.gold >= atkUpgradeCost
                     ? 'bg-amber-400/20 text-amber-300 border-amber-400/45'
-                    : 'bg-slate-950/75 text-slate-400 border-slate-700/60'
+                    : 'bg-slate-950/85 text-slate-400 border-slate-700/60'
               }`}
             >
               {atkMaxed ? 'MAX' : `${atkUpgradeCost}G`}
@@ -1680,34 +1696,34 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               ? 'Attack Speed Maxed'
               : `Upgrade Attack Speed to Level ${battle.upgrades.spdLevel} for ${spdUpgradeCost} Gold`
           }
-          className={`flex flex-col ${isCompactMobile ? '' : 'lg:flex-row'} items-center justify-between gap-1.5 py-2.5 px-1.5 ${isCompactMobile ? '' : 'sm:px-2 lg:px-2.5 lg:h-[52px]'} rounded-xl bg-teal-500/15 hover:bg-teal-500/30 border border-teal-400/50 disabled:opacity-55 disabled:saturate-50 cursor-pointer disabled:cursor-not-allowed transition min-w-0 ${
+          className={`lobby-cmd-btn flex flex-col ${isCompactMobile ? '' : 'lg:flex-row mobile-landscape:flex-row'} items-center justify-between gap-1.5 py-2.5 mobile-landscape:py-1.5 px-1.5 ${isCompactMobile ? '' : 'sm:px-2 lg:px-2.5 lg:h-[52px] mobile-landscape:px-2'} rounded-xl bg-teal-600/25 hover:bg-teal-500/35 border border-teal-400/55 disabled:opacity-55 disabled:saturate-50 cursor-pointer disabled:cursor-not-allowed transition min-w-0 ${
             demo?.promoUpgradePress === 'spd' ? 'scale-95 ring-2 ring-white brightness-125' : ''
           }`}
         >
           <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
-            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-teal-500 flex items-center justify-center shadow shrink-0">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 mobile-landscape:w-6 mobile-landscape:h-6 rounded-lg bg-teal-500 border border-[#090d1e] flex items-center justify-center shadow shrink-0">
               <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-white stroke-[3]" />
             </div>
-            <div className={`text-center min-w-0 ${isCompactMobile ? '' : 'lg:text-left'}`}>
+            <div className={`text-center min-w-0 ${isCompactMobile ? '' : 'lg:text-left mobile-landscape:text-left'}`}>
               <div className="text-[11px] sm:text-xs font-black text-white leading-none whitespace-nowrap">
                 ATK Speed
               </div>
-              <div className={`${isCompactMobile ? 'hidden' : 'hidden lg:block'} text-[10px] font-semibold text-teal-200/80 mt-0.5 whitespace-nowrap`}>
+              <div className={`${isCompactMobile ? 'hidden' : 'hidden lg:block mobile-landscape:block'} text-[10px] font-semibold text-teal-200/85 mt-0.5 whitespace-nowrap`}>
                 +{UPGRADE_SPD_PCT_PER_LV}% Fire Rate
               </div>
             </div>
           </div>
           <div className="flex items-center justify-center gap-1 shrink-0 whitespace-nowrap">
-            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/75 text-[10px] sm:text-[11px] font-black text-emerald-300 tabular-nums min-w-[34px] text-center">
+            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/85 text-[10px] sm:text-[11px] font-black text-emerald-300 tabular-nums min-w-[32px] text-center">
               Lv.{getBattleUpgradePurchasedLevel(battle.upgrades.spdLevel)}
             </span>
             <span
-              className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black tabular-nums border min-w-[44px] text-center ${
+              className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black tabular-nums border min-w-[42px] text-center ${
                 spdMaxed
                   ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
                   : battle.gold >= spdUpgradeCost
                     ? 'bg-amber-400/20 text-amber-300 border-amber-400/45'
-                    : 'bg-slate-950/75 text-slate-400 border-slate-700/60'
+                    : 'bg-slate-950/85 text-slate-400 border-slate-700/60'
               }`}
             >
               {spdMaxed ? 'MAX' : `${spdUpgradeCost}G`}
@@ -1725,34 +1741,34 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               ? 'Gold Rush Maxed'
               : `Upgrade Gold Gain to Level ${battle.upgrades.goldLevel} for ${goldUpgradeCost} Gold`
           }
-          className={`flex flex-col ${isCompactMobile ? '' : 'lg:flex-row'} items-center justify-between gap-1.5 py-2.5 px-1.5 ${isCompactMobile ? '' : 'sm:px-2 lg:px-2.5 lg:h-[52px]'} rounded-xl bg-amber-500/15 hover:bg-amber-500/30 border border-amber-400/55 disabled:opacity-55 disabled:saturate-50 cursor-pointer disabled:cursor-not-allowed transition min-w-0 ${
+          className={`lobby-cmd-btn flex flex-col ${isCompactMobile ? '' : 'lg:flex-row mobile-landscape:flex-row'} items-center justify-between gap-1.5 py-2.5 mobile-landscape:py-1.5 px-1.5 ${isCompactMobile ? '' : 'sm:px-2 lg:px-2.5 lg:h-[52px] mobile-landscape:px-2'} rounded-xl bg-amber-500/25 hover:bg-amber-500/35 border border-amber-400/60 disabled:opacity-55 disabled:saturate-50 cursor-pointer disabled:cursor-not-allowed transition min-w-0 ${
             demo?.promoUpgradePress === 'gold' ? 'scale-95 ring-2 ring-white brightness-125' : ''
           }`}
         >
           <div className="flex items-center gap-1.5 lg:gap-2 min-w-0">
-            <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-amber-400 flex items-center justify-center shadow shrink-0">
+            <div className="w-6 h-6 sm:w-7 sm:h-7 mobile-landscape:w-6 mobile-landscape:h-6 rounded-lg bg-amber-400 border border-[#090d1e] flex items-center justify-center shadow shrink-0">
               <ArrowUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-950 stroke-[3]" />
             </div>
-            <div className={`text-center min-w-0 ${isCompactMobile ? '' : 'lg:text-left'}`}>
+            <div className={`text-center min-w-0 ${isCompactMobile ? '' : 'lg:text-left mobile-landscape:text-left'}`}>
               <div className="text-[11px] sm:text-xs font-black text-white leading-none whitespace-nowrap">
                 Gold Rush
               </div>
-              <div className={`${isCompactMobile ? 'hidden' : 'hidden lg:block'} text-[10px] font-semibold text-amber-200/80 mt-0.5 whitespace-nowrap`}>
+              <div className={`${isCompactMobile ? 'hidden' : 'hidden lg:block mobile-landscape:block'} text-[10px] font-semibold text-amber-200/85 mt-0.5 whitespace-nowrap`}>
                 +{UPGRADE_GOLD_PCT_PER_LV}% Gold &amp; Mine
               </div>
             </div>
           </div>
           <div className="flex items-center justify-center gap-1 shrink-0 whitespace-nowrap">
-            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/75 text-[10px] sm:text-[11px] font-black text-emerald-300 tabular-nums min-w-[34px] text-center">
+            <span className="px-1.5 py-0.5 rounded-md bg-slate-950/85 text-[10px] sm:text-[11px] font-black text-emerald-300 tabular-nums min-w-[32px] text-center">
               Lv.{getBattleUpgradePurchasedLevel(battle.upgrades.goldLevel)}
             </span>
             <span
-              className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black tabular-nums border min-w-[44px] text-center ${
+              className={`px-1.5 py-0.5 rounded-md text-[10px] sm:text-[11px] font-black tabular-nums border min-w-[42px] text-center ${
                 goldMaxed
                   ? 'bg-emerald-500/20 text-emerald-200 border-emerald-400/50'
                   : battle.gold >= goldUpgradeCost
                     ? 'bg-amber-400/20 text-amber-300 border-amber-400/45'
-                    : 'bg-slate-950/75 text-slate-400 border-slate-700/60'
+                    : 'bg-slate-950/85 text-slate-400 border-slate-700/60'
               }`}
             >
               {goldMaxed ? 'MAX' : `${goldUpgradeCost}G`}
@@ -1762,7 +1778,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
       </div>
 
       <div
-        className={`${isCompactMobile ? '' : 'lg:hidden'} h-7 shrink-0 rounded-xl bg-[#140b2e]/80 border border-indigo-500/20 px-2.5 grid grid-cols-3 gap-1.5 items-center text-[10px] font-black tabular-nums text-center`}
+        className={`${isCompactMobile ? '' : 'lg:hidden'} h-6 shrink-0 rounded-xl bg-[#0c1229]/90 border border-indigo-400/20 px-2 grid grid-cols-3 gap-1 items-center text-[10px] font-black tabular-nums text-center`}
       >
         <span className="text-rose-300 truncate">
           DMG +{getBattleUpgradePurchasedLevel(battle.upgrades.atkLevel) * UPGRADE_ATK_PCT_PER_LV}%
@@ -1778,15 +1794,15 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   );
 
   const mineCard = (
-    <div className="h-full lg:h-[116px] relative rounded-2xl bg-slate-900/85 border border-indigo-400/30 p-3 sm:p-3.5 shadow-lg flex flex-col justify-between gap-2.5">
-      <div className="flex items-center justify-between gap-2 h-5 shrink-0">
+    <div className="lobby-hud-panel h-full lg:h-[116px] mobile-landscape:h-auto relative rounded-2xl p-3 sm:p-3.5 mobile-landscape:p-2 flex flex-col justify-between gap-2.5 mobile-landscape:gap-1.5">
+      <div className="flex items-center justify-between gap-2 h-5 mobile-landscape:h-4 shrink-0">
         <div className="flex items-center gap-1.5 min-w-0">
-          <Pickaxe className="w-4 h-4 text-amber-300 shrink-0" />
-          <h2 className="font-display text-sm font-bold text-indigo-100 tracking-wide truncate">
+          <Pickaxe className="w-4 h-4 mobile-landscape:w-3.5 mobile-landscape:h-3.5 text-amber-300 shrink-0" />
+          <h2 className="font-display text-sm mobile-landscape:text-xs font-bold text-indigo-100 tracking-wide truncate">
             Crystal Gold Mine
           </h2>
         </div>
-        <div className="text-[11px] font-bold text-amber-300 flex items-center gap-1.5 whitespace-nowrap shrink-0">
+        <div className="text-[11px] mobile-landscape:text-[10px] font-bold text-amber-300 flex items-center gap-1.5 whitespace-nowrap shrink-0">
           {battle.bonusOrichalcumEarned > 0 && (
             <span className="px-1.5 py-0.5 rounded bg-purple-500/25 border border-purple-300/50 text-purple-200 text-[10px] font-black tabular-nums">
               +{battle.bonusOrichalcumEarned} Ori
@@ -1800,7 +1816,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         </div>
       </div>
 
-      <div className="grid grid-cols-5 gap-1.5 my-auto">
+      <div className="grid grid-cols-5 gap-1.5 mobile-landscape:gap-1 my-auto">
         {battle.mineSlots.map((slot) => {
           const minerDef = slot.assignedSlimeId ? SLIME_MAP[slot.assignedSlimeId] : null;
           return (
@@ -1819,7 +1835,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     ? `Mine Slot ${slot.slotIndex + 1} with ${minerDef.name}`
                     : `Slide a slime here to Mine Slot ${slot.slotIndex + 1}`
               }
-              className={`relative h-16 ${isCompactMobile ? '' : 'lg:h-14'} rounded-xl border flex flex-col items-center justify-center p-1 transition cursor-pointer ${
+              className={`relative h-16 ${isCompactMobile ? '' : 'lg:h-14 mobile-landscape:h-11'} rounded-xl border flex flex-col items-center justify-center p-1 transition cursor-pointer ${
                 dragHoverMine === slot.slotIndex && slot.unlocked && !minerDef
                   ? 'bg-amber-500/35 border-amber-300 ring-2 ring-amber-300'
                   : demo?.promoMineSlotPress === slot.slotIndex
@@ -1833,8 +1849,8 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             >
               {!slot.unlocked ? (
                 <>
-                  <Lock className="w-3.5 h-3.5 text-amber-300" />
-                  <span className="text-[10px] font-black text-amber-200 tabular-nums mt-0.5">
+                  <Lock className="w-3.5 h-3.5 mobile-landscape:w-3 mobile-landscape:h-3 text-amber-300" />
+                  <span className="text-[10px] mobile-landscape:text-[9px] font-black text-amber-200 tabular-nums mt-0.5 leading-none">
                     {slot.unlockCost}G
                   </span>
                 </>
@@ -1842,12 +1858,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 <>
                   <SlimeSprite
                     slime={minerDef}
-                    size={26}
+                    size={22}
                     visualTier={slot.assignedStarLevel}
                     glow
                     staticMode
                   />
-                  <div className="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden mt-1">
+                  <div className="w-full h-1.5 rounded-full bg-slate-950 overflow-hidden mt-0.5">
                     <div
                       ref={(el) => {
                         mineProgressRefs.current[slot.slotIndex] = el;
@@ -1858,14 +1874,14 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   </div>
                 </>
               ) : (
-                <span className="text-[10px] font-extrabold text-indigo-200">+Mine</span>
+                <span className="text-[10px] mobile-landscape:text-[9px] font-extrabold text-indigo-200">+Mine</span>
               )}
             </button>
           );
         })}
       </div>
 
-      <div className={`${isCompactMobile ? 'text-[10px]' : 'lg:hidden text-[11px]'} font-semibold text-indigo-200/75 text-center`}>
+      <div className={`${isCompactMobile ? 'text-[10px]' : 'lg:hidden mobile-landscape:hidden text-[11px]'} font-semibold text-indigo-200/75 text-center`}>
         Unlock bays here, then slide any guardian slime onto an open crystal bay to earn gold.
       </div>
 
@@ -1884,27 +1900,34 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
 
   return (
     <div
-      className={`w-full bg-[radial-gradient(ellipse_at_top,_#2b1a63_0%,_#150c30_58%,_#0b061c_100%)] text-white flex flex-col ${
-        isCompactMobile ? 'h-full overflow-hidden' : 'min-h-dvh overflow-x-hidden'
+      style={{
+        backgroundImage:
+          'radial-gradient(rgba(99, 102, 241, 0.12) 1px, transparent 1px), linear-gradient(180deg, #0e1636 0%, #090e24 55%, #060918 100%)',
+        backgroundSize: '16px 16px, 100% 100%',
+      }}
+      className={`w-full text-white flex flex-col ${
+        isCompactMobile
+          ? 'h-full overflow-hidden'
+          : 'min-h-dvh overflow-x-hidden mobile-landscape:h-[100dvh] mobile-landscape:min-h-0 mobile-landscape:overflow-hidden'
       }`}
     >
       {/* TOP CITADEL HUD */}
       <header
-        className={`w-full bg-slate-950/80 border-b border-indigo-400/25 flex flex-col gap-1.5 shadow-lg ${
+        className={`w-full bg-[#0b122b]/95 border-b-2 border-[#060918] flex flex-col gap-1.5 shadow-lg ${
           isCompactMobile
             ? 'px-2 py-1.5'
-            : 'px-2.5 py-2 md:flex-row md:items-center md:justify-between md:px-5 md:gap-2'
+            : 'safe-px py-2 md:flex-row md:items-center md:justify-between md:gap-2 mobile-landscape:flex-row mobile-landscape:items-center mobile-landscape:justify-between mobile-landscape:py-1 mobile-landscape:gap-2'
         }`}
       >
-        {/* Row 1 (Mobile/Portrait Full-Width) / Left Cluster (Desktop): Wave + Timer, Lives, Squad */}
+        {/* Row 1 (Mobile/Portrait Full-Width) / Left Cluster (Desktop & Mobile Landscape): Wave + Timer, Lives, Squad */}
         <div
           className={`flex items-center gap-1.5 w-full ${
-            isCompactMobile ? '' : 'sm:gap-2 md:w-auto'
+            isCompactMobile ? '' : 'sm:gap-2 md:w-auto mobile-landscape:w-auto'
           }`}
         >
           <div
             className={`flex-1 min-w-0 flex items-center justify-between gap-2 px-2.5 h-10 rounded-xl border shadow ${
-              isCompactMobile ? '' : 'sm:h-11 sm:px-3 md:flex-none md:min-w-[208px]'
+              isCompactMobile ? '' : 'sm:h-11 sm:px-3 md:flex-none md:min-w-[208px] mobile-landscape:h-8 mobile-landscape:flex-none mobile-landscape:min-w-[165px] mobile-landscape:px-2'
             } ${
               isBossRound
                 ? 'bg-gradient-to-r from-rose-700/95 to-amber-700/90 border-amber-300/75'
@@ -1912,7 +1935,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             }`}
           >
             <div className="min-w-0">
-              <div className="font-display text-[13px] sm:text-base font-bold text-white tracking-wide leading-none whitespace-nowrap flex items-center gap-1.5">
+              <div className="font-display text-[13px] sm:text-base mobile-landscape:text-xs font-bold text-white tracking-wide leading-none whitespace-nowrap flex items-center gap-1.5">
                 <span className="tabular-nums">ROUND {battle.round}</span>
                 {isBossRound && (
                   <span className="px-1.5 py-0.5 rounded bg-amber-300 text-amber-950 text-[10px] font-black leading-none">
@@ -1920,9 +1943,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   </span>
                 )}
               </div>
-              <div className="text-[10px] font-extrabold text-indigo-100/85 tabular-nums mt-0.5 whitespace-nowrap truncate">
+              <div className="text-[10px] mobile-landscape:text-[9px] font-extrabold text-indigo-100/85 tabular-nums mt-0.5 mobile-landscape:mt-0 whitespace-nowrap truncate">
                 <span ref={roundLeftTextRef}>{remainingTotal} Left</span>
-                <span className="hidden sm:inline">
+                <span className="hidden sm:inline mobile-landscape:hidden">
                   {' '}· {isBossRound ? 'Boss Wave' : `Boss Rd ${nextBossRound}`}
                 </span>
               </div>
@@ -1930,7 +1953,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             <div
               ref={timerBoxRef}
               data-urgent={isTimerUrgent ? '1' : '0'}
-              className={`px-2 py-1 rounded-xl text-xs sm:text-sm font-black tabular-nums min-w-[44px] text-center shrink-0 ${
+              className={`px-2 py-1 mobile-landscape:py-0.5 rounded-xl text-xs sm:text-sm mobile-landscape:text-xs font-black tabular-nums min-w-[44px] text-center shrink-0 ${
                 isTimerUrgent
                   ? 'bg-rose-500 text-white'
                   : 'bg-slate-950/70 text-amber-300'
@@ -1941,54 +1964,54 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
 
           <div
-            className={`h-10 ${isCompactMobile ? '' : 'sm:h-11'} flex items-center justify-center gap-1 px-2.5 rounded-xl bg-slate-900/90 border border-rose-400/40 min-w-[54px] sm:min-w-[60px] shrink-0`}
+            className={`h-10 ${isCompactMobile ? '' : 'sm:h-11 mobile-landscape:h-8 mobile-landscape:min-w-[48px] mobile-landscape:px-2'} flex items-center justify-center gap-1 px-2.5 rounded-xl bg-slate-900/90 border border-rose-400/40 min-w-[54px] sm:min-w-[60px] shrink-0`}
             aria-label={`Lives: ${battle.hearts} of ${battle.maxHearts}`}
           >
-            <HeartIcon className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-            <span className="text-xs sm:text-sm font-black text-rose-200 tabular-nums whitespace-nowrap">
+            <HeartIcon className="w-4 h-4 sm:w-5 sm:h-5 mobile-landscape:w-3.5 mobile-landscape:h-3.5 shrink-0" />
+            <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-rose-200 tabular-nums whitespace-nowrap">
               x{battle.hearts}
             </span>
           </div>
 
           <div
-            className={`h-10 ${isCompactMobile ? '' : 'sm:h-11'} flex items-center justify-center gap-1 px-2.5 rounded-xl bg-slate-900/90 border border-sky-400/40 min-w-[56px] sm:min-w-[66px] shrink-0`}
+            className={`h-10 ${isCompactMobile ? '' : 'sm:h-11 mobile-landscape:h-8 mobile-landscape:min-w-[52px] mobile-landscape:px-2'} flex items-center justify-center gap-1 px-2.5 rounded-xl bg-slate-900/90 border border-sky-400/40 min-w-[56px] sm:min-w-[66px] shrink-0`}
             aria-label={`Deployed slimes: ${battle.gridSlimes.length} of ${battle.maxSlimes}`}
           >
             <Sparkles className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-sky-300 shrink-0" />
-            <span className="text-xs sm:text-sm font-black text-sky-100 tabular-nums whitespace-nowrap">
+            <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-sky-100 tabular-nums whitespace-nowrap">
               {battle.gridSlimes.length}/{battle.maxSlimes}
             </span>
           </div>
         </div>
 
-        {/* Row 2 (Mobile/Portrait Full-Width) / Right Cluster (Desktop): Economy + Controls */}
+        {/* Row 2 (Mobile/Portrait Full-Width) / Right Cluster (Desktop & Mobile Landscape): Economy + Controls */}
         <div
           className={`flex items-center justify-between gap-1.5 w-full ${
-            isCompactMobile ? '' : 'sm:gap-2 md:w-auto md:justify-end'
+            isCompactMobile ? '' : 'sm:gap-2 md:w-auto md:justify-end mobile-landscape:w-auto mobile-landscape:justify-end'
           }`}
         >
-          <div className={`flex items-center gap-1.5 flex-1 min-w-0 ${isCompactMobile ? '' : 'md:flex-none'}`}>
+          <div className={`flex items-center gap-1.5 flex-1 min-w-0 ${isCompactMobile ? '' : 'md:flex-none mobile-landscape:flex-none'}`}>
             <div
-              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[64px]'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-purple-400/45 min-w-0`}
+              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[64px] mobile-landscape:flex-none mobile-landscape:h-8 mobile-landscape:min-w-[56px] mobile-landscape:px-2'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-purple-400/45 min-w-0`}
               aria-label={`Orichalcum earned: ${battle.orichalcumEarned}`}
             >
               <OrichalcumIcon className="w-4 h-4 shrink-0" />
               <span
                 ref={orichalcumTextRef}
-                className="text-xs sm:text-sm font-black text-purple-100 tabular-nums text-right truncate"
+                className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-purple-100 tabular-nums text-right truncate"
               >
                 {battle.orichalcumEarned}
               </span>
             </div>
 
             <div
-              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[84px]'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-amber-400/55 min-w-0`}
+              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[84px] mobile-landscape:flex-none mobile-landscape:h-8 mobile-landscape:min-w-[70px] mobile-landscape:px-2'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-amber-400/55 min-w-0`}
               aria-label={`Battle Gold: ${battle.gold}`}
             >
               <Coins className="w-4 h-4 text-amber-400 shrink-0" />
               <span
                 ref={goldTextRef}
-                className="text-xs sm:text-sm font-black text-amber-200 tabular-nums text-right truncate"
+                className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-amber-200 tabular-nums text-right truncate"
               >
                 {battle.gold}
               </span>
@@ -2003,7 +2026,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 setShowInfoModal(true);
               }}
               aria-label="Battle Info"
-              className={`w-9 h-9 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10'} rounded-xl bg-sky-600/85 hover:bg-sky-500 border border-sky-200/45 text-white flex items-center justify-center cursor-pointer shrink-0 transition`}
+              className={`w-9 h-9 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8'} rounded-xl bg-sky-600/85 hover:bg-sky-500 border border-sky-200/45 text-white flex items-center justify-center cursor-pointer shrink-0 transition`}
             >
               <Info className="w-4 h-4" />
             </button>
@@ -2035,7 +2058,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                   ? 'Battle Speed x1 (x2 Requires SlimePass)'
                   : `Battle Speed x${battle.speedMultiplier}`
               }
-              className={`px-2.5 h-9 min-w-[50px] justify-center shrink-0 ${isCompactMobile ? '' : 'sm:h-10'} rounded-xl border font-black text-xs flex items-center gap-1 cursor-pointer transition ${
+              className={`px-2.5 h-9 min-w-[50px] justify-center shrink-0 ${isCompactMobile ? '' : 'sm:h-10 mobile-landscape:h-8 mobile-landscape:px-2'} rounded-xl border font-black text-xs flex items-center gap-1 cursor-pointer transition ${
                 !demo && !profile.hasEarnerPass
                   ? 'bg-slate-800/90 text-slate-300 border-amber-400/45 hover:border-amber-300'
                   : battle.speedMultiplier === 2
@@ -2062,7 +2085,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 setBattle(next);
               }}
               aria-label={battle.paused ? 'Resume Battle' : 'Pause Battle'}
-              className={`w-9 h-9 shrink-0 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10'} rounded-xl bg-indigo-600/85 hover:bg-indigo-500 border border-indigo-200/45 text-white flex items-center justify-center cursor-pointer transition`}
+              className={`w-9 h-9 shrink-0 ${isCompactMobile ? '' : 'sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8'} rounded-xl bg-indigo-600/85 hover:bg-indigo-500 border border-indigo-200/45 text-white flex items-center justify-center cursor-pointer transition`}
             >
               {battle.paused ? <Play className="w-4 h-4" /> : <Pause className="w-4 h-4" />}
             </button>
@@ -2079,140 +2102,164 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
         </div>
       )}
 
+      {showQuickGuide && (
+        <div className="mx-auto mt-1 px-3 py-1.5 rounded-xl bg-[#10193a]/95 border border-amber-300/60 text-[11px] font-bold text-amber-100 flex items-center justify-between gap-3 max-w-2xl shadow-lg">
+          <span>
+            <strong className="text-amber-300">Quick Guide:</strong> 1) Tap <strong>SUMMON</strong> → 2) Drag 3 matching slimes to <strong>Merge ★</strong> → 3) Drag slimes to <strong>Mine</strong> or <strong>SELL</strong>
+          </span>
+          <button
+            type="button"
+            onClick={() => {
+              setShowQuickGuide(false);
+              try {
+                window.localStorage.setItem('slime_defense_tutorial_seen', '1');
+              } catch {
+                // Ignore storage errors
+              }
+            }}
+            className="px-2 py-0.5 rounded bg-amber-400 text-slate-950 text-[10px] font-black cursor-pointer shrink-0"
+          >
+            Got It
+          </button>
+        </div>
+      )}
+
       {/* MAIN WORKSPACE: ARENA + BOTTOM COMMAND BAR | RIGHT TACTICAL CONSOLE */}
       <main
         className={`flex-1 w-full mx-auto flex flex-col ${
           isCompactMobile
             ? 'justify-between px-2 py-2 gap-2'
-            : 'justify-start max-w-[1280px] px-1.5 sm:px-4 py-2 sm:py-4 gap-2.5 lg:grid lg:grid-cols-[1fr_364px] lg:gap-4 lg:items-center lg:content-center'
+            : 'justify-start max-w-[1320px] safe-px safe-pb pt-2 sm:pt-3 gap-2.5 lg:grid lg:grid-cols-[1fr_364px] lg:gap-4 lg:items-center lg:content-center mobile-landscape:min-h-0 mobile-landscape:grid mobile-landscape:grid-cols-[minmax(0,1fr)_clamp(244px,32vw,300px)] mobile-landscape:gap-2.5 mobile-landscape:pt-1.5 mobile-landscape:items-stretch'
         }`}
       >
-        {/* LEFT COLUMN: PERIMETER ARENA + UNIFIED ACTION BAR */}
+        {/* LEFT COLUMN: ASPECT-LOCKED PERIMETER ARENA + UNIFIED ACTION BAR */}
         <section
           ref={arenaSectionRef}
           aria-label="Slime Defense Arena"
           data-round={battle.round}
           data-enemies={activeMonsterCount}
           className={`flex flex-col items-center justify-center w-full max-w-[820px] mx-auto ${
-            isCompactMobile ? 'gap-2' : 'shrink-0 gap-2 sm:gap-3'
+            isCompactMobile
+              ? 'gap-2'
+              : 'shrink-0 gap-2 sm:gap-2.5 mobile-landscape:h-full mobile-landscape:min-h-0 mobile-landscape:gap-1.5'
           }`}
         >
-          {/* Outer Autumn Sanctuary Map + Sandy Cobble Patrol Road */}
-          <div
-            ref={arenaBoxRef}
-            className={`relative w-full overflow-hidden rounded-2xl bg-[#7d2f14] border-2 border-indigo-300/35 ${
-              isCompactMobile ? 'p-8' : 'p-8 sm:p-12 lg:p-14'
-            }`}
-          >
-            {/* Cached Static Autumn Sanctuary, Stone Wall, Pillars & 32 Checkered Tiles Image (zero 2nd DOM canvas) */}
-            <img
-              ref={backdropImgRef}
-              alt=""
-              aria-hidden="true"
-              draggable={false}
-              className="absolute inset-0 w-full h-full pointer-events-none select-none z-0"
-            />
-
-            {/* Transparent Stone Wall Layout Frame */}
+          {/* Container-Sized Stage Wrapper: prevents bottom monster road from ever clipping */}
+          <div className="arena-stage-wrap" data-compact={isCompactMobile ? 'true' : undefined}>
             <div
-              ref={stoneWallRef}
-              className="relative z-[1] p-1.5 sm:p-2.5 rounded-xl border-2 border-transparent"
+              ref={arenaBoxRef}
+              className="arena-aspect-box relative overflow-hidden rounded-lg bg-[#7d2f14] border-2 border-[#090d1e] shadow-[0_4px_0_#050814,inset_0_0_0_2px_rgba(245,158,11,0.35)]"
             >
-              {/* Inner 8x4 Interactive Hit-Target Grid (tiles & slimes rendered on canvas) */}
+              {/* Cached Static Pixel-Art Autumn Sanctuary, Masonry Wall & 32 Dungeon Stone Slabs */}
+              <img
+                ref={backdropImgRef}
+                alt=""
+                aria-hidden="true"
+                draggable={false}
+                className="absolute inset-0 w-full h-full pointer-events-none select-none z-0 [image-rendering:pixelated]"
+              />
+
+              {/* Percentage-Inset Stone Wall Frame (guarantees equal top/bottom/left/right monster lanes!) */}
               <div
-                ref={gridBoxRef}
-                className="relative grid grid-cols-8 gap-1 sm:gap-1.5 border border-[#2dd4bf]/45 p-1 sm:p-1.5 rounded-lg"
-                role="grid"
-                aria-label="8 by 4 Guardian Slime Grid"
+                ref={stoneWallRef}
+                className="absolute inset-[14%_8.5%] z-[1] p-1 sm:p-1.5 rounded-lg border-2 border-transparent flex flex-col"
               >
-                {(() => {
-                  const gridLookup: Array<GridSlimeInstance | undefined> = new Array(
-                    GRID_ROWS * GRID_COLS,
-                  );
-                  let dragSourceObj: GridSlimeInstance | null = null;
-                  for (const gs of battle.gridSlimes) {
-                    gridLookup[gs.row * GRID_COLS + gs.col] = gs;
-                    if (isDraggingVisual && gs.id === activeDragSourceId) {
-                      dragSourceObj = gs;
+                {/* Inner 8x4 Interactive Hit-Target Grid */}
+                <div
+                  ref={gridBoxRef}
+                  className="relative flex-1 min-h-0 w-full h-full grid grid-cols-8 grid-rows-4 gap-1 sm:gap-1.5 border border-[#2dd4bf]/45 p-1 sm:p-1.5 rounded-md"
+                  role="grid"
+                  aria-label="8 by 4 Guardian Slime Grid"
+                >
+                  {(() => {
+                    const gridLookup: Array<GridSlimeInstance | undefined> = new Array(
+                      GRID_ROWS * GRID_COLS,
+                    );
+                    let dragSourceObj: GridSlimeInstance | null = null;
+                    for (const gs of battle.gridSlimes) {
+                      gridLookup[gs.row * GRID_COLS + gs.col] = gs;
+                      if (isDraggingVisual && gs.id === activeDragSourceId) {
+                        dragSourceObj = gs;
+                      }
                     }
-                  }
-                  return Array.from({ length: GRID_ROWS }).map((_, r) =>
-                    Array.from({ length: GRID_COLS }).map((__, c) => {
-                      const occupant = gridLookup[r * GRID_COLS + c];
-                      const isSelected = occupant && occupant.id === battle.selectedSlimeId;
-                      const isMergeCandidate =
-                        occupant && dragSourceObj ? canMergeSlimes(dragSourceObj, occupant) : false;
-                      const isHoveredTile =
-                        isDraggingVisual &&
-                        dragHoverTile?.row === r &&
-                        dragHoverTile?.col === c;
-                      const isDraggedSource =
-                        isDraggingVisual && occupant?.id === activeDragSourceId;
-                      const slimeDef = occupant ? SLIME_MAP[occupant.slimeId] : null;
+                    return Array.from({ length: GRID_ROWS }).map((_, r) =>
+                      Array.from({ length: GRID_COLS }).map((__, c) => {
+                        const occupant = gridLookup[r * GRID_COLS + c];
+                        const isSelected = occupant && occupant.id === battle.selectedSlimeId;
+                        const isMergeCandidate =
+                          occupant && dragSourceObj ? canMergeSlimes(dragSourceObj, occupant) : false;
+                        const isHoveredTile =
+                          isDraggingVisual &&
+                          dragHoverTile?.row === r &&
+                          dragHoverTile?.col === c;
+                        const isDraggedSource =
+                          isDraggingVisual && occupant?.id === activeDragSourceId;
+                        const slimeDef = occupant ? SLIME_MAP[occupant.slimeId] : null;
 
-                      return (
-                        <button
-                          key={`${r}-${c}`}
-                          ref={(el) => {
-                            gridTileRefs.current[r * GRID_COLS + c] = el;
-                          }}
-                          type="button"
-                          draggable={false}
-                          onDragStart={(e) => e.preventDefault()}
-                          data-grid-row={r}
-                          data-grid-col={c}
-                          onPointerDown={(e) => handleTilePointerDown(e, occupant)}
-                          onClick={() => handleTileClick(r, c, occupant)}
-                          aria-label={
-                            occupant && slimeDef
-                              ? `${slimeDef.name} ${occupant.starLevel} star${
-                                  (occupant.stackCount ?? 1) > 1
-                                    ? ` (${occupant.stackCount} of 3 stacked)`
-                                    : ''
-                                } at row ${r + 1} column ${c + 1}`
-                              : `Empty tile row ${r + 1} column ${c + 1}`
-                          }
-                          className={`relative aspect-square ${isCompactMobile ? 'min-h-[28px] rounded' : 'min-h-0 sm:min-h-[42px] rounded sm:rounded-md'} flex items-center justify-center cursor-pointer select-none ${
-                            occupant ? 'touch-none' : ''
-                          } ${
-                            isDraggedSource
-                              ? 'opacity-40 scale-95 bg-transparent'
-                              : isHoveredTile && isMergeCandidate
-                                ? 'ring-2 ring-emerald-300 bg-emerald-500/35 scale-[1.06]'
-                                : isHoveredTile && !occupant
-                                  ? 'ring-2 ring-amber-300 bg-teal-400/25'
-                                  : isSelected
-                                    ? 'ring-2 ring-amber-300 bg-[#27b8c4]/25 scale-[1.03]'
-                                    : isMergeCandidate
-                                      ? 'ring-2 ring-emerald-300 bg-emerald-600/30'
-                                      : 'bg-transparent hover:bg-cyan-300/10'
-                          }`}
-                        >
-                          {occupant && slimeDef && (
-                            <span
-                              data-slime-model={slimeDef.id}
-                              aria-hidden="true"
-                              className="sr-only"
-                            />
-                          )}
-                        </button>
-                      );
-                    }),
-                  );
-                })()}
+                        return (
+                          <button
+                            key={`${r}-${c}`}
+                            ref={(el) => {
+                              gridTileRefs.current[r * GRID_COLS + c] = el;
+                            }}
+                            type="button"
+                            draggable={false}
+                            onDragStart={(e) => e.preventDefault()}
+                            data-grid-row={r}
+                            data-grid-col={c}
+                            onPointerDown={(e) => handleTilePointerDown(e, occupant)}
+                            onClick={() => handleTileClick(r, c, occupant)}
+                            aria-label={
+                              occupant && slimeDef
+                                ? `${slimeDef.name} ${occupant.starLevel} star${
+                                    (occupant.stackCount ?? 1) > 1
+                                      ? ` (${occupant.stackCount} of 3 stacked)`
+                                      : ''
+                                  } at row ${r + 1} column ${c + 1}`
+                                : `Empty tile row ${r + 1} column ${c + 1}`
+                            }
+                            className={`relative w-full h-full min-h-0 min-w-0 rounded sm:rounded-md flex items-center justify-center cursor-pointer select-none ${
+                              occupant ? 'touch-none' : ''
+                            } ${
+                              isDraggedSource
+                                ? 'opacity-40 scale-95 bg-transparent'
+                                : isHoveredTile && isMergeCandidate
+                                  ? 'ring-2 ring-emerald-300 bg-emerald-500/35 scale-[1.06]'
+                                  : isHoveredTile && !occupant
+                                    ? 'ring-2 ring-amber-300 bg-teal-400/25'
+                                    : isSelected
+                                      ? 'ring-2 ring-amber-300 bg-[#27b8c4]/25 scale-[1.03]'
+                                      : isMergeCandidate
+                                        ? 'ring-2 ring-emerald-300 bg-emerald-600/30'
+                                        : 'bg-transparent hover:bg-cyan-300/10'
+                            }`}
+                          >
+                            {occupant && slimeDef && (
+                              <span
+                                data-slime-model={slimeDef.id}
+                                aria-hidden="true"
+                                className="sr-only"
+                              />
+                            )}
+                          </button>
+                        );
+                      }),
+                    );
+                  })()}
+                </div>
               </div>
-            </div>
 
-            {/* Single Unified 60Hz Canvas (Guardians + Dark Slimes + Projectiles + FX) */}
-            <canvas
-              ref={canvasRef}
-              data-testid="battle-canvas"
-              className="absolute inset-0 w-full h-full pointer-events-none z-10"
-            />
+              {/* Single Unified 60Hz Pixel-Art Canvas (Guardians + Dark Slimes + Projectiles + FX) */}
+              <canvas
+                ref={canvasRef}
+                data-testid="battle-canvas"
+                className="absolute inset-0 w-full h-full pointer-events-none z-10 [image-rendering:pixelated]"
+              />
+            </div>
           </div>
 
           {/* UNIFIED ARENA COMMAND BAR: SUMMON | SELL */}
-          <div className="w-full grid grid-cols-[1.85fr_1fr] gap-2">
+          <div className="w-full shrink-0 grid grid-cols-[1.85fr_1fr] gap-2">
             <button
               type="button"
               data-promo-target="battle-summon"
@@ -2222,13 +2269,13 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 battle.gridSlimes.length >= battle.maxSlimes ||
                 battle.isGameOver
               }
-              className={`btn-gloss-blue py-2.5 px-3 rounded-2xl border-2 border-blue-950/60 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-transform ${
+              className={`btn-gloss-blue py-2.5 mobile-landscape:py-1.5 px-3 rounded-xl border-2 border-blue-950/60 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition-transform ${
                 demo?.promoSummonPress
                   ? 'scale-95 translate-y-0.5 brightness-125 ring-2 ring-white/80'
                   : 'hover:scale-[1.01]'
               }`}
             >
-              <span className={`font-display font-bold text-white tracking-wide whitespace-nowrap ${isCompactMobile ? 'text-base' : 'text-base sm:text-xl'}`}>
+              <span className={`font-display font-bold text-white tracking-wide whitespace-nowrap ${isCompactMobile ? 'text-base' : 'text-base sm:text-xl mobile-landscape:text-sm'}`}>
                 SUMMON
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-slate-950/75 text-amber-300 text-xs font-black tabular-nums whitespace-nowrap">
@@ -2242,7 +2289,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               role="region"
               data-sell-zone="true"
               aria-label="Drag any slime here to sell"
-              className={`py-2.5 px-2.5 rounded-2xl border-2 flex items-center justify-center gap-1.5 select-none ${
+              className={`py-2.5 mobile-landscape:py-1.5 px-2.5 rounded-xl border-2 flex items-center justify-center gap-1.5 select-none ${
                 isDraggingVisual
                   ? 'btn-gloss-rose border-amber-200/85 border-dashed'
                   : 'btn-gloss-rose border-rose-950/50 opacity-80'
@@ -2251,7 +2298,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               <Trash2 className="w-4 h-4 text-white shrink-0 pointer-events-none" />
               <span
                 ref={sellLabelRef}
-                className={`font-display font-bold text-white whitespace-nowrap pointer-events-none ${isCompactMobile ? 'text-xs' : 'text-xs sm:text-sm'}`}
+                className={`font-display font-bold text-white whitespace-nowrap pointer-events-none ${isCompactMobile ? 'text-xs' : 'text-xs sm:text-sm mobile-landscape:text-xs'}`}
               >
                 {dragState?.isDragging
                   ? `SELL +${getSellValue(dragState.starLevel, dragState.stackCount)}G`
@@ -2261,10 +2308,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           </div>
         </section>
 
-        {/* RIGHT / BOTTOM TACTICAL CONSOLE (Stacked on Desktop, Fixed-Height Dock on Mobile) */}
-        <aside className={`flex flex-col gap-2 w-full ${isCompactMobile ? 'flex-1 min-h-0' : 'shrink-0 lg:flex-none sm:gap-3'}`}>
-          {/* Mobile Tab Switcher (< lg) */}
-          <div className={`grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-950/80 border border-indigo-400/25 shrink-0 ${isCompactMobile ? '' : 'lg:hidden'}`}>
+        {/* RIGHT / BOTTOM TACTICAL CONSOLE (On Mobile-Landscape: Guardian/Forge Tabs + Always-Visible Mine Dock!) */}
+        <aside className={`flex flex-col gap-2 w-full ${isCompactMobile ? 'flex-1 min-h-0' : 'shrink-0 lg:flex-none sm:gap-3 mobile-landscape:h-full mobile-landscape:min-h-0 mobile-landscape:gap-1.5'}`}>
+          {/* Mobile Tab Switcher (< lg): 2 tabs on mobile-landscape since Mine is docked below */}
+          <div className={`grid grid-cols-3 ${isCompactMobile ? '' : 'mobile-landscape:grid-cols-2 lg:hidden'} gap-1.5 p-1 rounded-xl bg-[#0b1128]/90 border-2 border-[#070b1a] shrink-0`}>
             <button
               type="button"
               data-promo-target="battle-tab-inspector"
@@ -2272,10 +2319,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 soundFx.playTab();
                 setMobileTab('inspector');
               }}
-              className={`py-2 px-2 rounded-xl text-xs font-black cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+              className={`py-2 mobile-landscape:py-1 px-2 rounded-lg text-xs font-black cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
                 mobileTab === 'inspector'
                   ? 'bg-indigo-600 text-white shadow'
-                  : 'text-indigo-200/75 hover:text-white'
+                  : !isCompactMobile && mobileTab === 'mine'
+                    ? 'text-indigo-200/75 hover:text-white mobile-landscape:bg-indigo-600 mobile-landscape:text-white'
+                    : 'text-indigo-200/75 hover:text-white'
               }`}
             >
               <span>Guardian</span>
@@ -2290,7 +2339,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 soundFx.playTab();
                 setMobileTab('forge');
               }}
-              className={`py-2 px-2 rounded-xl text-xs font-black cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
+              className={`py-2 mobile-landscape:py-1 px-2 rounded-lg text-xs font-black cursor-pointer flex items-center justify-center gap-1 whitespace-nowrap ${
                 mobileTab === 'forge'
                   ? 'bg-indigo-600 text-white shadow'
                   : 'text-indigo-200/75 hover:text-white'
@@ -2308,7 +2357,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                 soundFx.playTab();
                 setMobileTab('mine');
               }}
-              className={`py-2 px-2 rounded-xl text-xs font-black cursor-pointer tabular-nums whitespace-nowrap ${
+              className={`py-2 mobile-landscape:hidden px-2 rounded-lg text-xs font-black cursor-pointer tabular-nums whitespace-nowrap ${
                 mobileTab === 'mine'
                   ? 'bg-indigo-600 text-white shadow'
                   : 'text-indigo-200/75 hover:text-white'
@@ -2321,8 +2370,10 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <div
             className={
               mobileTab === 'inspector'
-                ? `${isCompactMobile ? 'flex-1 flex flex-col min-h-0' : 'h-[244px] shrink-0 lg:h-auto lg:block'}`
-                : `hidden ${isCompactMobile ? '' : 'lg:block'}`
+                ? `${isCompactMobile ? 'flex-1 flex flex-col min-h-0' : 'h-[244px] shrink-0 lg:h-auto lg:block mobile-landscape:flex-1 mobile-landscape:min-h-0 mobile-landscape:h-auto mobile-landscape:overflow-y-auto'}`
+                : !isCompactMobile && mobileTab === 'mine'
+                  ? 'hidden lg:block mobile-landscape:block mobile-landscape:flex-1 mobile-landscape:min-h-0 mobile-landscape:h-auto mobile-landscape:overflow-y-auto'
+                  : `hidden ${isCompactMobile ? '' : 'lg:block'}`
             }
           >
             {inspectorCard}
@@ -2330,7 +2381,7 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <div
             className={
               mobileTab === 'forge'
-                ? `${isCompactMobile ? 'flex-1 flex flex-col min-h-0' : 'h-[244px] shrink-0 lg:h-auto lg:block'}`
+                ? `${isCompactMobile ? 'flex-1 flex flex-col min-h-0' : 'h-[244px] shrink-0 lg:h-auto lg:block mobile-landscape:flex-1 mobile-landscape:min-h-0 mobile-landscape:h-auto mobile-landscape:overflow-y-auto'}`
                 : `hidden ${isCompactMobile ? '' : 'lg:block'}`
             }
           >
@@ -2339,8 +2390,8 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <div
             className={
               mobileTab === 'mine'
-                ? `${isCompactMobile ? 'flex-1 flex flex-col min-h-0' : 'h-[244px] shrink-0 lg:h-auto lg:block'}`
-                : `hidden ${isCompactMobile ? '' : 'lg:block'}`
+                ? `${isCompactMobile ? 'flex-1 flex flex-col min-h-0' : 'h-[244px] shrink-0 lg:h-auto lg:block mobile-landscape:shrink-0 mobile-landscape:h-auto'}`
+                : `hidden ${isCompactMobile ? '' : 'lg:block mobile-landscape:block mobile-landscape:shrink-0 mobile-landscape:h-auto'}`
             }
           >
             {mineCard}

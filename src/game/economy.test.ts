@@ -16,20 +16,23 @@ import {
   TICKET_MAX,
   TICKET_REGEN_MS,
   applyRewardToProfile,
+  applySlimeGachaSpin,
   buyEarnerPass,
   buyOperatorAtkBuff,
   buyOperatorGoldBuff,
   buyOperatorTicket,
-  buySlimeFromShop,
   createDefaultQuests,
   creditOrichalcum,
   generateArenaOpponents,
   getEffectiveBattleSpeed,
+  getGachaPoolForTier,
   getPlayerSquadPower,
-  getSlimeGemPrice,
+  isStarterSlime,
   regenerateTickets,
   resolveArenaMatch,
+  rollSlimeGacha,
   syncReadyOrichalcum,
+  upgradeSlimeForArena,
   withdrawOrichalcumAsUsd,
 } from './economy';
 import { applyDailyResetIfNeeded, createInitialProfile, migrateSavedProfile } from './storage';
@@ -82,32 +85,50 @@ test('catalog contains only asset-backed slimes across all 5 star tiers and play
   assert.equal('coins' in (profile as unknown as Record<string, unknown>), false);
 });
 
-test('direct slime shop uses rarity Gem prices (50/120/300/800) and blocks duplicates', () => {
-  assert.equal(getSlimeGemPrice('Common'), 50);
-  assert.equal(getSlimeGemPrice('Rare'), 120);
-  assert.equal(getSlimeGemPrice('Epic'), 300);
-  assert.equal(getSlimeGemPrice('Legendary'), 800);
+test('Lucky Slime Gacha excludes starters, grants duplicates, and upgrades non-starters for Arena', () => {
+  for (const tier of ['standard', 'elite', 'mythic'] as const) {
+    const pool = getGachaPoolForTier(tier);
+    assert.ok(pool.length > 0);
+    for (const s of pool) {
+      assert.equal(isStarterSlime(s.id), false, `Starter ${s.id} should not appear in ${tier} gacha`);
+    }
+    const rolled = rollSlimeGacha(tier, () => 0.42);
+    assert.equal(isStarterSlime(rolled.id), false);
+  }
 
-  const profile = {
+  const baseProfile = {
     ...createInitialProfile(),
-    gems: 200,
-    ownedSlimes: { ember_pup: { slimeId: 'ember_pup' } },
+    gems: 400,
+    freeRouletteAvailable: true,
     equippedDeckIds: ['ember_pup'],
   };
+  const cinder = SLIME_MAP.cinder_pop;
 
-  const rarePurchase = buySlimeFromShop(profile, 'frost_blossom');
-  assert.equal(rarePurchase.purchased, true);
-  assert.equal(rarePurchase.price, 120);
-  assert.equal(rarePurchase.profile.gems, 80);
-  assert.ok(rarePurchase.profile.ownedSlimes.frost_blossom);
+  // 1. Free daily spin unlocks cinder_pop
+  const firstSpin = applySlimeGachaSpin(baseProfile, 'standard', true, cinder);
+  assert.equal(firstSpin.ok, true);
+  assert.equal(firstSpin.isDuplicate, false);
+  assert.ok(firstSpin.profile.ownedSlimes.cinder_pop);
+  assert.equal(firstSpin.profile.freeRouletteAvailable, false);
 
-  const duplicate = buySlimeFromShop(rarePurchase.profile, 'frost_blossom');
-  assert.equal(duplicate.purchased, false);
-  assert.ok(duplicate.error?.includes('Already owned'));
+  // 2. Second spin landing on cinder_pop grants +1 duplicate shard
+  const dupSpin = applySlimeGachaSpin(firstSpin.profile, 'standard', false, cinder);
+  assert.equal(dupSpin.ok, true);
+  assert.equal(dupSpin.isDuplicate, true);
+  assert.equal(dupSpin.newDuplicateCount, 1);
+  assert.equal(dupSpin.profile.ownedSlimes.cinder_pop.duplicates, 1);
 
-  const tooExpensive = buySlimeFromShop(rarePurchase.profile, 'sunny_hero');
-  assert.equal(tooExpensive.purchased, false);
-  assert.ok(tooExpensive.error?.includes('Not enough Gems'));
+  // 3. Starters cannot be upgraded
+  const starterFail = upgradeSlimeForArena(dupSpin.profile, 'ember_pup');
+  assert.equal(starterFail.ok, false);
+
+  // 4. Non-starter slime upgrades with 1 duplicate + 25 Gems and boosts Arena Squad Power
+  const beforePower = getPlayerSquadPower(dupSpin.profile);
+  const upg = upgradeSlimeForArena(dupSpin.profile, 'cinder_pop');
+  assert.equal(upg.ok, true);
+  assert.equal(upg.newLevel, 2);
+  assert.equal(upg.profile.ownedSlimes.cinder_pop.duplicates, 0);
+  assert.ok(getPlayerSquadPower(upg.profile) > beforePower);
 });
 
 test('ORI_PER_USD constant and direct Orichalcum crediting into Ready balance', () => {

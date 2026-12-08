@@ -6,11 +6,11 @@ import {
   Sparkles,
   Wallet,
 } from 'lucide-react';
-import lobbyMobileBgUrl from '../assets/images/lobby_pixel_bg_mobile_1795535416836.jpg';
+import lobbyBgUrl from '../assets/images/lobby_background.png';
 import { STARTER_SLIME_IDS } from '../game/economy';
 import { SLIME_MAP } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
-import type { WalletSession } from '../game/types';
+import type { PlayerProfile, WalletSession } from '../game/types';
 import {
   type DetectedWalletOption,
   type WalletSignInStage,
@@ -29,7 +29,7 @@ const STAGE_LABEL: Record<WalletSignInStage, string> = {
 };
 
 export const WalletLoginScreen: React.FC<{
-  onAuthenticated: (result: { token: string; session: WalletSession }) => void;
+  onAuthenticated: (result: { token: string; session: WalletSession; profile?: PlayerProfile }) => void;
   onOpenAdmin?: () => void;
 }> = ({ onAuthenticated, onOpenAdmin }) => {
   const [detectedWallets, setDetectedWallets] = useState<DetectedWalletOption[]>([]);
@@ -112,26 +112,26 @@ export const WalletLoginScreen: React.FC<{
   };
 
   return (
-    <div className="relative min-h-screen w-full bg-[#090e2b] text-white flex items-center justify-center p-4 overflow-hidden">
+    <div className="relative min-h-[100dvh] w-full bg-[#090e2b] text-white flex items-center justify-center p-4 mobile-landscape:p-3 overflow-y-auto overflow-x-hidden">
       {/* Pixel Fortress Backdrop */}
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-45 bg-cover bg-center"
-        style={{ backgroundImage: `url('${lobbyMobileBgUrl}')` }}
+        style={{ backgroundImage: `url('${lobbyBgUrl}')` }}
       />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#090e2b]/85 via-[#0b112f]/80 to-[#060a1e]/95"
       />
 
-      <main className="relative z-10 w-full max-w-md space-y-5">
+      <main className="relative z-10 w-full max-w-md space-y-5 mobile-landscape:max-w-3xl mobile-landscape:grid mobile-landscape:grid-cols-[0.85fr_1.15fr] mobile-landscape:items-center mobile-landscape:gap-5 mobile-landscape:space-y-0">
         {/* Game Logo & Animated Guardian */}
         <div className="flex flex-col items-center text-center">
           <img
             src="/assets/logo.png"
             alt="Slime Defense"
             draggable={false}
-            className="w-[min(70vw,260px)] h-auto object-contain drop-shadow-[0_10px_18px_rgba(9,12,38,0.85)]"
+            className="w-[min(70vw,260px)] mobile-landscape:w-[min(32vw,220px)] h-auto object-contain drop-shadow-[0_10px_18px_rgba(9,12,38,0.85)]"
           />
           <div className="mt-2 flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400/15 border border-amber-300/40 text-xs font-black text-amber-200">
             <Sparkles className="w-3.5 h-3.5 text-amber-300" />
@@ -212,15 +212,39 @@ export const WalletLoginScreen: React.FC<{
                 </button>
               ))
             ) : (
-              <button
-                type="button"
-                disabled={Boolean(busyWalletId)}
-                onClick={handleRetryWeb3}
-                className="btn-gloss-yellow w-full min-h-[48px] py-3 px-4 rounded-2xl text-sm font-black text-amber-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-              >
-                <Wallet className="w-5 h-5 shrink-0" />
-                <span>Connect MetaMask / Web3 Wallet</span>
-              </button>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  disabled={Boolean(busyWalletId)}
+                  onClick={handleRetryWeb3}
+                  className="btn-gloss-yellow w-full min-h-[46px] py-2.5 px-4 rounded-xl text-sm font-black text-amber-950 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
+                >
+                  <Wallet className="w-5 h-5 shrink-0" />
+                  <span>Scan &amp; Connect Web3 Wallet</span>
+                </button>
+                {typeof window !== 'undefined' && (
+                  <div className="grid grid-cols-3 gap-1.5">
+                    <a
+                      href={`https://metamask.app.link/dapp/${window.location.host}${window.location.pathname}`}
+                      className="lobby-icon-tile py-2 px-2 rounded-lg text-[10px] font-black text-amber-200 text-center hover:brightness-115"
+                    >
+                      MetaMask App
+                    </a>
+                    <a
+                      href={`https://link.trustwallet.com/open_url?coin_id=60&url=${encodeURIComponent(window.location.href)}`}
+                      className="lobby-icon-tile py-2 px-2 rounded-lg text-[10px] font-black text-sky-200 text-center hover:brightness-115"
+                    >
+                      Trust Wallet
+                    </a>
+                    <a
+                      href={`okx://wallet/dapp/url?dappUrl=${encodeURIComponent(window.location.href)}`}
+                      className="lobby-icon-tile py-2 px-2 rounded-lg text-[10px] font-black text-emerald-200 text-center hover:brightness-115"
+                    >
+                      OKX Wallet
+                    </a>
+                  </div>
+                )}
+              </div>
             )}
           </div>
 

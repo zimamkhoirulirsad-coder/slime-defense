@@ -1,0 +1,17 @@
+{
+  "name": "Slime Defense",
+  "short_name": "Slime Defense",
+  "description": "A cute, glossy random-defense tower defense game with elemental guardian slimes, merging, idle gold mining, and arena battles.",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#090e2b",
+  "theme_color": "#090e2b",
+  "icons": [
+    {
+      "src": "/assets/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

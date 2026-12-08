@@ -1,4 +1,4 @@
-import { RARITY_META, SLIME_MAP } from './slimeCatalog';
+import { RARITY_META, SLIME_CATALOG, SLIME_MAP } from './slimeCatalog';
 import type {
   AnnouncementItem,
   ArenaOpponent,
@@ -6,6 +6,7 @@ import type {
   PlayerProfile,
   QuestItem,
   RarityTier,
+  SlimeDefinition,
   WithdrawalRequest,
 } from './types';
 
@@ -15,6 +16,56 @@ export const MIN_EXCHANGE_ORI = MIN_EXCHANGE_USD * ORI_PER_USD;
 export const MIN_WITHDRAW_USD = 5;
 export const WITHDRAW_FEE_RATE = 0.05;
 export const EARNER_PASS_PRICE_USD = 1;
+export const EARNER_PASS_PRICE_ETH = '0.0004';
+export const TREASURY_WALLET_ADDRESS = '0xF6Fdd7B3D779c93D0095C12a4c40f3B07bC8D867';
+
+export interface GemTopupPackage {
+  id: 'pouch' | 'chest' | 'vault' | 'sovereign';
+  name: string;
+  gems: number;
+  bonusGems: number;
+  priceUsd: number;
+  priceEth: string;
+  badge?: string;
+}
+
+export const GEM_TOPUP_PACKAGES: GemTopupPackage[] = [
+  {
+    id: 'pouch',
+    name: 'Starter Pouch',
+    gems: 120,
+    bonusGems: 0,
+    priceUsd: 1,
+    priceEth: '0.0004',
+  },
+  {
+    id: 'chest',
+    name: 'Knight Chest',
+    gems: 600,
+    bonusGems: 50,
+    priceUsd: 5,
+    priceEth: '0.002',
+    badge: '+50 BONUS',
+  },
+  {
+    id: 'vault',
+    name: 'Citadel Vault',
+    gems: 1200,
+    bonusGems: 200,
+    priceUsd: 10,
+    priceEth: '0.004',
+    badge: 'POPULAR',
+  },
+  {
+    id: 'sovereign',
+    name: 'Royal Sovereign',
+    gems: 3000,
+    bonusGems: 600,
+    priceUsd: 25,
+    priceEth: '0.01',
+    badge: 'BEST VALUE',
+  },
+];
 
 export const OPERATOR_BUFF_COST_ORI = 2000;
 export const OPERATOR_BUFF_MAX_LEVEL = 5;
@@ -26,6 +77,94 @@ export const TICKET_MAX = 5;
 export const TICKET_REGEN_MS = 10 * 60 * 1000; // 10 minutes
 
 export const STARTER_SLIME_IDS = ['ember_pup', 'frost_blossom', 'sunny_hero'] as const;
+
+export function isStarterSlime(slimeId: string): boolean {
+  return (STARTER_SLIME_IDS as readonly string[]).includes(slimeId);
+}
+
+export const SLIME_UPGRADE_MAX_LEVEL = 10;
+export const SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV = 15;
+
+export function getSlimeUpgradeCost(
+  currentLevel: number,
+  rarity: RarityTier,
+): { duplicatesRequired: number; gemsCost: number } {
+  const safeLv = Math.max(1, Math.floor(currentLevel));
+  const gemBase =
+    rarity === 'Legendary' ? 80 : rarity === 'Epic' ? 50 : rarity === 'Rare' ? 35 : 25;
+  return {
+    duplicatesRequired: safeLv,
+    gemsCost: safeLv * gemBase,
+  };
+}
+
+export function upgradeSlimeForArena(
+  profile: PlayerProfile,
+  slimeId: string,
+): {
+  ok: boolean;
+  error?: string;
+  profile: PlayerProfile;
+  newLevel: number;
+} {
+  const slimeDef = SLIME_MAP[slimeId];
+  if (!slimeDef) {
+    return { ok: false, error: 'Slime not found', profile, newLevel: 1 };
+  }
+  if (isStarterSlime(slimeId)) {
+    return {
+      ok: false,
+      error: 'Starter slimes cannot be upgraded — only Gacha slimes can be upgraded for Arena.',
+      profile,
+      newLevel: 1,
+    };
+  }
+  const owned = profile.ownedSlimes[slimeId];
+  if (!owned) {
+    return { ok: false, error: 'Unlock this slime in Lucky Slime Spin first.', profile, newLevel: 1 };
+  }
+  const currentLevel = Math.max(1, owned.level ?? 1);
+  if (currentLevel >= SLIME_UPGRADE_MAX_LEVEL) {
+    return { ok: false, error: 'Slime already at Max Arena Level.', profile, newLevel: currentLevel };
+  }
+  const currentDups = Math.max(0, owned.duplicates ?? 0);
+  const { duplicatesRequired, gemsCost } = getSlimeUpgradeCost(currentLevel, slimeDef.rarity);
+  if (currentDups < duplicatesRequired) {
+    return {
+      ok: false,
+      error: `Need ${duplicatesRequired} Duplicate${duplicatesRequired > 1 ? 's' : ''} (have ${currentDups}).`,
+      profile,
+      newLevel: currentLevel,
+    };
+  }
+  if (profile.gems < gemsCost) {
+    return {
+      ok: false,
+      error: `Need ${gemsCost} Gems (have ${profile.gems}).`,
+      profile,
+      newLevel: currentLevel,
+    };
+  }
+
+  const nextLevel = currentLevel + 1;
+  const nextDups = currentDups - duplicatesRequired;
+  return {
+    ok: true,
+    newLevel: nextLevel,
+    profile: {
+      ...profile,
+      gems: profile.gems - gemsCost,
+      ownedSlimes: {
+        ...profile.ownedSlimes,
+        [slimeId]: {
+          ...owned,
+          level: nextLevel,
+          duplicates: nextDups,
+        },
+      },
+    },
+  };
+}
 
 export const SLIME_PRICE_BY_RARITY: Record<RarityTier, number> = {
   Common: 50,
@@ -312,6 +451,163 @@ export function spinRouletteSlice(rng: () => number = Math.random): number {
   return 0;
 }
 
+export type GachaWheelTierId = 'standard' | 'elite' | 'mythic';
+
+export interface GachaWheelTierConfig {
+  id: GachaWheelTierId;
+  name: string;
+  subtitle: string;
+  gemCost: number;
+  allowsFreeDaily: boolean;
+  accentColor: string;
+  rates: Record<RarityTier, number>; // percentages summing to 100
+}
+
+export const GACHA_WHEEL_TIERS: Record<GachaWheelTierId, GachaWheelTierConfig> = {
+  standard: {
+    id: 'standard',
+    name: 'Lucky Slime Spin',
+    subtitle: 'All 20 Guardians · 1 Free Spin Daily',
+    gemCost: 55,
+    allowsFreeDaily: true,
+    accentColor: '#38bdf8',
+    rates: { Common: 55, Rare: 29, Epic: 12, Legendary: 4 },
+  },
+  elite: {
+    id: 'elite',
+    name: 'Rare+ Champion Spin',
+    subtitle: 'Guaranteed Rare, Epic, or Legendary!',
+    gemCost: 140,
+    allowsFreeDaily: false,
+    accentColor: '#a855f7',
+    rates: { Common: 0, Rare: 68, Epic: 24, Legendary: 8 },
+  },
+  mythic: {
+    id: 'mythic',
+    name: 'Epic+ Mythic Spin',
+    subtitle: 'High-Voltage Epic & Legendary Vault!',
+    gemCost: 320,
+    allowsFreeDaily: false,
+    accentColor: '#facc15',
+    rates: { Common: 0, Rare: 0, Epic: 78, Legendary: 22 },
+  },
+};
+
+export const GACHA_DUPLICATE_BOUNTY: Record<RarityTier, { gems: number; orichalcum: number }> = {
+  Common: { gems: 18, orichalcum: 25 },
+  Rare: { gems: 45, orichalcum: 65 },
+  Epic: { gems: 110, orichalcum: 160 },
+  Legendary: { gems: 250, orichalcum: 380 },
+};
+
+export function getGachaPoolForTier(tierId: GachaWheelTierId): SlimeDefinition[] {
+  const cfg = GACHA_WHEEL_TIERS[tierId];
+  return SLIME_CATALOG.filter((s) => !isStarterSlime(s.id) && (cfg.rates[s.rarity] ?? 0) > 0);
+}
+
+export function rollSlimeGacha(
+  tierId: GachaWheelTierId,
+  rng: () => number = Math.random,
+): SlimeDefinition {
+  const cfg = GACHA_WHEEL_TIERS[tierId];
+  const rarities: RarityTier[] = ['Common', 'Rare', 'Epic', 'Legendary'];
+  const totalRate = rarities.reduce((acc, r) => acc + cfg.rates[r], 0);
+  let roll = rng() * totalRate;
+  let chosenRarity: RarityTier = 'Rare';
+  for (const r of rarities) {
+    if (cfg.rates[r] <= 0) continue;
+    roll -= cfg.rates[r];
+    if (roll <= 0) {
+      chosenRarity = r;
+      break;
+    }
+  }
+  const bucket = SLIME_CATALOG.filter((s) => !isStarterSlime(s.id) && s.rarity === chosenRarity);
+  const pool = bucket.length > 0 ? bucket : getGachaPoolForTier(tierId);
+  const idx = Math.min(pool.length - 1, Math.floor(rng() * pool.length));
+  return pool[idx] ?? SLIME_CATALOG.find((s) => !isStarterSlime(s.id)) ?? SLIME_CATALOG[0];
+}
+
+export function applySlimeGachaSpin(
+  profile: PlayerProfile,
+  tierId: GachaWheelTierId,
+  useFreeDaily: boolean,
+  wonSlime: SlimeDefinition,
+): {
+  ok: boolean;
+  error?: string;
+  profile: PlayerProfile;
+  isDuplicate: boolean;
+  newDuplicateCount: number;
+} {
+  const tier = GACHA_WHEEL_TIERS[tierId];
+  const isFree = useFreeDaily && tier.allowsFreeDaily;
+  if (isFree && !profile.freeRouletteAvailable) {
+    return {
+      ok: false,
+      error: 'Free Daily Spin already used today',
+      profile,
+      isDuplicate: false,
+      newDuplicateCount: 0,
+    };
+  }
+  if (!isFree && profile.gems < tier.gemCost) {
+    return {
+      ok: false,
+      error: `Need ${tier.gemCost} Gems to spin`,
+      profile,
+      isDuplicate: false,
+      newDuplicateCount: 0,
+    };
+  }
+
+  const nextGemsBase = isFree ? profile.gems : profile.gems - tier.gemCost;
+  const existingOwned = profile.ownedSlimes[wonSlime.id];
+
+  if (existingOwned) {
+    const nextDups = (existingOwned.duplicates ?? 0) + 1;
+    return {
+      ok: true,
+      isDuplicate: true,
+      newDuplicateCount: nextDups,
+      profile: {
+        ...profile,
+        gems: nextGemsBase,
+        ownedSlimes: {
+          ...profile.ownedSlimes,
+          [wonSlime.id]: {
+            ...existingOwned,
+            duplicates: nextDups,
+          },
+        },
+        freeRouletteAvailable: isFree ? false : profile.freeRouletteAvailable,
+      },
+    };
+  }
+
+  const nextOwned = {
+    ...profile.ownedSlimes,
+    [wonSlime.id]: { slimeId: wonSlime.id, level: 1, duplicates: 0 },
+  };
+  const nextDeck = [...profile.equippedDeckIds];
+  if (nextDeck.length < 3 && !nextDeck.includes(wonSlime.id)) {
+    nextDeck.push(wonSlime.id);
+  }
+
+  return {
+    ok: true,
+    isDuplicate: false,
+    newDuplicateCount: 0,
+    profile: {
+      ...profile,
+      gems: nextGemsBase,
+      ownedSlimes: nextOwned,
+      equippedDeckIds: nextDeck,
+      freeRouletteAvailable: isFree ? false : profile.freeRouletteAvailable,
+    },
+  };
+}
+
 export function applyRewardToProfile(
   profile: PlayerProfile,
   rewardType: 'orichalcum' | 'gems' | 'tickets',
@@ -335,8 +631,10 @@ export function getPlayerSquadPower(profile: PlayerProfile): number {
     const owned = profile.ownedSlimes[id];
     if (!def || !owned) return sum;
     const rarityWeight = RARITY_META[def.rarity].powerWeight;
-    const effectiveAtk = Math.round(def.baseAtk * opAtkMult * rarityWeight * 10);
-    const slimeHp = Math.round(def.baseAtk * 12 + rarityWeight * 60);
+    const upgradeLv = isStarterSlime(id) ? 1 : Math.max(1, owned.level ?? 1);
+    const arenaUpgradeMult = 1 + (upgradeLv - 1) * (SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV / 100);
+    const effectiveAtk = Math.round(def.baseAtk * opAtkMult * arenaUpgradeMult * rarityWeight * 10);
+    const slimeHp = Math.round((def.baseAtk * 12 + rarityWeight * 60) * arenaUpgradeMult);
     return sum + effectiveAtk + slimeHp;
   }, 0);
 }

@@ -168,7 +168,7 @@ export function drawGuardianSlimeOnCanvas(
   elapsedSec: number,
   isDraggedSource: boolean,
 ): void {
-  const boxSize = Math.min(tileW, tileH) * 0.9;
+  const boxSize = Math.min(tileW, tileH) * 0.82;
   const glowProfile = getSlimeGlowProfile(slimeDef, { starLevel: gs.starLevel });
   const elemColor = ELEMENT_META[slimeDef.element].color;
   const baseAlpha = isDraggedSource ? 0.35 : 1;

@@ -272,7 +272,7 @@ export const DatabaseSection: React.FC<AdminSectionProps> = ({
           <pre className="max-h-72 overflow-auto rounded-xl bg-slate-950 border border-slate-800 p-3 text-[11px] font-mono text-slate-200">
             {previewRows
               ? JSON.stringify(previewRows, null, 2)
-              : 'Pilih tabel lalu klik Preview untuk menginspeksi isi baris.'}
+              : 'Select a table and click Preview to inspect its rows.'}
           </pre>
         </AdminCard>
       </div>

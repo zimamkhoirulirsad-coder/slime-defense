@@ -220,8 +220,8 @@ export const AdminPanel: React.FC<{
           )}
 
           <p className="text-[11px] text-slate-400 leading-relaxed">
-            Atur <code className="text-indigo-300">ADMIN_PASSWORD</code> dan kredensial{' '}
-            <code className="text-indigo-300">SUPABASE_URL</code> di file <code className="text-indigo-300">.env</code> untuk production.
+            Configure <code className="text-indigo-300">ADMIN_PASSWORD</code> and{' '}
+            <code className="text-indigo-300">SUPABASE_URL</code> credentials in your <code className="text-indigo-300">.env</code> file for production.
           </p>
         </div>
       </div>

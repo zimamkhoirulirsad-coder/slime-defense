@@ -187,52 +187,50 @@ export function renderAutumnSanctuaryBackdrop(
     }
   }
 
-  // 2. Sandy Cobble Patrol Road framing the central stone wall
-  const padOuter =
-    m.trenchHalf >= 22
-      ? Math.max(9, borderInset + Math.round(m.trenchHalf * 0.34))
-      : Math.max(5, borderInset + Math.round(m.trenchHalf * 0.22));
+  // 2. Wide Pixel-Art Cobblestone Monster Patrol Highway framing the central stone wall
+  const snap = (v: number) => Math.round(v / 2) * 2;
+  const padOuter = Math.max(4, snap(borderInset + m.trenchHalf * 0.16));
   const roadOuterLeft = padOuter;
   const roadOuterTop = padOuter;
-  const roadOuterRight = w - padOuter;
-  const roadOuterBottom = h - padOuter;
+  const roadOuterRight = snap(w - padOuter);
+  const roadOuterBottom = snap(h - padOuter);
 
-  const innerGrassMargin = Math.max(3, Math.round(m.trenchHalf * 0.14));
-  const roadInnerLeft = wallLeft - innerGrassMargin;
-  const roadInnerTop = wallTop - innerGrassMargin;
-  const roadInnerRight = wallRight + innerGrassMargin;
-  const roadInnerBottom = wallBottom + innerGrassMargin;
+  const innerGrassMargin = Math.max(2, snap(m.trenchHalf * 0.1));
+  const roadInnerLeft = snap(wallLeft - innerGrassMargin);
+  const roadInnerTop = snap(wallTop - innerGrassMargin);
+  const roadInnerRight = snap(wallRight + innerGrassMargin);
+  const roadInnerBottom = snap(wallBottom + innerGrassMargin);
 
-  // Dark pixel border around outer turf edge
-  ctx.fillStyle = '#4e1a09';
+  // Chunky 2px dark pixel border around outer turf edge
+  ctx.fillStyle = '#2d0f05';
   ctx.fillRect(
-    roadOuterLeft - 3,
-    roadOuterTop - 3,
-    roadOuterRight - roadOuterLeft + 6,
-    roadOuterBottom - roadOuterTop + 6,
+    roadOuterLeft - 4,
+    roadOuterTop - 4,
+    roadOuterRight - roadOuterLeft + 8,
+    roadOuterBottom - roadOuterTop + 8,
   );
 
-  // Scalloped warm terracotta-grass fringe along outer road rim
-  ctx.fillStyle = '#a44419';
+  // Warm terracotta-earth rim along outer road
+  ctx.fillStyle = '#9c3e16';
   ctx.fillRect(
-    roadOuterLeft - 1,
-    roadOuterTop - 1,
-    roadOuterRight - roadOuterLeft + 2,
-    roadOuterBottom - roadOuterTop + 2,
+    roadOuterLeft - 2,
+    roadOuterTop - 2,
+    roadOuterRight - roadOuterLeft + 4,
+    roadOuterBottom - roadOuterTop + 4,
   );
 
-  // Main sandy dirt patrol track
-  ctx.fillStyle = '#cf9e62';
+  // Main sandy monster patrol road bed
+  ctx.fillStyle = '#c89254';
   ctx.fillRect(
-    roadOuterLeft + 2,
-    roadOuterTop + 2,
-    roadOuterRight - roadOuterLeft - 4,
-    roadOuterBottom - roadOuterTop - 4,
+    roadOuterLeft,
+    roadOuterTop,
+    roadOuterRight - roadOuterLeft,
+    roadOuterBottom - roadOuterTop,
   );
 
-  // Subtle sunlit inner road highlight band
-  const midTrim = Math.max(4, Math.round(m.trenchHalf * 0.24));
-  ctx.fillStyle = '#d8aa70';
+  // Sunlit center track band along the monster lane
+  const midTrim = Math.max(4, snap(m.trenchHalf * 0.22));
+  ctx.fillStyle = '#dbae72';
   ctx.fillRect(
     roadOuterLeft + midTrim,
     roadOuterTop + midTrim,
@@ -240,15 +238,26 @@ export function renderAutumnSanctuaryBackdrop(
     roadOuterBottom - roadOuterTop - midTrim * 2,
   );
 
-  // Scalloped autumn turf border hugging the outside of the central sanctuary wall
-  ctx.fillStyle = '#4e1a09';
+  // Staggered pixel cobblestone pavers repeating along all 4 lanes of the monster highway
+  const paverStep = Math.max(18, snap(m.trenchHalf * 0.95));
+  for (let px = roadOuterLeft + 14; px < roadOuterRight - 18; px += paverStep) {
+    drawCobblePatch(ctx, snap(px), snap(m.laneTop), true, Math.max(5, Math.min(8, m.trenchHalf * 0.26)));
+    drawCobblePatch(ctx, snap(px), snap(m.laneBottom), true, Math.max(5, Math.min(8, m.trenchHalf * 0.26)));
+  }
+  for (let py = roadOuterTop + 18; py < roadOuterBottom - 18; py += paverStep) {
+    drawCobblePatch(ctx, snap(m.laneLeft), snap(py), false, Math.max(5, Math.min(8, m.trenchHalf * 0.26)));
+    drawCobblePatch(ctx, snap(m.laneRight), snap(py), false, Math.max(5, Math.min(8, m.trenchHalf * 0.26)));
+  }
+
+  // Scalloped pixel turf border hugging the outside of the central fortress wall
+  ctx.fillStyle = '#2d0f05';
   ctx.fillRect(
     roadInnerLeft - 2,
     roadInnerTop - 2,
     roadInnerRight - roadInnerLeft + 4,
     roadInnerBottom - roadInnerTop + 4,
   );
-  ctx.fillStyle = '#a8471c';
+  ctx.fillStyle = '#8c3715';
   ctx.fillRect(
     roadInnerLeft,
     roadInnerTop,
@@ -256,26 +265,26 @@ export function renderAutumnSanctuaryBackdrop(
     roadInnerBottom - roadInnerTop,
   );
 
-  // Pixel grass tooth tufts along top & bottom edges of the central island and outer road
-  const tuftStep = 10;
-  for (let tx = Math.round(roadInnerLeft + 4); tx < roadInnerRight - 6; tx += tuftStep) {
+  // Chunky 2px pixel grass teeth along top & bottom edges of the central island and outer road
+  const tuftStep = 12;
+  for (let tx = snap(roadInnerLeft + 4); tx < roadInnerRight - 6; tx += tuftStep) {
     ctx.fillStyle = '#b95524';
-    ctx.fillRect(tx, Math.round(roadInnerTop - 2), 5, 3);
-    ctx.fillRect(tx + 2, Math.round(roadInnerBottom - 1), 5, 3);
-    ctx.fillStyle = '#531c0a';
-    ctx.fillRect(tx + 1, Math.round(roadInnerTop - 3), 3, 1);
-    ctx.fillRect(tx + 3, Math.round(roadInnerBottom + 2), 3, 1);
+    ctx.fillRect(tx, roadInnerTop - 2, 6, 4);
+    ctx.fillRect(tx + 2, roadInnerBottom - 2, 6, 4);
+    ctx.fillStyle = '#3b1207';
+    ctx.fillRect(tx, roadInnerTop - 4, 4, 2);
+    ctx.fillRect(tx + 2, roadInnerBottom + 2, 4, 2);
   }
-  for (let tx = Math.round(roadOuterLeft + 6); tx < roadOuterRight - 8; tx += tuftStep + 2) {
+  for (let tx = snap(roadOuterLeft + 6); tx < roadOuterRight - 8; tx += tuftStep + 2) {
     ctx.fillStyle = '#b64d1d';
-    ctx.fillRect(tx, Math.round(roadOuterTop), 5, 3);
-    ctx.fillRect(tx + 2, Math.round(roadOuterBottom - 3), 5, 3);
+    ctx.fillRect(tx, roadOuterTop, 6, 4);
+    ctx.fillRect(tx + 2, roadOuterBottom - 4, 6, 4);
   }
 
-  // Subtle pixel sand texture dots inside the road (avoiding central island)
-  const sandStep = Math.max(9, Math.round(m.trenchHalf * 0.45));
-  for (let y = Math.round(roadOuterTop + 6); y < roadOuterBottom - 6; y += sandStep) {
-    for (let x = Math.round(roadOuterLeft + 6); x < roadOuterRight - 6; x += sandStep) {
+  // Pixel pebbles inside the road (avoiding central island)
+  const sandStep = Math.max(10, snap(m.trenchHalf * 0.45));
+  for (let y = snap(roadOuterTop + 6); y < roadOuterBottom - 6; y += sandStep) {
+    for (let x = snap(roadOuterLeft + 6); x < roadOuterRight - 6; x += sandStep) {
       if (
         x > roadInnerLeft - 4 &&
         x < roadInnerRight + 4 &&
@@ -286,28 +295,21 @@ export function renderAutumnSanctuaryBackdrop(
       }
       const hash = ((x * 2654435761) ^ (y * 2246822519)) >>> 0;
       if (hash % 5 === 0) {
-        ctx.fillStyle = '#b9864c';
-        ctx.fillRect(x, y, 3, 2);
+        ctx.fillStyle = '#9e6d39';
+        ctx.fillRect(x, y, 4, 2);
       } else if (hash % 7 === 0) {
-        ctx.fillStyle = '#e3bd85';
-        ctx.fillRect(x + 1, y + 1, 2, 2);
+        ctx.fillStyle = '#edd09d';
+        ctx.fillRect(x + 2, y + 2, 2, 2);
       }
     }
   }
 
-  // Carved sandstone cobble brick patches at cardinal road centers (matching reference courtyard)
-  const cobbleUnit = Math.max(6, Math.min(10, m.trenchHalf * 0.32));
-  drawCobblePatch(ctx, w * 0.5, m.laneTop, true, cobbleUnit);
-  drawCobblePatch(ctx, w * 0.5, m.laneBottom, true, cobbleUnit);
-  drawCobblePatch(ctx, m.laneLeft, h * 0.5, false, cobbleUnit);
-  drawCobblePatch(ctx, m.laneRight, h * 0.5, false, cobbleUnit);
-
-  // Subtle pixel trail chevrons carved into the sand path
-  const chevSize = Math.max(2, Math.round(m.trenchHalf * 0.1));
-  drawRoadChevron(ctx, w * 0.5 - cobbleUnit * 4.5, m.laneTop, 'right', chevSize);
-  drawRoadChevron(ctx, w * 0.5 + cobbleUnit * 4.5, m.laneTop, 'right', chevSize);
-  drawRoadChevron(ctx, w * 0.5 - cobbleUnit * 4.5, m.laneBottom, 'left', chevSize);
-  drawRoadChevron(ctx, w * 0.5 + cobbleUnit * 4.5, m.laneBottom, 'left', chevSize);
+  // Pixel trail direction chevrons showing monster clockwise march
+  const chevSize = Math.max(2, snap(m.trenchHalf * 0.12));
+  drawRoadChevron(ctx, snap(w * 0.32), snap(m.laneTop), 'right', chevSize);
+  drawRoadChevron(ctx, snap(w * 0.68), snap(m.laneTop), 'right', chevSize);
+  drawRoadChevron(ctx, snap(w * 0.32), snap(m.laneBottom), 'left', chevSize);
+  drawRoadChevron(ctx, snap(w * 0.68), snap(m.laneBottom), 'left', chevSize);
 
   // 3. Corner Autumn Bushes, Mossy Rune Stones & Trail Signposts safely inside Outer Margin
   const cornerScale = Math.max(0.95, Math.min(1.45, padOuter / 8));
@@ -324,39 +326,49 @@ export function renderAutumnSanctuaryBackdrop(
     drawPixelRock(ctx, w * 0.78, h - Math.max(5, padOuter * 0.45), cornerScale * 0.92);
   }
 
-  // 4. Carved Grey-Slate Stone Wall + Luminous Turquoise Courtyard Grid (cached once on resize)
+  // 4. Pixel-Art Masonry Fortress Wall + Checkered Dungeon Stone Courtyard (zero smooth vector arcs!)
   const { gridLeft, gridTop, gridWidth, gridHeight } = m;
-  const wallW = Math.max(10, wallRight - wallLeft);
-  const wallH = Math.max(10, wallBottom - wallTop);
+  const wallX = snap(wallLeft);
+  const wallY = snap(wallTop);
+  const wallW = Math.max(12, snap(wallRight - wallLeft));
+  const wallH = Math.max(12, snap(wallBottom - wallTop));
 
-  // Crisp 0-blur pixel drop step under stone wall
-  ctx.fillStyle = '#38160a';
-  ctx.fillRect(Math.round(wallLeft), Math.round(wallBottom), Math.round(wallW), 5);
+  // Crisp pixel drop shadow beneath stone wall
+  ctx.fillStyle = '#2b0f05';
+  ctx.fillRect(wallX, wallY + wallH, wallW, 4);
 
-  // Carved grey-slate stone rim
-  ctx.fillStyle = '#232b34';
-  ctx.fillRect(Math.round(wallLeft), Math.round(wallTop), Math.round(wallW), Math.round(wallH));
-  const wallGrad = ctx.createLinearGradient(0, wallTop, 0, wallBottom);
-  wallGrad.addColorStop(0, '#7d8f9e');
-  wallGrad.addColorStop(0.5, '#596876');
-  wallGrad.addColorStop(1, '#3d4a56');
-  ctx.fillStyle = wallGrad;
-  ctx.fillRect(Math.round(wallLeft + 2), Math.round(wallTop + 2), Math.round(wallW - 4), Math.round(wallH - 4));
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.28)';
-  ctx.fillRect(Math.round(wallLeft + 2), Math.round(wallTop + 2), Math.round(wallW - 4), 2);
+  // Dark pixel outline + solid stepped slate masonry (no smooth linearGradient!)
+  ctx.fillStyle = '#141a24';
+  ctx.fillRect(wallX, wallY, wallW, wallH);
+  ctx.fillStyle = '#4e5d70';
+  ctx.fillRect(wallX + 2, wallY + 2, wallW - 4, wallH - 4);
+  ctx.fillStyle = '#78899e';
+  ctx.fillRect(wallX + 2, wallY + 2, wallW - 4, 4);
+  ctx.fillStyle = '#333e4d';
+  ctx.fillRect(wallX + 2, wallY + wallH - 6, wallW - 4, 4);
 
-  // Inner turquoise courtyard bed
-  ctx.fillStyle = '#0c4e59';
-  ctx.fillRect(Math.round(gridLeft), Math.round(gridTop), Math.round(gridWidth), Math.round(gridHeight));
-  ctx.fillStyle = '#0f6875';
-  ctx.fillRect(
-    Math.round(gridLeft + 1),
-    Math.round(gridTop + 1),
-    Math.max(4, Math.round(gridWidth - 2)),
-    Math.max(4, Math.round(gridHeight - 2)),
-  );
+  // Pixel mortar joints along top/bottom/side battlements so the wall reads as carved pixel blocks
+  ctx.fillStyle = '#1b222e';
+  for (let bx = wallX + 18; bx < wallX + wallW - 14; bx += 22) {
+    ctx.fillRect(bx, wallY + 2, 2, Math.max(4, snap(gridTop - wallY)));
+    ctx.fillRect(bx + 10, snap(gridTop + gridHeight), 2, Math.max(4, wallY + wallH - snap(gridTop + gridHeight) - 2));
+  }
+  for (let by = wallY + 18; by < wallY + wallH - 14; by += 20) {
+    ctx.fillRect(wallX + 2, by, Math.max(4, snap(gridLeft - wallX)), 2);
+    ctx.fillRect(snap(gridLeft + gridWidth), by + 8, Math.max(4, wallX + wallW - snap(gridLeft + gridWidth) - 2), 2);
+  }
 
-  // 32 Checkered Turquoise Stone Tiles with crisp 1px pixel bevels (zero DOM box-shadow)
+  // Deep pixel mortar bed inside courtyard
+  const gx = Math.round(gridLeft);
+  const gy = Math.round(gridTop);
+  const gw = Math.round(gridWidth);
+  const gh = Math.round(gridHeight);
+  ctx.fillStyle = '#07222b';
+  ctx.fillRect(gx - 2, gy - 2, gw + 4, gh + 4);
+  ctx.fillStyle = '#0a3642';
+  ctx.fillRect(gx, gy, gw, gh);
+
+  // 32 Checkered Pixel-Art Stone Slabs with chunky 2px highlights, dark borders & pixel stone cracks
   const fallbackPad = typeof window !== 'undefined' && window.innerWidth >= 640 ? 6 : 4;
   const pad = m.gridPad ?? fallbackPad + 1;
   const gap = m.gridGap ?? fallbackPad;
@@ -372,73 +384,79 @@ export function renderAutumnSanctuaryBackdrop(
       const tw = Math.round(tileW);
       const th = Math.round(tileH);
       const checkerDark = (r + c) % 2 === 0;
-      const stoneTone = (r * 7 + c * 11) % 4;
+      const stoneHash = (r * 13 + c * 17) % 5;
+
+      // Outer 1px dark stone crevice
+      ctx.fillStyle = '#062028';
+      ctx.fillRect(tx - 1, ty - 1, tw + 2, th + 2);
+
+      // Main pixel slab fill
       ctx.fillStyle = checkerDark
-        ? stoneTone < 2
-          ? '#177e8c'
-          : '#1a8997'
-        : stoneTone < 2
-          ? '#2099a7'
-          : '#24a5b2';
+        ? stoneHash < 2
+          ? '#146978'
+          : '#177585'
+        : stoneHash < 2
+          ? '#1e8b9c'
+          : '#2296a8';
       ctx.fillRect(tx, ty, tw, th);
 
-      // Top/left pixel highlight bevel + bottom/right pixel shade
-      ctx.fillStyle = 'rgba(186, 230, 253, 0.22)';
-      ctx.fillRect(tx, ty, tw, 2);
-      ctx.fillRect(tx, ty, 2, th);
-      ctx.fillStyle = 'rgba(8, 43, 52, 0.72)';
-      ctx.fillRect(tx, ty + th - 2, tw, 2);
-      ctx.fillRect(tx + tw - 2, ty, 2, th);
+      // Chunky 2px top/left pixel highlight + 2px bottom/right pixel shadow + corner pixel notches
+      ctx.fillStyle = checkerDark ? '#38a3b5' : '#56c2d4';
+      ctx.fillRect(tx, ty, tw - 2, 2);
+      ctx.fillRect(tx, ty, 2, th - 2);
+
+      ctx.fillStyle = '#093945';
+      ctx.fillRect(tx + 2, ty + th - 2, tw - 2, 2);
+      ctx.fillRect(tx + tw - 2, ty + 2, 2, th - 2);
+
+      // Subtle pixel brick detail / moss dot per tile for authentic 16-bit texture
+      if (stoneHash === 0) {
+        ctx.fillStyle = '#0c4857';
+        ctx.fillRect(tx + 5, ty + 6, 4, 2);
+        ctx.fillRect(tx + 7, ty + 8, 2, 2);
+      } else if (stoneHash === 2) {
+        ctx.fillStyle = '#2dd4bf';
+        ctx.fillRect(tx + tw - 7, ty + th - 6, 2, 2);
+      } else if (stoneHash === 4) {
+        ctx.fillStyle = '#0c4857';
+        ctx.fillRect(tx + tw - 9, ty + 5, 4, 2);
+      }
     }
   }
 
-  // Subtle Arcane Pool Emblem etched on sanctuary courtyard center
-  const poolCx = gridLeft + gridWidth * 0.5;
-  const poolCy = gridTop + gridHeight * 0.5;
-  const poolR = Math.min(gridWidth, gridHeight) * 0.24;
-  ctx.save();
-  ctx.globalAlpha = 0.22;
-  ctx.strokeStyle = '#67e8f9';
-  ctx.lineWidth = 2;
-  ctx.beginPath();
-  ctx.arc(poolCx, poolCy, poolR, 0, Math.PI * 2);
-  ctx.stroke();
-  const diamondR = poolR * 0.44;
-  ctx.beginPath();
-  ctx.moveTo(poolCx, poolCy - diamondR);
-  ctx.lineTo(poolCx + diamondR, poolCy);
-  ctx.lineTo(poolCx, poolCy + diamondR);
-  ctx.lineTo(poolCx - diamondR, poolCy);
-  ctx.closePath();
-  ctx.stroke();
-  ctx.restore();
+  // Stepped Pixel-Art Rune Cross at courtyard center (strictly axis-aligned pixel blocks, no smooth arc!)
+  const poolCx = snap(gridLeft + gridWidth * 0.5);
+  const poolCy = snap(gridTop + gridHeight * 0.5);
+  ctx.fillStyle = 'rgba(103, 232, 249, 0.22)';
+  ctx.fillRect(poolCx - 12, poolCy - 2, 24, 4);
+  ctx.fillRect(poolCx - 2, poolCy - 12, 4, 24);
+  ctx.fillRect(poolCx - 6, poolCy - 6, 12, 12);
+  ctx.fillStyle = 'rgba(14, 116, 144, 0.45)';
+  ctx.fillRect(poolCx - 4, poolCy - 4, 8, 8);
 
-  // 5. Four Corner Arcane Rune Pillars on the stone wall corners (zero DOM layers over canvas)
+  // 5. Four Corner Pixel-Art Rune Braziers (axis-aligned stepped pixel gems — no rotated smooth squares!)
   const pillarCorners = [
-    [wallLeft + 2, wallTop + 2],
-    [wallRight - 2, wallTop + 2],
-    [wallLeft + 2, wallBottom - 2],
-    [wallRight - 2, wallBottom - 2],
+    [wallX + 4, wallY + 4],
+    [wallX + wallW - 4, wallY + 4],
+    [wallX + 4, wallY + wallH - 4],
+    [wallX + wallW - 4, wallY + wallH - 4],
   ];
   for (let i = 0; i < pillarCorners.length; i++) {
-    const px = Math.round(pillarCorners[i][0]);
-    const py = Math.round(pillarCorners[i][1]);
-    // Stone pedestal base
-    ctx.fillStyle = '#1e262f';
-    ctx.fillRect(px - 8, py + 1, 16, 10);
-    ctx.fillStyle = '#465462';
-    ctx.fillRect(px - 6, py + 2, 12, 7);
-    // Glowing cyan diamond crystal
-    ctx.save();
-    ctx.translate(px, py - 3);
-    ctx.rotate(Math.PI / 4);
-    ctx.fillStyle = '#0f766e';
-    ctx.fillRect(-6, -6, 12, 12);
-    ctx.fillStyle = '#2dd4bf';
-    ctx.fillRect(-5, -5, 10, 10);
-    ctx.fillStyle = '#cffafe';
-    ctx.fillRect(-3, -3, 5, 5);
-    ctx.restore();
+    const px = snap(pillarCorners[i][0]);
+    const py = snap(pillarCorners[i][1]);
+    // Dark pixel turret base
+    ctx.fillStyle = '#111622';
+    ctx.fillRect(px - 8, py - 8, 16, 16);
+    ctx.fillStyle = '#3f4e63';
+    ctx.fillRect(px - 6, py - 6, 12, 12);
+    // Stepped pixel cyan crystal
+    ctx.fillStyle = '#0d9488';
+    ctx.fillRect(px - 4, py - 2, 8, 4);
+    ctx.fillRect(px - 2, py - 4, 4, 8);
+    ctx.fillStyle = '#5eead4';
+    ctx.fillRect(px - 2, py - 2, 4, 4);
+    ctx.fillStyle = '#ecfeff';
+    ctx.fillRect(px - 2, py - 2, 2, 2);
   }
 
   ctx.restore();

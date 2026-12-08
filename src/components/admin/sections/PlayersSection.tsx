@@ -92,7 +92,7 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
         <div className="max-h-[460px] overflow-y-auto space-y-1.5 pr-1">
           {filtered.length === 0 ? (
             <p className="text-xs text-slate-400 py-6 text-center">
-              Belum ada player. Login di game atau klik Seed Sample Data di Overview.
+              No players yet. Sign in to the game or click Seed Sample Data in Overview.
             </p>
           ) : (
             filtered.map((p) => {
@@ -148,7 +148,7 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
       <div className="xl:col-span-2 space-y-4">
         {!selected ? (
           <AdminCard featureId={12} title="Player Dossier">
-            <p className="text-xs text-slate-400">Pilih player di sebelah kiri untuk mengelola akun.</p>
+            <p className="text-xs text-slate-400">Select a player on the left to manage their account.</p>
           </AdminCard>
         ) : (
           <>

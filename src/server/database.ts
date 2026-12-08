@@ -115,7 +115,7 @@ export function createDefaultConfig(): GameConfigState {
     liveops: {
       maintenanceMode: false,
       maintenanceMessage:
-        'Server sedang dalam pemeliharaan berkala. Silakan coba beberapa saat lagi.',
+        'The server is currently undergoing scheduled maintenance. Please try again shortly.',
       lobbyBanner: '',
       goldMultiplier: 1,
       orichalcumMultiplier: 1,
@@ -271,7 +271,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     mode: supabaseClient ? 'supabase' : 'local-fallback',
     urlMasked: supabaseClient ? maskUrl(supabaseUrl) : null,
     latencyMs: null,
-    error: supabaseClient ? null : 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY belum dikonfigurasi di .env',
+    error: supabaseClient ? null : 'SUPABASE_URL / SUPABASE_SERVICE_ROLE_KEY is not configured in .env',
     lastCheckedAt: new Date().toISOString(),
     secretFingerprint: getSecretFingerprint(),
   };
@@ -510,8 +510,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     walletAddress: string,
     incomingProfile: unknown,
   ): { record: PlayerRecord; blockedReason?: string } {
-    const key = walletAddress.toLowerCase();
-    const existing = getOrCreatePlayer(walletAddress, incomingProfile);
+    const existing = getOrCreatePlayer(walletAddress);
     if (existing.isBanned) {
       return {
         record: existing,
@@ -520,70 +519,31 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     }
 
     const { profile: migrated } = migrateSavedProfile(incomingProfile);
-    const prevWithdrawals = existing.profile.withdrawalRequests;
+    const prev = existing.profile;
 
-    // Detect newly submitted withdrawal requests from client Exchange screen
-    for (const wd of migrated.withdrawalRequests) {
-      if (!state.withdrawals.some((w) => w.id === wd.id)) {
-        const oriAmount = Math.round(wd.grossUsd * state.config.economy.oriPerUsd);
-        const newWd: WithdrawalRecord = {
-          id: wd.id,
-          walletAddress,
-          nickname: migrated.nickname,
-          createdAtDate: wd.createdAtDate,
-          oriAmount,
-          grossUsd: wd.grossUsd,
-          feeUsd: wd.feeUsd,
-          netUsd: wd.netUsd,
-          status: 'Queued — Friday batch',
-          txHash: null,
-          reviewedBy: null,
-          reviewNote: null,
-          reviewedAt: null,
-          createdAt: new Date().toISOString(),
-        };
-        state.withdrawals.unshift(newWd);
-        recordEconomyTx({
-          walletAddress,
-          currency: 'usd',
-          delta: wd.netUsd,
-          balanceAfter: migrated.usdBalance,
-          txType: 'withdrawal_request',
-          referenceId: wd.id,
-          note: `Requested $${wd.netUsd} net ($${wd.grossUsd} gross)`,
-          actor: walletAddress,
-        });
-        if (supabaseClient) {
-          void supabaseClient.from('withdrawal_requests').upsert({
-            id: newWd.id,
-            wallet_address: newWd.walletAddress,
-            created_at_date: newWd.createdAtDate,
-            ori_amount: newWd.oriAmount,
-            gross_usd: newWd.grossUsd,
-            fee_usd: newWd.feeUsd,
-            net_usd: newWd.netUsd,
-            status: newWd.status,
-            created_at: newWd.createdAt,
-          });
-        }
-      }
-    }
-
-    // Preserve admin-authoritative withdrawal statuses on synced profile if present
-    const syncedWithdrawals = migrated.withdrawalRequests.map((wd) => {
-      const serverWd = state.withdrawals.find((s) => s.id === wd.id);
-      if (serverWd && serverWd.status === 'Queued — Friday batch') {
-        return wd;
-      }
-      const prevMatch = prevWithdrawals.find((p) => p.id === wd.id);
-      return prevMatch ?? wd;
-    });
+    // Only allow safe cosmetic & preference fields from client PUT /api/profile;
+    // all economy, currency, slime ownership, and progression fields are server-authoritative.
+    const safeAvatarId = prev.ownedSlimes[migrated.avatarSlimeId]
+      ? migrated.avatarSlimeId
+      : prev.avatarSlimeId;
+    const safeDeckIds = migrated.equippedDeckIds
+      .filter((id) => Boolean(prev.ownedSlimes[id]))
+      .slice(0, 3);
+    const finalDeck = safeDeckIds.length > 0 ? safeDeckIds : prev.equippedDeckIds;
 
     const nowIso = new Date().toISOString();
     existing.profile = {
-      ...migrated,
+      ...prev,
       walletAddress,
-      withdrawalRequests: syncedWithdrawals,
+      nickname: migrated.nickname || prev.nickname,
+      avatarSlimeId: safeAvatarId,
+      equippedDeckIds: finalDeck,
+      guildId: migrated.guildId ?? prev.guildId,
+      settings: {
+        ...migrated.settings,
+        defaultBattleSpeed:
+          prev.hasEarnerPass && migrated.settings.defaultBattleSpeed === 2 ? 2 : 1,
+      },
     };
     existing.lastSeenAt = nowIso;
     existing.updatedAt = nowIso;
@@ -614,7 +574,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
         mode: 'local-fallback',
         urlMasked: targetUrl ? maskUrl(targetUrl) : null,
         latencyMs: null,
-        error: 'Isi SUPABASE_URL dan SUPABASE_SERVICE_ROLE_KEY yang valid terlebih dahulu.',
+        error: 'Please provide a valid SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY first.',
         lastCheckedAt: new Date().toISOString(),
         secretFingerprint: getSecretFingerprint(),
       };
@@ -632,7 +592,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           mode: 'local-fallback',
           urlMasked: maskUrl(targetUrl),
           latencyMs,
-          error: `${error.message} (pastikan SQL schema 001_initial_schema.sql sudah dijalankan di Supabase)`,
+          error: `${error.message} (make sure SQL schema 001_initial_schema.sql has been executed in Supabase)`,
           lastCheckedAt: new Date().toISOString(),
           secretFingerprint: getSecretFingerprint(),
         };
@@ -732,7 +692,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
       return {
         ok: false,
         syncedTables: 0,
-        error: status.error || 'Supabase belum terkoneksi.',
+        error: status.error || 'Supabase is not connected.',
       };
     }
 

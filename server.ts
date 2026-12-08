@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { registerAdminRoutes } from './src/server/adminRoutes.ts';
 import { createDatabaseService } from './src/server/database.ts';
 import { registerPlayerRoutes } from './src/server/playerRoutes.ts';
+import { createRateLimiter, securityHeadersMiddleware } from './src/server/security.ts';
 import { createWalletAuthService } from './src/server/walletAuth.ts';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -14,8 +15,23 @@ const PORT = 3000;
 
 async function startServer() {
   const app = express();
+  app.disable('x-powered-by');
   app.set('trust proxy', 1);
+  app.use(securityHeadersMiddleware);
   app.use(express.json({ limit: '2mb' }));
+
+  const generalApiLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 120,
+    name: 'api-general',
+  });
+  const authEndpointLimiter = createRateLimiter({
+    windowMs: 60 * 1000,
+    max: 15,
+    name: 'api-auth',
+  });
+
+  app.use('/api/', generalApiLimiter);
 
   const walletAuth = createWalletAuthService();
   const db = createDatabaseService(walletAuth.getSecretFingerprint);
@@ -35,7 +51,7 @@ async function startServer() {
     next();
   });
 
-  app.post('/api/auth/nonce', (req, res) => {
+  app.post('/api/auth/nonce', authEndpointLimiter, (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     if (typeof body.address === 'string' && db.isWalletBlacklisted(body.address)) {
       res.status(403).json({ error: 'Wallet address is blacklisted by administrator.' });
@@ -59,7 +75,7 @@ async function startServer() {
     });
   });
 
-  app.post('/api/auth/verify', (req, res) => {
+  app.post('/api/auth/verify', authEndpointLimiter, (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const result = walletAuth.verifyAndIssueSession({
       address: body.address,
@@ -93,6 +109,15 @@ async function startServer() {
       res.status(401).json({ error: 'Not authenticated' });
       return;
     }
+    if (db.isWalletBlacklisted(session.address)) {
+      res.status(403).json({ error: 'Wallet address is blacklisted.' });
+      return;
+    }
+    const player = db.getOrCreatePlayer(session.address);
+    if (player.isBanned) {
+      res.status(403).json({ error: player.banReason || 'Account is suspended.' });
+      return;
+    }
     res.json({ authenticated: true, session });
   });
 
@@ -102,7 +127,7 @@ async function startServer() {
   });
 
   // Local development Admin instant sign-in (strictly blocked outside local dev)
-  app.post('/api/auth/local-admin', (req, res) => {
+  app.post('/api/auth/local-admin', authEndpointLimiter, (req, res) => {
     const isProd = process.env.NODE_ENV === 'production';
     const host = (req.hostname || '').toLowerCase();
     const remoteIp = req.ip || req.socket.remoteAddress || '';

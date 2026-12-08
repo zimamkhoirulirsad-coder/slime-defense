@@ -44,6 +44,8 @@ export interface SlimeDefinition {
 
 export interface OwnedSlimeData {
   slimeId: string;
+  level?: number; // Arena-only upgrade level (1..10, non-starter slimes only)
+  duplicates?: number; // Duplicate shards collected from Lucky Slime Gacha
 }
 
 export type GameScreen =
@@ -54,7 +56,8 @@ export type GameScreen =
   | 'arena'
   | 'roulette'
   | 'quests'
-  | 'profile';
+  | 'profile'
+  | 'guild';
 
 export type GameStateAttr = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -290,6 +293,8 @@ export interface PlayerProfile {
   equippedDeckIds: string[]; // up to 3 active slimes shown in Arena & Profile
   lastDailyResetDate: string; // YYYY-MM-DD
   freeRouletteAvailable: boolean;
+  guildId?: 'ember' | 'glacial' | 'astral';
+  lastGuildClaimDate?: string;
   quests: QuestItem[];
   mail: MailItem[];
   settings: GameSettings;

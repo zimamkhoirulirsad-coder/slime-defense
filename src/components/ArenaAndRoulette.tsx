@@ -1,84 +1,122 @@
-import React, { useMemo, useState } from 'react';
-import { Award, Swords, Trophy } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Award, Check, Dices, Lock, Shield, Sparkles, Swords, Trophy } from 'lucide-react';
+import arenaColosseumBgUrl from '../assets/images/arena_colosseum_bg_1795263335438.jpg';
+import { apiArenaFight, apiSpinSlimeGacha } from '../game/apiClient';
 import {
   ARENA_DAILY_LIMIT,
   ARENA_ORICHALCUM_BY_TIER,
-  ROULETTE_SLICES,
-  applyRewardToProfile,
+  GACHA_WHEEL_TIERS,
+  applySlimeGachaSpin,
   generateArenaOpponents,
   getArenaOrichalcumReward,
+  getGachaPoolForTier,
   getLeagueTier,
   getPlayerSquadPower,
   incrementQuestProgress,
   resolveArenaMatch,
-  spinRouletteSlice,
+  rollSlimeGacha,
+  type GachaWheelTierId,
 } from '../game/economy';
-import { SLIME_MAP } from '../game/slimeCatalog';
+import { ELEMENT_META, RARITY_META, SLIME_CATALOG, SLIME_MAP } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
-import type { ArenaOpponent, PlayerProfile } from '../game/types';
-import { GemIcon, OrichalcumIcon, SlimeSprite, TicketIcon } from './SlimeSprite';
+import type { ArenaOpponent, GameScreen, PlayerProfile, RarityTier, SlimeDefinition } from '../game/types';
+import { GemIcon, OrichalcumIcon, SlimeSprite } from './SlimeSprite';
 import { SubScreenHeader } from './ShopExchangeMarket';
 
 export const ArenaScreen: React.FC<{
   profile: PlayerProfile;
+  authToken?: string | null;
   onUpdateProfile: (next: PlayerProfile) => void;
   onBack: () => void;
-}> = ({ profile, onUpdateProfile, onBack }) => {
-  const [matchResult, setMatchResult] = useState<{
+  onNavigate?: (screen: GameScreen) => void;
+}> = ({ profile, authToken, onUpdateProfile, onBack, onNavigate }) => {
+  const playerPower = useMemo(() => getPlayerSquadPower(profile), [profile]);
+  const [refreshSeed, setRefreshSeed] = useState(0);
+  const [lastResult, setLastResult] = useState<{
     opponentName: string;
     won: boolean;
-    playerScore: number;
-    opponentScore: number;
     pointsDelta: number;
     orichalcumReward: number;
+    limitReached?: boolean;
   } | null>(null);
 
-  const playerPower = getPlayerSquadPower(profile);
-  const battlesToday = profile.arenaBattlesToday ?? 0;
-  const limitReached = battlesToday >= ARENA_DAILY_LIMIT;
+  const opponents = useMemo(
+    () => generateArenaOpponents(playerPower, profile.leaguePoints),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [playerPower, profile.leaguePoints, refreshSeed],
+  );
+
+  const battlesUsed = profile.arenaBattlesToday ?? 0;
+  const battlesRemaining = Math.max(0, ARENA_DAILY_LIMIT - battlesUsed);
   const currentTier = getLeagueTier(profile.leaguePoints);
   const winTierReward = getArenaOrichalcumReward(profile.leaguePoints);
 
-  const opponents = useMemo(() => {
-    let seed = (playerPower * 31 + profile.leaguePoints * 17 + battlesToday * 13 + 7) % 233280;
-    const seededRng = () => {
-      seed = (seed * 9301 + 49297) % 233280;
-      return seed / 233280;
-    };
-    return generateArenaOpponents(playerPower, profile.leaguePoints, seededRng);
-  }, [playerPower, profile.leaguePoints, battlesToday]);
-
-  const handleChallenge = (opp: ArenaOpponent) => {
-    if (limitReached) {
-      soundFx.playError();
+  const handleFight = async (opp: ArenaOpponent) => {
+    if (authToken) {
+      try {
+        const res = await apiArenaFight(authToken, opp);
+        if (res.won) soundFx.playWin();
+        else soundFx.playHit();
+        onUpdateProfile(res.profile);
+        setLastResult({
+          opponentName: opp.name,
+          won: res.won,
+          pointsDelta: res.pointsDelta,
+          orichalcumReward: res.orichalcumReward,
+        });
+        setRefreshSeed((s) => s + 1);
+      } catch (err) {
+        soundFx.playError();
+        const msg = err instanceof Error ? err.message : '';
+        setLastResult({
+          opponentName: opp.name,
+          won: false,
+          pointsDelta: 0,
+          orichalcumReward: 0,
+          limitReached: msg.toLowerCase().includes('limit'),
+        });
+      }
       return;
     }
+
     const res = resolveArenaMatch(profile, opp);
     if (res.limitReached) {
       soundFx.playError();
+      setLastResult({
+        opponentName: opp.name,
+        won: false,
+        pointsDelta: 0,
+        orichalcumReward: 0,
+        limitReached: true,
+      });
       return;
     }
+
     if (res.won) {
       soundFx.playWin();
     } else {
-      soundFx.playHurt();
+      soundFx.playHit();
     }
-    const updatedProfile: PlayerProfile = {
+
+    const updatedQuests = incrementQuestProgress(res.profile.quests, 'arena', 1);
+    onUpdateProfile({
       ...res.profile,
-      quests: incrementQuestProgress(res.profile.quests, 'arena', 1),
-    };
-    onUpdateProfile(updatedProfile);
-    setMatchResult({
+      quests: updatedQuests,
+    });
+
+    setLastResult({
       opponentName: opp.name,
       won: res.won,
-      playerScore: res.playerScore,
-      opponentScore: res.opponentScore,
       pointsDelta: res.pointsDelta,
       orichalcumReward: res.orichalcumReward,
     });
+    setRefreshSeed((s) => s + 1);
   };
 
-  const leaderboard = [
+  const leaderboardRows = [
+    { name: 'Aether Sovereign', rank: 'Master', points: 2580, isPlayer: false },
+    { name: 'Crystal Warden', rank: 'Diamond', points: 2210, isPlayer: false },
+    { name: 'Pyro Monarch', rank: 'Platinum', points: 1860, isPlayer: false },
     ...opponents.map((o) => ({
       name: o.name,
       rank: o.rankTitle,
@@ -94,361 +132,711 @@ export const ArenaScreen: React.FC<{
   ].sort((a, b) => b.points - a.points);
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-rose-950 via-slate-900 to-slate-950 text-white pb-12">
-      <SubScreenHeader title="Ranked Arena" profile={profile} onBack={onBack} />
+    <div className="pixel-screen-shell text-white pb-10">
+      <SubScreenHeader title="Ranked Colosseum Arena" profile={profile} onBack={onBack} />
 
-      <main className="max-w-5xl mx-auto px-4 pt-5 space-y-6">
-        {/* Colosseum Hero */}
-        <div className="relative rounded-3xl overflow-hidden border-2 border-rose-400/40 shadow-xl">
+      <main className="max-w-5xl mx-auto safe-px pt-3 sm:pt-5 space-y-3.5 sm:space-y-5">
+        {/* Pixel Colosseum Squad Banner */}
+        <section className="pixel-panel relative overflow-hidden">
           <img
-            src="/src/assets/images/arena_colosseum_bg_1795263335438.jpg"
-            alt="Whimsical fantasy stone colosseum arena"
+            src={arenaColosseumBgUrl}
+            alt="Pixel stone colosseum arena"
             referrerPolicy="no-referrer"
-            className="w-full h-44 sm:h-52 object-cover"
+            className="w-full h-32 sm:h-40 mobile-landscape:h-24 object-cover opacity-55 [image-rendering:pixelated]"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/40 to-transparent p-5 flex flex-wrap items-end justify-between gap-4">
-            <div>
-              <span className="text-xs font-black text-amber-300">
-                {currentTier} League · Win +{winTierReward} Ori
-              </span>
-              <h2 className="font-display text-2xl font-bold text-white">
+          <div className="absolute inset-0 bg-gradient-to-r from-[#090d22]/92 via-[#090d22]/70 to-[#090d22]/90 px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="flex items-center gap-2 flex-wrap">
+                <span className="pixel-tag px-2 py-0.5 bg-amber-400 text-slate-950 text-[10px] font-black uppercase">
+                  {currentTier} League
+                </span>
+                <span className="text-xs font-extrabold text-purple-200 tabular-nums">
+                  Win +{winTierReward} Ready Ori
+                </span>
+              </div>
+              <h2 className="font-display text-lg sm:text-2xl mobile-landscape:text-base font-bold text-white mt-0.5 truncate">
                 {profile.nickname}’s Defense Squad
               </h2>
-              <div className="flex items-center gap-1.5 mt-1.5">
-                {profile.equippedDeckIds.map((id) => {
+              <div className="flex items-center gap-1.5 mt-1">
+                {(profile.equippedDeckIds ?? []).map((id) => {
                   const def = SLIME_MAP[id];
                   if (!def) return null;
                   return (
                     <div
                       key={id}
-                      className="w-8 h-8 rounded-lg bg-slate-900/85 border border-white/15 flex items-center justify-center"
+                      className={`pixel-rarity-${def.rarity} w-8 h-8 mobile-landscape:w-7 mobile-landscape:h-7 rounded flex items-center justify-center`}
                       title={def.name}
                     >
-                      <SlimeSprite slime={def} size={26} />
+                      <SlimeSprite slime={def} size={24} staticMode />
                     </div>
                   );
                 })}
+                {onNavigate && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      soundFx.playClick();
+                      onNavigate('profile');
+                    }}
+                    className="lobby-icon-tile px-2.5 h-8 mobile-landscape:h-7 rounded text-[10px] font-black text-sky-200 hover:brightness-115 cursor-pointer"
+                  >
+                    Edit Squad
+                  </button>
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-4 flex-wrap">
-              <div className="text-right">
-                <div className="text-xs text-slate-300 font-bold">Daily Limit</div>
-                <div
-                  className={`font-display text-xl font-bold tabular-nums ${
-                    limitReached ? 'text-rose-300' : 'text-sky-300'
-                  }`}
-                >
-                  {battlesToday}/{ARENA_DAILY_LIMIT}
+
+            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <div className="pixel-inset px-2.5 py-1.5 text-center">
+                <div className="text-[9px] font-bold uppercase text-slate-400">Daily Fights</div>
+                <div className="font-display text-sm sm:text-lg font-bold text-rose-300 tabular-nums">
+                  {battlesRemaining}/{ARENA_DAILY_LIMIT}
                 </div>
               </div>
-              <div className="text-right">
-                <div className="text-xs text-slate-300 font-bold">League Points</div>
-                <div className="font-display text-2xl font-bold text-amber-300 tabular-nums">
-                  {profile.leaguePoints} LP
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-xs text-slate-300 font-bold">Squad Power</div>
-                <div className="font-display text-2xl font-bold text-emerald-300 tabular-nums">
+              <div className="pixel-inset px-2.5 py-1.5 text-center">
+                <div className="text-[9px] font-bold uppercase text-slate-400">Squad Power</div>
+                <div className="font-display text-sm sm:text-lg font-bold text-amber-300 tabular-nums">
                   {playerPower}
                 </div>
               </div>
+              <div className="pixel-inset px-2.5 py-1.5 text-center">
+                <div className="text-[9px] font-bold uppercase text-slate-400">League Pts</div>
+                <div className="font-display text-sm sm:text-lg font-bold text-sky-300 tabular-nums">
+                  {profile.leaguePoints} LP
+                </div>
+              </div>
             </div>
           </div>
-        </div>
+        </section>
 
-        {/* Tier Reward Info Strip */}
-        <div className="rounded-2xl bg-slate-900/80 border border-slate-700 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs font-bold text-slate-300">
-          <span>
-            Matched within ±20% of your Squad Power · Win: +35 LP &amp; Tier Ori · Loss: -15 LP, 0 Ori
-          </span>
-          <span className="text-purple-200 tabular-nums">
-            Tiers: Bronze {ARENA_ORICHALCUM_BY_TIER.Bronze} · Silver {ARENA_ORICHALCUM_BY_TIER.Silver} · Gold{' '}
-            {ARENA_ORICHALCUM_BY_TIER.Gold} · Plat {ARENA_ORICHALCUM_BY_TIER.Platinum} · Diamond{' '}
-            {ARENA_ORICHALCUM_BY_TIER.Diamond} · Master {ARENA_ORICHALCUM_BY_TIER.Master}
-          </span>
-        </div>
-
-        {/* Opponents & Leaderboard */}
-        <div className="grid grid-cols-1 lg:grid-cols-[1.35fr_1fr] gap-5">
-          <section className="space-y-3">
-            <h3 className="font-display text-lg font-bold text-white">
-              Challenge AI Defense Formations
-            </h3>
-            {opponents.map((opp) => {
-              const avatar = SLIME_MAP[opp.avatarSlimeId] ?? SLIME_MAP.sunny_hero;
-              return (
-                <div
-                  key={opp.id}
-                  className="rounded-2xl bg-slate-800/85 border border-slate-700 p-4 flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div className="flex items-center gap-3">
-                    <div className="w-12 h-12 rounded-2xl bg-slate-950 flex items-center justify-center shrink-0">
-                      <SlimeSprite slime={avatar} size={42} />
-                    </div>
-                    <div>
-                      <div className="font-display text-base font-bold text-white">
-                        {opp.name}
-                      </div>
-                      <div className="text-xs font-bold text-slate-300 tabular-nums">
-                        {opp.rankTitle} · {opp.leaguePoints} LP · Power {opp.powerScore}
-                      </div>
-                    </div>
-                  </div>
-
-                  <button
-                    type="button"
-                    disabled={limitReached}
-                    onClick={() => handleChallenge(opp)}
-                    className="btn-gloss-rose px-4 py-2 rounded-xl text-xs font-black text-white flex items-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+        {lastResult && (
+          <div
+            className={`pixel-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
+              lastResult.limitReached
+                ? 'border-amber-400'
+                : lastResult.won
+                  ? 'border-emerald-400'
+                  : 'border-rose-500'
+            }`}
+          >
+            {lastResult.limitReached ? (
+              <div className="font-display text-sm font-bold text-amber-300">
+                Daily Arena limit reached ({ARENA_DAILY_LIMIT}/{ARENA_DAILY_LIMIT}) — resets at 00:00!
+              </div>
+            ) : (
+              <>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`pixel-tag px-2 py-0.5 text-[10px] font-black ${
+                      lastResult.won ? 'bg-emerald-500 text-slate-950' : 'bg-rose-600 text-white'
+                    }`}
                   >
-                    <Swords className="w-4 h-4" />
-                    <span>{limitReached ? 'Come back tomorrow' : 'Battle'}</span>
-                  </button>
+                    {lastResult.won ? 'VICTORY' : 'DEFEAT'}
+                  </span>
+                  <span className="text-xs sm:text-sm font-extrabold text-white">
+                    vs {lastResult.opponentName} ({lastResult.pointsDelta >= 0 ? '+' : ''}
+                    {lastResult.pointsDelta} LP)
+                  </span>
                 </div>
-              );
-            })}
+                {lastResult.won && (
+                  <div className="flex items-center gap-1.5 text-xs font-black text-purple-200 tabular-nums">
+                    <OrichalcumIcon className="w-4 h-4" />
+                    <span>+{lastResult.orichalcumReward} Ready Ori</span>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Responsive 2-Column Split on Desktop & Mobile Landscape */}
+        <div className="grid grid-cols-1 lg:grid-cols-3 mobile-landscape:grid-cols-[1.35fr_1fr] gap-3.5 sm:gap-4">
+          {/* Challengers List */}
+          <section className="lg:col-span-2 space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="font-display text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
+                <Swords className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
+                <span>Select Challenger</span>
+              </h3>
+              <span className="text-[11px] font-bold text-slate-400">
+                Matched ±20% of Squad Power
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+              {opponents.map((opp) => {
+                const avatar = SLIME_MAP[opp.avatarSlimeId] ?? SLIME_MAP.ember_pup;
+                const oppReward =
+                  ARENA_ORICHALCUM_BY_TIER[opp.rankTitle as keyof typeof ARENA_ORICHALCUM_BY_TIER] ??
+                  winTierReward;
+                return (
+                  <div
+                    key={opp.id}
+                    className="pixel-panel p-3 flex items-center justify-between gap-3"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="pixel-inset w-11 h-11 flex items-center justify-center shrink-0">
+                        <SlimeSprite slime={avatar} size={36} staticMode />
+                      </div>
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-1.5 flex-wrap">
+                          <span className="font-display text-sm sm:text-base font-bold text-white truncate">
+                            {opp.name}
+                          </span>
+                          <span className="pixel-tag px-1.5 py-0.5 bg-rose-600/80 text-[9px] font-black text-white">
+                            {opp.rankTitle}
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-300 font-bold tabular-nums mt-0.5">
+                          PWR <strong className="text-amber-300">{opp.powerScore}</strong> ·{' '}
+                          {opp.leaguePoints} LP
+                        </div>
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={battlesRemaining <= 0}
+                      onClick={() => handleFight(opp)}
+                      className="lobby-cmd-btn px-3.5 py-2 rounded bg-gradient-to-b from-rose-500 to-rose-700 hover:brightness-110 text-xs font-black text-white flex flex-col items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                    >
+                      <span className="flex items-center gap-1">
+                        <Swords className="w-3.5 h-3.5" />
+                        <span>FIGHT</span>
+                      </span>
+                      <span className="text-[9px] text-amber-200 tabular-nums">+{oppReward} Ori</span>
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
           </section>
 
-          <section className="rounded-3xl bg-slate-800/80 border border-slate-700 p-4">
-            <div className="flex items-center gap-2 mb-3">
-              <Trophy className="w-5 h-5 text-amber-300" />
-              <h3 className="font-display text-lg font-bold text-white">Season Leaderboard</h3>
+          {/* Live League Standings */}
+          <aside className="pixel-panel p-3.5 flex flex-col gap-2.5 h-fit">
+            <div className="flex items-center gap-2">
+              <Trophy className="w-4 h-4 text-amber-400" />
+              <h3 className="font-display text-base font-bold text-amber-200">League Standings</h3>
             </div>
-            <div className="space-y-2">
-              {leaderboard.map((entry, idx) => (
+
+            <div className="space-y-1.5 max-h-[270px] overflow-y-auto pr-0.5">
+              {leaderboardRows.map((row, idx) => (
                 <div
-                  key={`${entry.name}_${idx}`}
-                  className={`rounded-xl px-3 py-2.5 flex items-center justify-between text-sm ${
-                    entry.isPlayer
-                      ? 'bg-amber-400/20 border border-amber-300/60 font-black'
-                      : 'bg-slate-900/70 border border-slate-800'
+                  key={`${row.name}-${idx}`}
+                  className={`px-2.5 py-1.5 rounded border-2 flex items-center justify-between text-xs ${
+                    row.isPlayer
+                      ? 'bg-amber-400/20 border-amber-400 font-black text-amber-200'
+                      : 'bg-[#0b1026] border-[#050814] text-slate-200 font-bold'
                   }`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-6 text-center font-black text-amber-300 tabular-nums">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-5 text-center font-black text-amber-300 tabular-nums">
                       #{idx + 1}
                     </span>
-                    <div>
-                      <div className="text-white">{entry.name}</div>
-                      <div className="text-[11px] text-slate-400">{entry.rank}</div>
-                    </div>
+                    <span className="truncate">{row.name}</span>
                   </div>
-                  <span className="font-black text-amber-200 tabular-nums">
-                    {entry.points} LP
-                  </span>
+                  <span className="tabular-nums font-black shrink-0">{row.points} LP</span>
                 </div>
               ))}
             </div>
-          </section>
-        </div>
-      </main>
 
-      {matchResult && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-label="Arena Match Result"
-          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4"
-        >
-          <div className="w-full max-w-sm rounded-3xl bg-slate-900 border-4 border-amber-300 p-6 text-center shadow-2xl">
-            <Award
-              className={`w-12 h-12 mx-auto mb-2 ${
-                matchResult.won ? 'text-amber-300' : 'text-rose-400'
-              }`}
-            />
-            <h3 className="font-display text-2xl font-bold text-white">
-              {matchResult.won ? 'Arena Victory!' : 'Defeated in Arena'}
-            </h3>
-            <p className="text-xs text-slate-300 mt-1">
-              vs {matchResult.opponentName} ({matchResult.playerScore} vs {matchResult.opponentScore})
-            </p>
-            <div className="grid grid-cols-2 gap-2.5 my-4">
-              <div className="rounded-xl bg-slate-800 p-2.5">
-                <div className="text-[11px] text-slate-400 font-bold">League Points</div>
-                <div
-                  className={`font-black text-lg tabular-nums ${
-                    matchResult.pointsDelta >= 0 ? 'text-emerald-300' : 'text-rose-300'
-                  }`}
-                >
-                  {matchResult.pointsDelta >= 0 ? `+${matchResult.pointsDelta}` : matchResult.pointsDelta} LP
-                </div>
+            <div className="pixel-inset p-2.5 text-[10px] text-slate-300 space-y-1">
+              <div className="font-black text-purple-200 flex items-center gap-1">
+                <Award className="w-3.5 h-3.5 text-purple-300" />
+                <span>Win Rewards by Tier</span>
               </div>
-              <div className="rounded-xl bg-slate-800 p-2.5">
-                <div className="text-[11px] text-slate-400 font-bold">Ready Orichalcum</div>
-                <div className="font-black text-lg text-purple-200 tabular-nums">
-                  +{matchResult.orichalcumReward}
-                </div>
+              <div className="grid grid-cols-3 gap-1 tabular-nums text-[10px]">
+                <span>Bronze +{ARENA_ORICHALCUM_BY_TIER.Bronze}</span>
+                <span>Silver +{ARENA_ORICHALCUM_BY_TIER.Silver}</span>
+                <span>Gold +{ARENA_ORICHALCUM_BY_TIER.Gold}</span>
+                <span>Plat +{ARENA_ORICHALCUM_BY_TIER.Platinum}</span>
+                <span>Dia +{ARENA_ORICHALCUM_BY_TIER.Diamond}</span>
+                <span className="text-amber-300 font-black">Master +{ARENA_ORICHALCUM_BY_TIER.Master}</span>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playModalClose();
-                setMatchResult(null);
-              }}
-              className="btn-gloss-yellow w-full py-2.5 rounded-2xl font-black text-amber-950 cursor-pointer"
-            >
-              Continue
-            </button>
-          </div>
+          </aside>
         </div>
-      )}
+      </main>
     </div>
   );
 };
 
+/* ========================================================================== */
+/* STUMBLE-GUYS-STYLE SLIME GACHA SPINNER (Exclusive Slime Unlock System!)    */
+/* ========================================================================== */
+const REEL_CARD_WIDTH = 104;
+const REEL_CARD_GAP = 8;
+const REEL_PITCH = REEL_CARD_WIDTH + REEL_CARD_GAP; // 112px
+const REEL_TOTAL_CARDS = 44;
+const REEL_WINNER_INDEX = 35;
+
+function buildIdleReel(tierId: GachaWheelTierId): SlimeDefinition[] {
+  const pool = getGachaPoolForTier(tierId);
+  return Array.from({ length: 16 }, (_, idx) => pool[idx % pool.length] ?? SLIME_CATALOG[0]);
+}
+
 export const RouletteScreen: React.FC<{
   profile: PlayerProfile;
+  authToken?: string | null;
   onUpdateProfile: (next: PlayerProfile) => void;
   onBack: () => void;
-}> = ({ profile, onUpdateProfile, onBack }) => {
+}> = ({ profile, authToken, onUpdateProfile, onBack }) => {
+  const [tierId, setTierId] = useState<GachaWheelTierId>('standard');
   const [spinning, setSpinning] = useState(false);
-  const [rotationDeg, setRotationDeg] = useState(0);
-  const [wonPrize, setWonPrize] = useState<{ label: string; rewardType: string; amount: number } | null>(
-    null,
-  );
+  const [reelCards, setReelCards] = useState<SlimeDefinition[]>(() => buildIdleReel('standard'));
+  const [reelOffsetPx, setReelOffsetPx] = useState(0);
+  const [transitionActive, setTransitionActive] = useState(false);
+  const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [revealResult, setRevealResult] = useState<{
+    slime: SlimeDefinition;
+    isDuplicate: boolean;
+    newDuplicateCount: number;
+  } | null>(null);
 
-  const sliceAngle = 360 / ROULETTE_SLICES.length;
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const trackRef = useRef<HTMLDivElement | null>(null);
+  const tickRafRef = useRef<number | null>(null);
+  const spinTimerRef = useRef<number | null>(null);
 
-  const triggerSpin = (useFreeSpin: boolean) => {
+  const activeTier = GACHA_WHEEL_TIERS[tierId];
+  const tierPool = useMemo(() => getGachaPoolForTier(tierId), [tierId]);
+  const ownedCount = Object.keys(profile.ownedSlimes).length;
+
+  useEffect(() => {
+    return () => {
+      if (tickRafRef.current !== null) cancelAnimationFrame(tickRafRef.current);
+      if (spinTimerRef.current !== null) window.clearTimeout(spinTimerRef.current);
+    };
+  }, []);
+
+  const handleSelectTier = (nextTier: GachaWheelTierId) => {
     if (spinning) return;
-    if (useFreeSpin && !profile.freeRouletteAvailable) return;
-    if (!useFreeSpin && profile.gems < 50) return;
+    soundFx.playTab();
+    setTierId(nextTier);
+    setErrorBanner(null);
+    setRevealResult(null);
+    setTransitionActive(false);
+    setReelOffsetPx(0);
+    setReelCards(buildIdleReel(nextTier));
+  };
 
-    const pickedIdx = spinRouletteSlice();
-    const targetSliceCenter = pickedIdx * sliceAngle + sliceAngle / 2;
-    const extraSpins = 360 * 5;
-    const nextRotation = rotationDeg + extraSpins + (360 - (rotationDeg % 360)) + (360 - targetSliceCenter);
+  const triggerStumbleSpin = async (useFreeDaily: boolean) => {
+    if (spinning) return;
+    setErrorBanner(null);
 
+    const isFree = useFreeDaily && activeTier.allowsFreeDaily;
+    if (isFree && !profile.freeRouletteAvailable) {
+      soundFx.playError();
+      setErrorBanner('Free Daily Spin already claimed today — spin with Gems or return tomorrow!');
+      return;
+    }
+    if (!isFree && profile.gems < activeTier.gemCost) {
+      soundFx.playError();
+      setErrorBanner(`Not enough Gems! Need ${activeTier.gemCost} Gems (you have ${profile.gems}).`);
+      return;
+    }
+
+    let wonSlime: SlimeDefinition;
+    let outcomeProfile: PlayerProfile;
+    let isDuplicate: boolean;
+    let newDuplicateCount: number;
+
+    if (authToken) {
+      try {
+        const res = await apiSpinSlimeGacha(authToken, tierId, isFree);
+        wonSlime = res.wonSlime;
+        outcomeProfile = res.profile;
+        isDuplicate = res.isDuplicate;
+        newDuplicateCount = res.newDuplicateCount;
+      } catch (err) {
+        soundFx.playError();
+        setErrorBanner(err instanceof Error ? err.message : 'Unable to spin');
+        return;
+      }
+    } else {
+      wonSlime = rollSlimeGacha(tierId);
+      const outcome = applySlimeGachaSpin(profile, tierId, isFree, wonSlime);
+      if (!outcome.ok) {
+        soundFx.playError();
+        setErrorBanner(outcome.error ?? 'Unable to spin');
+        return;
+      }
+      outcomeProfile = outcome.profile;
+      isDuplicate = outcome.isDuplicate;
+      newDuplicateCount = outcome.newDuplicateCount;
+    }
+
+    // Build 44-card horizontal Stumble Guys reel with exciting rarity mix and wonSlime at index 35
+    const generated: SlimeDefinition[] = [];
+    for (let i = 0; i < REEL_TOTAL_CARDS; i++) {
+      if (i === REEL_WINNER_INDEX) {
+        generated.push(wonSlime);
+      } else {
+        generated.push(rollSlimeGacha(tierId));
+      }
+    }
+
+    // Reset strip to start position synchronously, then kick off smooth deceleration roll
+    setRevealResult(null);
+    setTransitionActive(false);
+    setReelCards(generated);
+    setReelOffsetPx(0);
     setSpinning(true);
-    setWonPrize(null);
-    setRotationDeg(nextRotation);
-    soundFx.playRouletteSpin();
+    soundFx.playPop();
 
-    let nextProfile = useFreeSpin
-      ? { ...profile, freeRouletteAvailable: false }
-      : { ...profile, gems: profile.gems - 50 };
+    const viewportW = viewportRef.current?.clientWidth ?? 560;
+    const winnerCenterX = REEL_WINNER_INDEX * REEL_PITCH + REEL_CARD_WIDTH * 0.5;
+    // Slight natural landing offset inside the winning card (±18px) for authentic Stumble Guys feel
+    const naturalJitter = Math.round((Math.random() - 0.5) * 32);
+    const targetTranslate = Math.round(viewportW * 0.5 - winnerCenterX + naturalJitter);
 
-    setTimeout(() => {
-      const slice = ROULETTE_SLICES[pickedIdx];
-      nextProfile = applyRewardToProfile(nextProfile, slice.rewardType, slice.amount, Date.now());
-      onUpdateProfile(nextProfile);
-      soundFx.playWin();
-      setWonPrize({
-        label: slice.label,
-        rewardType: slice.rewardType,
-        amount: slice.amount,
+    // Track real-time card crossings for authentic Stumble Guys tick-tick-tick sound cadence!
+    let lastTickSlot = -1;
+    const monitorTicks = () => {
+      const el = trackRef.current;
+      if (el) {
+        const matrix = window.getComputedStyle(el).transform;
+        if (matrix && matrix !== 'none') {
+          const parts = matrix.match(/matrix.*\((.+)\)/);
+          if (parts?.[1]) {
+            const vals = parts[1].split(',').map((v) => Number(v.trim()));
+            const curTx = vals.length === 6 ? vals[4] : vals[12];
+            if (Number.isFinite(curTx)) {
+              const centerOnStrip = viewportW * 0.5 - curTx;
+              const slot = Math.floor(centerOnStrip / REEL_PITCH);
+              if (slot !== lastTickSlot && slot >= 0) {
+                lastTickSlot = slot;
+                soundFx.playClick();
+              }
+            }
+          }
+        }
+      }
+      tickRafRef.current = requestAnimationFrame(monitorTicks);
+    };
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        setTransitionActive(true);
+        setReelOffsetPx(targetTranslate);
+        tickRafRef.current = requestAnimationFrame(monitorTicks);
+      });
+    });
+
+    spinTimerRef.current = window.setTimeout(() => {
+      if (tickRafRef.current !== null) {
+        cancelAnimationFrame(tickRafRef.current);
+        tickRafRef.current = null;
+      }
+      if (isDuplicate) {
+        soundFx.playCoin();
+      } else {
+        soundFx.playWin();
+      }
+      onUpdateProfile(outcomeProfile);
+      setRevealResult({
+        slime: wonSlime,
+        isDuplicate,
+        newDuplicateCount,
       });
       setSpinning(false);
-    }, 2400);
+    }, 3250);
+  };
+
+  const handleEquipRevealed = (slime: SlimeDefinition) => {
+    soundFx.playSelect();
+    const curDeck = profile.equippedDeckIds ?? [];
+    const nextDeck = curDeck.includes(slime.id)
+      ? curDeck
+      : curDeck.length < 3
+        ? [...curDeck, slime.id]
+        : [slime.id, curDeck[0], curDeck[1]].filter(Boolean);
+    onUpdateProfile({
+      ...profile,
+      avatarSlimeId: slime.id,
+      equippedDeckIds: nextDeck,
+    });
   };
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-purple-950 via-indigo-950 to-slate-950 text-white pb-12">
-      <SubScreenHeader title="Lucky Slime Roulette" profile={profile} onBack={onBack} />
+    <div className="pixel-screen-shell text-white pb-8">
+      <SubScreenHeader title="Slime Gacha Spin" profile={profile} onBack={onBack} />
 
-      <main className="max-w-3xl mx-auto px-4 pt-6 flex flex-col items-center gap-6">
-        <div className="text-center">
-          <h2 className="font-display text-2xl font-bold text-amber-300">
-            Daily Prize Wheel
-          </h2>
-          <p className="text-sm text-purple-200 mt-1">
-            1 Free Spin every day! Win Ready Orichalcum, Gems, or Infinity Tickets.
-          </p>
-        </div>
+      <main className="max-w-5xl mx-auto safe-px pt-3 sm:pt-4 space-y-3 sm:space-y-4">
+        {/* Top Gacha Banner + 3 Wheel Tier Tabs */}
+        <section className="pixel-panel p-3 sm:p-4 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Dices className="w-5 h-5 text-amber-300 shrink-0" />
+              <div>
+                <h2 className="font-display text-base sm:text-xl font-bold text-amber-300 leading-tight">
+                  Guardian Slime Wheel
+                </h2>
+                <p className="text-[11px] text-slate-300">
+                  Exclusive Slime Gacha! All 17 non-starter Guardians unlock here (duplicates upgrade slimes for Arena).
+                </p>
+              </div>
+            </div>
+            <span className="pixel-inset px-2.5 py-1 text-xs font-black text-emerald-300 tabular-nums">
+              Collection: {ownedCount}/{SLIME_CATALOG.length} Slimes
+            </span>
+          </div>
 
-        {/* Wheel Container */}
-        <div className="relative w-[300px] h-[300px] sm:w-[340px] sm:h-[340px] flex items-center justify-center">
-          {/* Top Pointer */}
-          <div
-            aria-hidden="true"
-            className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 w-0 h-0 border-l-[14px] border-r-[14px] border-t-[24px] border-l-transparent border-r-transparent border-t-amber-300 drop-shadow-lg"
-          />
-
-          <svg
-            viewBox="0 0 200 200"
-            className="w-full h-full rounded-full border-8 border-amber-400 shadow-[0_12px_36px_rgba(0,0,0,0.6)]"
-            style={{
-              transform: `rotate(${rotationDeg}deg)`,
-              transition: spinning ? 'transform 2.35s cubic-bezier(0.15, 0.85, 0.2, 1)' : 'none',
-            }}
-          >
-            {ROULETTE_SLICES.map((slice, idx) => {
-              const startAngle = (idx * sliceAngle - 90) * (Math.PI / 180);
-              const endAngle = ((idx + 1) * sliceAngle - 90) * (Math.PI / 180);
-              const x1 = 100 + 98 * Math.cos(startAngle);
-              const y1 = 100 + 98 * Math.sin(startAngle);
-              const x2 = 100 + 98 * Math.cos(endAngle);
-              const y2 = 100 + 98 * Math.sin(endAngle);
-              const midDeg = idx * sliceAngle + sliceAngle / 2;
-
-              const [amountText, ...unitParts] = slice.label.split(' ');
-              const unitText = unitParts.join(' ');
-
+          {/* 3 Stumble-Style Wheel Selectors */}
+          <div className="grid grid-cols-3 gap-2">
+            {(['standard', 'elite', 'mythic'] as const).map((id) => {
+              const cfg = GACHA_WHEEL_TIERS[id];
+              const active = tierId === id;
               return (
-                <g key={slice.id}>
-                  <path
-                    d={`M100,100 L${x1},${y1} A98,98 0 0,1 ${x2},${y2} Z`}
-                    fill={slice.color}
-                    stroke="#0f172a"
-                    strokeWidth="1.5"
-                  />
-                  <text
-                    x="100"
-                    y="28"
-                    textAnchor="middle"
-                    fill="#ffffff"
-                    stroke="#0f172a"
-                    strokeWidth="2.4"
-                    paintOrder="stroke fill"
-                    fontWeight="800"
-                    transform={`rotate(${midDeg} 100 100)`}
-                  >
-                    <tspan x="100" dy="0" fontSize="10.5">{amountText}</tspan>
-                    <tspan x="100" dy="9.5" fontSize="6.8">{unitText}</tspan>
-                  </text>
-                </g>
+                <button
+                  key={id}
+                  type="button"
+                  disabled={spinning}
+                  onClick={() => handleSelectTier(id)}
+                  className={`lobby-cmd-btn relative px-2.5 py-2 rounded text-left cursor-pointer transition disabled:opacity-65 ${
+                    active ? 'ring-2 ring-amber-300 brightness-110' : 'opacity-80 hover:opacity-100'
+                  }`}
+                  style={{
+                    background:
+                      id === 'mythic'
+                        ? 'linear-gradient(180deg, #b45309 0%, #78350f 100%)'
+                        : id === 'elite'
+                          ? 'linear-gradient(180deg, #7e22ce 0%, #4c1d95 100%)'
+                          : 'linear-gradient(180deg, #0284c7 0%, #0c4a6e 100%)',
+                  }}
+                >
+                  <div className="font-display text-xs sm:text-sm font-bold text-white truncate">
+                    {cfg.name}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-1 text-[10px] font-black text-amber-200 tabular-nums">
+                    <GemIcon className="w-3 h-3 shrink-0" />
+                    <span>{cfg.gemCost} Gems</span>
+                  </div>
+                  {id === 'standard' && profile.freeRouletteAvailable && (
+                    <span className="pixel-tag absolute -top-2 right-1.5 px-1.5 py-0.5 bg-amber-300 text-slate-950 text-[8px] font-black leading-none">
+                      1x FREE
+                    </span>
+                  )}
+                </button>
               );
             })}
-            <circle cx="100" cy="100" r="18" fill="#fef08a" stroke="#78350f" strokeWidth="3" />
-          </svg>
-        </div>
+          </div>
 
-        {/* Prize Feedback */}
-        {wonPrize && (
-          <div className="px-5 py-3 rounded-2xl bg-emerald-500/20 border-2 border-emerald-400 text-center">
-            <div className="text-xs font-bold text-emerald-300">Prize Claimed!</div>
-            <div className="font-display text-xl font-bold text-white flex items-center justify-center gap-2 mt-0.5">
-              {wonPrize.rewardType === 'orichalcum' && <OrichalcumIcon className="w-5 h-5" />}
-              {wonPrize.rewardType === 'gems' && <GemIcon className="w-5 h-5" />}
-              {wonPrize.rewardType === 'tickets' && <TicketIcon className="w-5 h-5" />}
-              <span>{wonPrize.label}</span>
+          {/* Rarity Drop Rates Strip */}
+          <div className="pixel-inset px-2.5 py-1.5 flex flex-wrap items-center justify-between gap-2 text-[10px] sm:text-xs font-black tabular-nums">
+            <span className="text-slate-400 uppercase tracking-wider">Drop Odds:</span>
+            <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+              {(['Common', 'Rare', 'Epic', 'Legendary'] as RarityTier[]).map((r) => {
+                const pct = activeTier.rates[r];
+                const tone =
+                  r === 'Legendary'
+                    ? 'text-amber-300'
+                    : r === 'Epic'
+                      ? 'text-purple-300'
+                      : r === 'Rare'
+                        ? 'text-sky-300'
+                        : 'text-slate-300';
+                return (
+                  <span key={r} className={`${tone} ${pct === 0 ? 'opacity-35 line-through' : ''}`}>
+                    {r} {pct}%
+                  </span>
+                );
+              })}
             </div>
           </div>
-        )}
+        </section>
 
-        {/* Spin CTAs */}
-        <div className="flex flex-wrap items-center justify-center gap-3 w-full max-w-md">
-          <button
-            type="button"
-            disabled={spinning || !profile.freeRouletteAvailable}
-            onClick={() => triggerSpin(true)}
-            className="btn-gloss-yellow flex-1 py-3 px-5 rounded-2xl font-display text-lg font-bold text-amber-950 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+        {/* ================================================================ */}
+        {/* STUMBLE-GUYS HORIZONTAL HIGH-SPEED SLIME REEL                    */}
+        {/* ================================================================ */}
+        <section className="pixel-panel-gold p-3 sm:p-4 space-y-3">
+          <div
+            ref={viewportRef}
+            className="relative w-full h-[142px] sm:h-[156px] mobile-landscape:h-[126px] rounded bg-[#060918] border-2 border-[#040611] overflow-hidden flex items-center shadow-inner"
           >
-            {profile.freeRouletteAvailable ? 'FREE DAILY SPIN' : 'Daily Free Used'}
-          </button>
+            {/* Left & Right edge dark vignettes */}
+            <div className="pointer-events-none absolute inset-y-0 left-0 w-12 sm:w-20 bg-gradient-to-r from-[#060918] to-transparent z-20" />
+            <div className="pointer-events-none absolute inset-y-0 right-0 w-12 sm:w-20 bg-gradient-to-l from-[#060918] to-transparent z-20" />
 
-          <button
-            type="button"
-            disabled={spinning || profile.gems < 50}
-            onClick={() => triggerSpin(false)}
-            className="btn-gloss-blue py-3 px-5 rounded-2xl font-black text-sm text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-          >
-            <GemIcon className="w-4 h-4" />
-            <span>Spin · 50</span>
-          </button>
-        </div>
+            {/* Golden Center Selector Laser & Top/Bottom Stumble Pointers */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-y-0 left-1/2 -translate-x-1/2 w-[110px] border-x-2 border-amber-300/85 bg-amber-300/5 z-20"
+            >
+              <div className="absolute -top-0.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[10px] border-r-[10px] border-t-[14px] border-l-transparent border-r-transparent border-t-amber-300 drop-shadow" />
+              <div className="absolute -bottom-0.5 left-1/2 -translate-x-1/2 w-0 h-0 border-l-[10px] border-r-[10px] border-b-[14px] border-l-transparent border-r-transparent border-b-amber-300 drop-shadow" />
+            </div>
+
+            {/* Scrolling Horizontal Slime Cards Strip */}
+            <div
+              ref={trackRef}
+              className="flex items-center will-change-transform pl-3"
+              style={{
+                gap: `${REEL_CARD_GAP}px`,
+                transform: `translate3d(${reelOffsetPx}px, 0, 0)`,
+                transition: transitionActive
+                  ? 'transform 3.15s cubic-bezier(0.10, 0.88, 0.16, 1)'
+                  : 'none',
+              }}
+            >
+              {reelCards.map((slime, idx) => {
+                const owned = Boolean(profile.ownedSlimes[slime.id]);
+                return (
+                  <div
+                    key={`${slime.id}-${idx}`}
+                    style={{ width: `${REEL_CARD_WIDTH}px` }}
+                    className={`pixel-rarity-${slime.rarity} shrink-0 h-[118px] sm:h-[130px] mobile-landscape:h-[108px] rounded p-1.5 flex flex-col items-center justify-between text-center select-none relative`}
+                  >
+                    <span className="w-full flex items-center justify-between text-[8px] font-black uppercase px-1">
+                      <span className="truncate">{slime.rarity}</span>
+                      {owned && <span className="text-emerald-300">✓</span>}
+                    </span>
+                    <div className="my-auto flex items-center justify-center">
+                      <SlimeSprite slime={slime} size={52} glow staticMode={spinning} />
+                    </div>
+                    <div className="w-full bg-black/55 rounded px-1 py-0.5 text-[10px] font-black text-white truncate">
+                      {slime.name}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+
+          {errorBanner && (
+            <div className="pixel-inset border-rose-500/70 px-3 py-2 text-xs font-black text-rose-200 text-center">
+              {errorBanner}
+            </div>
+          )}
+
+          {/* Winner / Duplicate Token Reveal Banner */}
+          {revealResult && (
+            <div className="pixel-panel border-amber-300 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-amber-950/55 via-indigo-950/80 to-purple-950/60">
+              <div className="flex items-center gap-3 min-w-0">
+                <div
+                  className={`pixel-rarity-${revealResult.slime.rarity} w-14 h-14 rounded flex items-center justify-center shrink-0`}
+                >
+                  <SlimeSprite slime={revealResult.slime} size={46} glow animate />
+                </div>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span
+                      className={`pixel-tag px-2 py-0.5 text-[10px] font-black ${
+                        revealResult.isDuplicate
+                          ? 'bg-sky-400 text-slate-950'
+                          : 'bg-amber-300 text-slate-950'
+                      }`}
+                    >
+                      {revealResult.isDuplicate ? 'DUPLICATE SHARD BOUNTY' : 'NEW GUARDIAN UNLOCKED!'}
+                    </span>
+                    <span className={`pixel-tag px-1.5 py-0.5 text-[10px] font-black ${RARITY_META[revealResult.slime.rarity].badgeBg}`}>
+                      {revealResult.slime.rarity}
+                    </span>
+                    <span className={`text-xs font-extrabold ${ELEMENT_META[revealResult.slime.element].textClass}`}>
+                      {revealResult.slime.element}
+                    </span>
+                  </div>
+                  <div className="font-display text-lg font-bold text-white mt-0.5 truncate">
+                    {revealResult.slime.name} — {revealResult.slime.title}
+                  </div>
+                  {revealResult.isDuplicate ? (
+                    <div className="text-xs font-black text-emerald-300 flex items-center gap-2 mt-0.5 tabular-nums">
+                      <span>+1 Duplicate Shard gained! (Total: {revealResult.newDuplicateCount} — upgrade in Profile for Arena)</span>
+                    </div>
+                  ) : (
+                    <div className="text-xs text-slate-200 mt-0.5">
+                      ATK {revealResult.slime.baseAtk} · SPD {revealResult.slime.baseSpd} · RNG{' '}
+                      {revealResult.slime.rangeTiles.toFixed(1)} · CRIT {revealResult.slime.critChance}%
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => handleEquipRevealed(revealResult.slime)}
+                className="lobby-cmd-btn px-3.5 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                <Shield className="w-4 h-4" />
+                <span>
+                  {profile.avatarSlimeId === revealResult.slime.id ? 'Equipped ✓' : 'Equip & Set Avatar'}
+                </span>
+              </button>
+            </div>
+          )}
+
+          {/* Spin Action Buttons */}
+          <div className="flex flex-wrap items-center justify-center gap-2.5">
+            {activeTier.allowsFreeDaily && profile.freeRouletteAvailable && (
+              <button
+                type="button"
+                disabled={spinning}
+                onClick={() => triggerStumbleSpin(true)}
+                className="lobby-infinite-cta flex-1 min-w-[200px] max-w-sm h-12 mobile-landscape:h-10 px-5 rounded flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+              >
+                <Sparkles className="w-5 h-5 text-[#3b1704]" />
+                <span className="font-display text-base sm:text-lg font-black text-[#2f1503]">
+                  {spinning ? 'ROLLING...' : 'FREE DAILY SPIN'}
+                </span>
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={spinning || profile.gems < activeTier.gemCost}
+              onClick={() => triggerStumbleSpin(false)}
+              className="btn-gloss-blue flex-1 min-w-[200px] max-w-sm h-12 mobile-landscape:h-10 px-5 rounded border-2 border-[#060916] flex items-center justify-center gap-2 font-display text-base sm:text-lg font-bold text-white cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              <Dices className="w-5 h-5 text-amber-200" />
+              <span>{spinning ? 'SPINNING WHEEL...' : `SPIN · ${activeTier.gemCost}`}</span>
+              <GemIcon className="w-4 h-4" />
+            </button>
+          </div>
+        </section>
+
+        {/* Wheel Prize Pool & Duplicate Bounty Guide */}
+        <section className="pixel-panel p-3.5 sm:p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="font-display text-sm sm:text-base font-bold text-amber-200">
+              {activeTier.name} Prize Pool ({tierPool.length} Guardians)
+            </h3>
+            <span className="text-[11px] font-bold text-slate-300">
+              Duplicates stack shards to upgrade non-starter Guardians for Arena!
+            </span>
+          </div>
+
+          <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-5 mobile-landscape:grid-cols-5 gap-2">
+            {tierPool.map((slime) => {
+              const owned = Boolean(profile.ownedSlimes[slime.id]);
+              return (
+                <div
+                  key={slime.id}
+                  className={`pixel-rarity-${slime.rarity} rounded p-2 flex flex-col items-center text-center gap-1 relative ${
+                    owned ? '' : 'opacity-85'
+                  }`}
+                >
+                  <div className="w-full flex items-center justify-between text-[9px] font-black">
+                    <span>{slime.rarity}</span>
+                    {owned ? (
+                      <span className="px-1 rounded bg-emerald-500 text-slate-950 flex items-center gap-0.5">
+                        <Check className="w-2.5 h-2.5 stroke-[3]" />
+                      </span>
+                    ) : (
+                      <Lock className="w-3 h-3 text-slate-200/80" />
+                    )}
+                  </div>
+                  <SlimeSprite slime={slime} size={42} staticMode />
+                  <div className="w-full text-[11px] font-black text-white truncate">
+                    {slime.name}
+                  </div>
+                  <div className="text-[9px] font-bold text-slate-200/90 tabular-nums">
+                    {slime.element} · ATK {slime.baseAtk}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
       </main>
     </div>
   );

@@ -73,7 +73,7 @@ export function createInitialProfile(nowMs: number = Date.now()): PlayerProfile 
         id: 'mail_welcome',
         title: 'Founder Guardian Gift',
         sender: 'Castle Council',
-        body: 'Welcome to Slime Defense! Take these bonus Gems to recruit your next Guardian Slime in the Shop.',
+        body: 'Welcome to Slime Defense! Take these bonus Gems to spin for rare Guardian Slimes in Slime Gacha.',
         date: 'Today',
         rewardType: 'gems',
         rewardAmount: 100,
@@ -272,7 +272,7 @@ export function migrateSavedProfile(
       ? Math.max(0, Math.floor(raw.gems))
       : base.gems;
 
-  // Normalize ownedSlimes (drop legacy level/cards)
+  // Normalize ownedSlimes while preserving Arena upgrade level & duplicate shards
   const rawOwned =
     raw.ownedSlimes && typeof raw.ownedSlimes === 'object'
       ? (raw.ownedSlimes as Record<string, unknown>)
@@ -284,10 +284,20 @@ export function migrateSavedProfile(
         didMigrate = true;
         continue;
       }
-      if (entry && typeof entry === 'object' && ('level' in entry || 'cards' in entry)) {
-        didMigrate = true;
-      }
-      normalizedOwned[key] = { slimeId: key };
+      const obj = entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : null;
+      const isStarter = (STARTER_SLIME_IDS as readonly string[]).includes(key);
+      const rawLv = obj && typeof obj.level === 'number' && Number.isFinite(obj.level) ? Math.floor(obj.level) : 1;
+      const rawDups =
+        obj && typeof obj.duplicates === 'number' && Number.isFinite(obj.duplicates)
+          ? Math.max(0, Math.floor(obj.duplicates))
+          : 0;
+      const cleanLevel = isStarter ? 1 : Math.max(1, Math.min(10, rawLv));
+      const cleanDups = isStarter ? 0 : rawDups;
+      normalizedOwned[key] = {
+        slimeId: key,
+        ...(cleanLevel > 1 ? { level: cleanLevel } : {}),
+        ...(cleanDups > 0 ? { duplicates: cleanDups } : {}),
+      };
     }
   }
   const finalOwned =
@@ -397,6 +407,12 @@ export function migrateSavedProfile(
       typeof raw.freeRouletteAvailable === 'boolean'
         ? raw.freeRouletteAvailable
         : base.freeRouletteAvailable,
+    guildId:
+      raw.guildId === 'ember' || raw.guildId === 'glacial' || raw.guildId === 'astral'
+        ? raw.guildId
+        : undefined,
+    lastGuildClaimDate:
+      typeof raw.lastGuildClaimDate === 'string' ? raw.lastGuildClaimDate : undefined,
     quests: migrateQuests(raw.quests),
     mail: migrateMail(raw.mail),
     settings: {
