@@ -137,14 +137,14 @@ export const ArenaScreen: React.FC<{
 
       <main className="max-w-5xl mx-auto safe-px pt-3 sm:pt-5 space-y-3.5 sm:space-y-5">
         {/* Pixel Colosseum Squad Banner */}
-        <section className="pixel-panel relative overflow-hidden">
+        <section className="pixel-panel relative overflow-hidden min-h-[116px] sm:min-h-[144px] mobile-landscape:min-h-[96px] flex items-center">
           <img
             src={arenaColosseumBgUrl}
             alt="Pixel stone colosseum arena"
             referrerPolicy="no-referrer"
-            className="w-full h-32 sm:h-40 mobile-landscape:h-24 object-cover opacity-55 [image-rendering:pixelated]"
+            className="absolute inset-0 w-full h-full object-cover opacity-55 [image-rendering:pixelated]"
           />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#090d22]/92 via-[#090d22]/70 to-[#090d22]/90 px-3.5 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+          <div className="relative z-10 w-full bg-gradient-to-r from-[#090d22]/92 via-[#090d22]/72 to-[#090d22]/90 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="pixel-tag px-2 py-0.5 bg-amber-400 text-slate-950 text-[10px] font-black uppercase">
@@ -186,22 +186,22 @@ export const ArenaScreen: React.FC<{
               </div>
             </div>
 
-            <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-              <div className="pixel-inset px-2.5 py-1.5 text-center">
-                <div className="text-[9px] font-bold uppercase text-slate-400">Daily Fights</div>
-                <div className="font-display text-sm sm:text-lg font-bold text-rose-300 tabular-nums">
+            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+              <div className="pixel-inset px-2 sm:px-2.5 py-1 sm:py-1.5 text-center">
+                <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">Daily Fights</div>
+                <div className="font-display text-xs sm:text-lg font-bold text-rose-300 tabular-nums">
                   {battlesRemaining}/{ARENA_DAILY_LIMIT}
                 </div>
               </div>
-              <div className="pixel-inset px-2.5 py-1.5 text-center">
-                <div className="text-[9px] font-bold uppercase text-slate-400">Squad Power</div>
-                <div className="font-display text-sm sm:text-lg font-bold text-amber-300 tabular-nums">
+              <div className="pixel-inset px-2 sm:px-2.5 py-1 sm:py-1.5 text-center">
+                <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">Squad Power</div>
+                <div className="font-display text-xs sm:text-lg font-bold text-amber-300 tabular-nums">
                   {playerPower}
                 </div>
               </div>
-              <div className="pixel-inset px-2.5 py-1.5 text-center">
-                <div className="text-[9px] font-bold uppercase text-slate-400">League Pts</div>
-                <div className="font-display text-sm sm:text-lg font-bold text-sky-300 tabular-nums">
+              <div className="pixel-inset px-2 sm:px-2.5 py-1 sm:py-1.5 text-center">
+                <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">League Pts</div>
+                <div className="font-display text-xs sm:text-lg font-bold text-sky-300 tabular-nums">
                   {profile.leaguePoints} LP
                 </div>
               </div>
@@ -250,20 +250,20 @@ export const ArenaScreen: React.FC<{
         )}
 
         {/* Responsive 2-Column Split on Desktop & Mobile Landscape */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 mobile-landscape:grid-cols-[1.35fr_1fr] gap-3.5 sm:gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 mobile-landscape:grid-cols-[1.4fr_1fr] gap-3 sm:gap-4">
           {/* Challengers List */}
-          <section className="lg:col-span-2 space-y-2.5">
-            <div className="flex items-center justify-between">
+          <section className="lg:col-span-2 space-y-2.5 min-w-0">
+            <div className="flex flex-wrap items-center justify-between gap-1.5">
               <h3 className="font-display text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
-                <Swords className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400" />
+                <Swords className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400 shrink-0" />
                 <span>Select Challenger</span>
               </h3>
-              <span className="text-[11px] font-bold text-slate-400">
-                Matched ±20% of Squad Power
+              <span className="text-[10px] sm:text-[11px] font-bold text-slate-400">
+                Matched ±20% Power
               </span>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-2.5">
+            <div className="grid grid-cols-1 gap-2.5">
               {opponents.map((opp) => {
                 const avatar = SLIME_MAP[opp.avatarSlimeId] ?? SLIME_MAP.ember_pup;
                 const oppReward =
@@ -272,22 +272,22 @@ export const ArenaScreen: React.FC<{
                 return (
                   <div
                     key={opp.id}
-                    className="pixel-panel p-3 flex items-center justify-between gap-3"
+                    className="pixel-panel p-2.5 sm:p-3 flex items-center justify-between gap-2.5"
                   >
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <div className="pixel-inset w-11 h-11 flex items-center justify-center shrink-0">
-                        <SlimeSprite slime={avatar} size={36} staticMode />
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
+                      <div className="pixel-inset w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
+                        <SlimeSprite slime={avatar} size={34} staticMode />
                       </div>
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5 flex-wrap">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
                           <span className="font-display text-sm sm:text-base font-bold text-white truncate">
                             {opp.name}
                           </span>
-                          <span className="pixel-tag px-1.5 py-0.5 bg-rose-600/80 text-[9px] font-black text-white">
+                          <span className="pixel-tag px-1.5 py-0.5 bg-rose-600/80 text-[9px] font-black text-white shrink-0">
                             {opp.rankTitle}
                           </span>
                         </div>
-                        <div className="text-[11px] text-slate-300 font-bold tabular-nums mt-0.5">
+                        <div className="text-[11px] text-slate-300 font-bold tabular-nums mt-0.5 whitespace-nowrap">
                           PWR <strong className="text-amber-300">{opp.powerScore}</strong> ·{' '}
                           {opp.leaguePoints} LP
                         </div>
@@ -298,7 +298,7 @@ export const ArenaScreen: React.FC<{
                       type="button"
                       disabled={battlesRemaining <= 0}
                       onClick={() => handleFight(opp)}
-                      className="lobby-cmd-btn px-3.5 py-2 rounded bg-gradient-to-b from-rose-500 to-rose-700 hover:brightness-110 text-xs font-black text-white flex flex-col items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
+                      className="lobby-cmd-btn min-w-[78px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded bg-gradient-to-b from-rose-500 to-rose-700 hover:brightness-110 text-xs font-black text-white flex flex-col items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
                     >
                       <span className="flex items-center gap-1">
                         <Swords className="w-3.5 h-3.5" />
