@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard';
 import { WalletLoginScreen } from './components/WalletLoginScreen';
 import {
@@ -123,21 +123,48 @@ export default function App() {
     soundFx.volume = (profile.settings.sfxVolume ?? 85) / 100;
   }, [profile, activeWalletAddr]);
 
-  // Sync profile to Supabase / backend when signed in (debounced 600ms)
+  // Sync ONLY client-editable preferences (nickname, avatar, deck, settings) when actually changed,
+  // avoiding redundant Vercel serverless invocations on server-authoritative updates & ticket ticks.
+  const clientPrefsSnapshot = JSON.stringify({
+    n: profile.nickname,
+    a: profile.avatarSlimeId,
+    d: profile.equippedDeckIds,
+    s: profile.settings,
+  });
+  const lastSyncedPrefsRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!authToken || !walletSession) return;
+    if (!authToken || !walletSession) {
+      lastSyncedPrefsRef.current = null;
+      return;
+    }
+    if (lastSyncedPrefsRef.current === null) {
+      lastSyncedPrefsRef.current = clientPrefsSnapshot;
+      return;
+    }
+    if (lastSyncedPrefsRef.current === clientPrefsSnapshot) {
+      return;
+    }
     const id = window.setTimeout(() => {
+      lastSyncedPrefsRef.current = clientPrefsSnapshot;
       void fetch('/api/profile', {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${authToken}`,
         },
-        body: JSON.stringify({ profile }),
+        body: JSON.stringify({
+          profile: {
+            nickname: profile.nickname,
+            avatarSlimeId: profile.avatarSlimeId,
+            equippedDeckIds: profile.equippedDeckIds,
+            settings: profile.settings,
+          },
+        }),
       }).catch(() => {});
-    }, 600);
+    }, 1200);
     return () => window.clearTimeout(id);
-  }, [profile, authToken, walletSession]);
+  }, [clientPrefsSnapshot, authToken, walletSession, profile.nickname, profile.avatarSlimeId, profile.equippedDeckIds, profile.settings]);
 
   // Fetch public LiveOps config (maintenance mode, etc.)
   useEffect(() => {
