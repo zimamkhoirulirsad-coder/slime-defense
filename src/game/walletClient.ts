@@ -1,4 +1,5 @@
-import { parseEther } from 'ethers';
+import { Interface, parseEther, parseUnits } from 'ethers';
+import { BASE_CHAIN_ID, BASE_USDC_CONTRACT, BASE_USDC_DECIMALS, type PaymentAsset } from './economy';
 import type { PlayerProfile, WalletSession } from './types';
 
 export function isLocalDevHost(): boolean {
@@ -300,15 +301,59 @@ export async function logoutWalletSession(token: string | null): Promise<void> {
   }
 }
 
+async function ensureBaseNetwork(provider: Eip1193Provider): Promise<number> {
+  const baseHex = `0x${BASE_CHAIN_ID.toString(16)}`; // 0x2105
+  try {
+    const hex = await provider.request({ method: 'eth_chainId' });
+    if (typeof hex === 'string' && Number.parseInt(hex, 16) === BASE_CHAIN_ID) {
+      return BASE_CHAIN_ID;
+    }
+  } catch {
+    // Proceed to switch
+  }
+  try {
+    await provider.request({
+      method: 'wallet_switchEthereumChain',
+      params: [{ chainId: baseHex }],
+    });
+    return BASE_CHAIN_ID;
+  } catch (err) {
+    const code = (err as { code?: number } | null)?.code;
+    if (code === 4902) {
+      await provider.request({
+        method: 'wallet_addEthereumChain',
+        params: [
+          {
+            chainId: baseHex,
+            chainName: 'Base',
+            nativeCurrency: { name: 'Ether', symbol: 'ETH', decimals: 18 },
+            rpcUrls: ['https://mainnet.base.org'],
+            blockExplorerUrls: ['https://basescan.org'],
+          },
+        ],
+      });
+      return BASE_CHAIN_ID;
+    }
+    if (code === 4001) {
+      throw new Error('Please switch your wallet network to Base Mainnet to continue.');
+    }
+    throw err;
+  }
+}
+
+const ERC20_TRANSFER_IFACE = new Interface(['function transfer(address to, uint256 amount)']);
+
 export async function sendTreasuryPayment(params: {
   toAddress: string;
+  asset: PaymentAsset;
   amountEth: string;
-}): Promise<{ txHash: string; chainId: number }> {
+  amountUsd: number;
+}): Promise<{ txHash: string; chainId: number; asset: PaymentAsset }> {
   const wallets = await discoverInjectedWallets(300);
   const provider = wallets[0]?.provider ?? window.ethereum;
   if (!provider) {
     throw new Error(
-      'No Web3 wallet detected. Connect MetaMask / Trust / OKX or submit your TX hash manually.',
+      'No Web3 wallet detected. Connect MetaMask / Trust / OKX or submit your Base TX hash manually.',
     );
   }
 
@@ -323,29 +368,30 @@ export async function sendTreasuryPayment(params: {
   const from = Array.isArray(accountsRaw) && typeof accountsRaw[0] === 'string' ? accountsRaw[0] : '';
   if (!from) throw new Error('No active wallet account selected.');
 
-  let chainId = 1;
-  try {
-    const hex = await provider.request({ method: 'eth_chainId' });
-    if (typeof hex === 'string') {
-      const parsed = Number.parseInt(hex, 16);
-      if (Number.isInteger(parsed) && parsed > 0) chainId = parsed;
-    }
-  } catch {
-    chainId = 1;
-  }
+  const chainId = await ensureBaseNetwork(provider);
 
-  const valueHex = `0x${parseEther(params.amountEth).toString(16)}`;
+  const txParams: Record<string, string> =
+    params.asset === 'USDC_BASE'
+      ? {
+          from,
+          to: BASE_USDC_CONTRACT,
+          value: '0x0',
+          data: ERC20_TRANSFER_IFACE.encodeFunctionData('transfer', [
+            params.toAddress,
+            parseUnits(String(params.amountUsd), BASE_USDC_DECIMALS),
+          ]),
+        }
+      : {
+          from,
+          to: params.toAddress,
+          value: `0x${parseEther(params.amountEth).toString(16)}`,
+        };
+
   let txHashRaw: unknown;
   try {
     txHashRaw = await provider.request({
       method: 'eth_sendTransaction',
-      params: [
-        {
-          from,
-          to: params.toAddress,
-          value: valueHex,
-        },
-      ],
+      params: [txParams],
     });
   } catch (err) {
     const code = (err as { code?: number } | null)?.code;
@@ -356,5 +402,5 @@ export async function sendTreasuryPayment(params: {
   if (typeof txHashRaw !== 'string' || !/^0x[a-fA-F0-9]{64}$/.test(txHashRaw)) {
     throw new Error('Invalid transaction hash returned by wallet.');
   }
-  return { txHash: txHashRaw, chainId };
+  return { txHash: txHashRaw, chainId, asset: params.asset };
 }

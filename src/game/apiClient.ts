@@ -1,4 +1,4 @@
-import type { GachaWheelTierId } from './economy';
+import type { GachaWheelTierId, PaymentAsset } from './economy';
 import type { ArenaOpponent, PlayerProfile, SlimeDefinition } from './types';
 
 async function postAuthed<T>(
@@ -113,6 +113,7 @@ export function apiSubmitPayment(
   token: string,
   payload: {
     itemType: 'gems' | 'slimepass';
+    asset: PaymentAsset;
     packageId?: string;
     txHash: string;
     chainId?: number;

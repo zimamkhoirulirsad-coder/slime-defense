@@ -18,6 +18,10 @@ export const WITHDRAW_FEE_RATE = 0.05;
 export const EARNER_PASS_PRICE_USD = 1;
 export const EARNER_PASS_PRICE_ETH = '0.0004';
 export const TREASURY_WALLET_ADDRESS = '0xF6Fdd7B3D779c93D0095C12a4c40f3B07bC8D867';
+export const BASE_CHAIN_ID = 8453;
+export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';
+export const BASE_USDC_DECIMALS = 6;
+export type PaymentAsset = 'ETH_BASE' | 'USDC_BASE';
 
 export interface GemTopupPackage {
   id: 'pouch' | 'chest' | 'vault' | 'sovereign';

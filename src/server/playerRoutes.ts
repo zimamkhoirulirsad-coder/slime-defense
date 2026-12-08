@@ -1,6 +1,11 @@
 import type { Express, Request, Response } from 'express';
-import { JsonRpcProvider } from 'ethers';
+import { Interface, JsonRpcProvider, parseEther, parseUnits } from 'ethers';
 import {
+  BASE_CHAIN_ID,
+  BASE_USDC_CONTRACT,
+  BASE_USDC_DECIMALS,
+  EARNER_PASS_PRICE_ETH,
+  EARNER_PASS_PRICE_USD,
   GACHA_WHEEL_TIERS,
   GEM_TOPUP_PACKAGES,
   OPERATOR_BUFF_COST_ORI,
@@ -22,6 +27,7 @@ import {
   upgradeSlimeForArena,
   withdrawOrichalcumAsUsd,
   type GachaWheelTierId,
+  type PaymentAsset,
 } from '../game/economy.ts';
 import { SLIME_MAP } from '../game/slimeCatalog.ts';
 import { applyDailyResetIfNeeded } from '../game/storage.ts';
@@ -81,7 +87,9 @@ export function registerPlayerRoutes(
     });
   });
 
-  // Server-authoritative Web3 Payment Verification (Gem Top-Up & SlimePass Unlock)
+  // Server-authoritative Web3 Payment Verification (Base Mainnet ETH & USDC)
+  const ERC20_TRANSFER_IFACE = new Interface(['function transfer(address to, uint256 amount)']);
+
   app.post('/api/payments/submit', gameplayWriteLimiter, async (req, res) => {
     const auth = requireActivePlayer(req, res);
     if (!auth) return;
@@ -92,13 +100,26 @@ export function registerPlayerRoutes(
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const itemType = body.itemType === 'slimepass' ? 'slimepass' : 'gems';
+    const asset: PaymentAsset = body.asset === 'USDC_BASE' ? 'USDC_BASE' : 'ETH_BASE';
     const packageId = sanitizePlainText(body.packageId, 24);
     const txHash = typeof body.txHash === 'string' ? body.txHash.trim() : '';
-    const chainId = Math.max(1, Math.floor(Number(body.chainId) || session.chainId || 1));
 
     if (!/^0x[a-fA-F0-9]{64}$/.test(txHash)) {
       res.status(400).json({ error: 'Invalid transaction hash (expected 0x + 64 hex characters).' });
       return;
+    }
+
+    let expectedUsd = EARNER_PASS_PRICE_USD;
+    let expectedEth = EARNER_PASS_PRICE_ETH;
+    const selectedPkg =
+      itemType === 'gems' ? GEM_TOPUP_PACKAGES.find((p) => p.id === packageId) : undefined;
+    if (itemType === 'gems') {
+      if (!selectedPkg) {
+        res.status(400).json({ error: 'Invalid Gem Top-Up package.' });
+        return;
+      }
+      expectedUsd = selectedPkg.priceUsd;
+      expectedEth = selectedPkg.priceEth;
     }
 
     // Anti-replay check: each TX hash can only be claimed once (memory + Supabase)
@@ -111,70 +132,90 @@ export function registerPlayerRoutes(
       return;
     }
 
-    // Fast multi-chain RPC verification with retry for newly broadcast mempool TXs
-    const PUBLIC_RPC_BY_CHAIN: Record<number, string[]> = {
-      1: ['https://ethereum-rpc.publicnode.com', 'https://eth.llamarpc.com'],
-      10: ['https://optimism-rpc.publicnode.com', 'https://mainnet.optimism.io'],
-      56: ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org'],
-      137: ['https://polygon-bor-rpc.publicnode.com', 'https://polygon-rpc.com'],
-      8453: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
-      42161: ['https://arbitrum-one-rpc.publicnode.com', 'https://arb1.arbitrum.io/rpc'],
-      11155111: ['https://ethereum-sepolia-rpc.publicnode.com'],
-    };
+    // Fast Base Mainnet (8453) RPC verification with retry for newly broadcast mempool TXs
     const customRpc = process.env.PAYMENT_RPC_URL?.trim();
     const rpcCandidates = Array.from(
-      new Set([customRpc, ...(PUBLIC_RPC_BY_CHAIN[chainId] ?? [])].filter((u): u is string => Boolean(u))),
+      new Set(
+        [
+          customRpc,
+          'https://base-rpc.publicnode.com',
+          'https://mainnet.base.org',
+          'https://base.llamarpc.com',
+        ].filter((u): u is string => Boolean(u)),
+      ),
     );
 
-    let verifiedStatus: 'verified' | 'pending_rpc' = 'pending_rpc';
-    if (rpcCandidates.length > 0) {
-      const retryDelays = [0, 700, 1400];
-      let matchedWrongRecipient = false;
-      let revertedOnChain = false;
+    const minExpectedEthWei = (parseEther(expectedEth) * 90n) / 100n;
+    const minExpectedUsdcUnits = parseUnits(String(expectedUsd), BASE_USDC_DECIMALS);
 
-      outer: for (let attempt = 0; attempt < retryDelays.length; attempt++) {
-        if (retryDelays[attempt] > 0) {
-          await new Promise((r) => setTimeout(r, retryDelays[attempt]));
-        }
-        for (const rpcUrl of rpcCandidates) {
-          try {
-            const provider = new JsonRpcProvider(rpcUrl, chainId, { staticNetwork: true });
-            const tx = await Promise.race([
-              provider.getTransaction(txHash),
-              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2800)),
-            ]);
-            if (tx) {
-              if (!tx.to || tx.to.toLowerCase() !== treasuryAddress.toLowerCase()) {
-                matchedWrongRecipient = true;
-                break outer;
-              }
-              const receipt = await Promise.race([
-                provider.getTransactionReceipt(txHash),
-                new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
-              ]);
-              if (receipt && receipt.status === 0) {
-                revertedOnChain = true;
-                break outer;
-              }
-              verifiedStatus = 'verified';
+    let verifiedStatus: 'verified' | 'pending_rpc' = 'pending_rpc';
+    let rejectionError: string | null = null;
+    const retryDelays = [0, 700, 1400];
+
+    outer: for (let attempt = 0; attempt < retryDelays.length; attempt++) {
+      if (retryDelays[attempt] > 0) {
+        await new Promise((r) => setTimeout(r, retryDelays[attempt]));
+      }
+      for (const rpcUrl of rpcCandidates) {
+        try {
+          const provider = new JsonRpcProvider(rpcUrl, BASE_CHAIN_ID, { staticNetwork: true });
+          const tx = await Promise.race([
+            provider.getTransaction(txHash),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 2800)),
+          ]);
+          if (!tx) continue;
+
+          if (asset === 'USDC_BASE') {
+            if (!tx.to || tx.to.toLowerCase() !== BASE_USDC_CONTRACT.toLowerCase()) {
+              rejectionError = 'Transaction was not sent to the official Base USDC contract.';
               break outer;
             }
-          } catch {
-            // Try next RPC candidate smoothly
+            try {
+              const decoded = ERC20_TRANSFER_IFACE.decodeFunctionData('transfer', tx.data);
+              const recipient = String(decoded[0] ?? '').toLowerCase();
+              const amount = BigInt(decoded[1] ?? 0);
+              if (recipient !== treasuryAddress.toLowerCase()) {
+                rejectionError = `USDC recipient does not match Treasury Wallet (${treasuryAddress}).`;
+                break outer;
+              }
+              if (amount < minExpectedUsdcUnits) {
+                rejectionError = `USDC amount is below $${expectedUsd}.00 USDC required for this item.`;
+                break outer;
+              }
+            } catch {
+              rejectionError = 'Transaction data is not a valid USDC transfer.';
+              break outer;
+            }
+          } else {
+            if (!tx.to || tx.to.toLowerCase() !== treasuryAddress.toLowerCase()) {
+              rejectionError = `ETH recipient does not match Treasury Wallet (${treasuryAddress}).`;
+              break outer;
+            }
+            if (tx.value < minExpectedEthWei) {
+              rejectionError = `ETH value is below the required ${expectedEth} ETH on Base.`;
+              break outer;
+            }
           }
+
+          const receipt = await Promise.race([
+            provider.getTransactionReceipt(txHash),
+            new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
+          ]);
+          if (receipt && receipt.status === 0) {
+            rejectionError = 'Transaction failed or reverted on Base.';
+            break outer;
+          }
+          verifiedStatus = 'verified';
+          break outer;
+        } catch {
+          // Try next Base RPC candidate smoothly
         }
       }
+    }
 
-      if (matchedWrongRecipient) {
-        res.status(400).json({
-          error: `Transaction recipient does not match Treasury Wallet (${treasuryAddress}).`,
-        });
-        return;
-      }
-      if (revertedOnChain) {
-        res.status(400).json({ error: 'Transaction failed or reverted on-chain.' });
-        return;
-      }
+    if (rejectionError) {
+      res.status(400).json({ error: rejectionError });
+      return;
     }
 
     if (itemType === 'slimepass') {
@@ -196,7 +237,7 @@ export function registerPlayerRoutes(
         balanceAfter: player.profile.usdBalance,
         txType: 'slimepass_purchase',
         referenceId: txHash,
-        note: `SlimePass unlocked via Web3 payment to ${treasuryAddress} (Chain #${chainId}, rpc:${verifiedStatus})`,
+        note: `SlimePass unlocked via ${asset} to ${treasuryAddress} (Base #${BASE_CHAIN_ID}, rpc:${verifiedStatus})`,
         actor: session.address,
       });
       db.saveToDisk();
@@ -209,11 +250,7 @@ export function registerPlayerRoutes(
       return;
     }
 
-    const pkg = GEM_TOPUP_PACKAGES.find((p) => p.id === packageId);
-    if (!pkg) {
-      res.status(400).json({ error: 'Invalid Gem Top-Up package.' });
-      return;
-    }
+    const pkg = selectedPkg!;
     const totalGems = pkg.gems + pkg.bonusGems;
     player.profile = {
       ...player.profile,
@@ -227,7 +264,7 @@ export function registerPlayerRoutes(
       balanceAfter: player.profile.gems,
       txType: 'gem_topup',
       referenceId: txHash,
-      note: `Top-up ${pkg.name} (+${totalGems} Gems / $${pkg.priceUsd}) to ${treasuryAddress} (Chain #${chainId}, rpc:${verifiedStatus})`,
+      note: `Top-up ${pkg.name} (+${totalGems} Gems / $${pkg.priceUsd} via ${asset}) to ${treasuryAddress} (Base #${BASE_CHAIN_ID}, rpc:${verifiedStatus})`,
       actor: session.address,
     });
     db.saveToDisk();
@@ -236,7 +273,7 @@ export function registerPlayerRoutes(
       ok: true,
       profile: player.profile,
       gemsAdded: totalGems,
-      message: `Top-up confirmed! +${totalGems.toLocaleString()} Gems credited to your account.`,
+      message: `Top-up confirmed on Base! +${totalGems.toLocaleString()} Gems credited to your account.`,
     });
   });
 

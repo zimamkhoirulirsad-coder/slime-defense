@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { apiShopAction, apiSubmitPayment, apiWithdrawOri } from '../game/apiClient';
 import {
+  BASE_CHAIN_ID,
   EARNER_PASS_PRICE_ETH,
   EARNER_PASS_PRICE_USD,
   GEM_TOPUP_PACKAGES,
@@ -32,6 +33,7 @@ import {
   buyOperatorTicket,
   withdrawOrichalcumAsUsd,
   type GemTopupPackage,
+  type PaymentAsset,
 } from '../game/economy';
 import {
   ELEMENT_META,
@@ -169,6 +171,7 @@ export const ShopScreen: React.FC<{
   const [copiedTreasury, setCopiedTreasury] = useState(false);
   const [manualTxHash, setManualTxHash] = useState('');
   const [manualTarget, setManualTarget] = useState<string>('pouch');
+  const [paymentAsset, setPaymentAsset] = useState<PaymentAsset>('USDC_BASE');
 
   const handleCopyTreasury = async () => {
     try {
@@ -189,14 +192,18 @@ export const ShopScreen: React.FC<{
       return;
     }
     setPayingKey(pkg.id);
-    setFeedback(`Confirm ${pkg.priceEth} ETH transfer to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)}) in your wallet...`);
+    const assetLabel = paymentAsset === 'USDC_BASE' ? `${pkg.priceUsd} USDC` : `${pkg.priceEth} ETH`;
+    setFeedback(`Confirm ${assetLabel} on Base transfer to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)}) in your wallet...`);
     try {
       const { txHash, chainId } = await sendTreasuryPayment({
         toAddress: TREASURY_WALLET_ADDRESS,
+        asset: paymentAsset,
         amountEth: pkg.priceEth,
+        amountUsd: pkg.priceUsd,
       });
       const res = await apiSubmitPayment(authToken, {
         itemType: 'gems',
+        asset: paymentAsset,
         packageId: pkg.id,
         txHash,
         chainId,
@@ -231,8 +238,8 @@ export const ShopScreen: React.FC<{
       const res = await apiSubmitPayment(
         authToken,
         manualTarget === 'slimepass'
-          ? { itemType: 'slimepass', txHash: cleanHash }
-          : { itemType: 'gems', packageId: manualTarget, txHash: cleanHash },
+          ? { itemType: 'slimepass', asset: paymentAsset, txHash: cleanHash, chainId: BASE_CHAIN_ID }
+          : { itemType: 'gems', asset: paymentAsset, packageId: manualTarget, txHash: cleanHash, chainId: BASE_CHAIN_ID },
       );
       soundFx.playWin();
       onUpdateProfile(res.profile);
@@ -349,14 +356,21 @@ export const ShopScreen: React.FC<{
     if (payingKey) return;
     if (authToken) {
       setPayingKey('slimepass');
-      setFeedback(`Confirm ${EARNER_PASS_PRICE_ETH} ETH ($${EARNER_PASS_PRICE_USD}) SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
+      const assetLabel =
+        paymentAsset === 'USDC_BASE'
+          ? `${EARNER_PASS_PRICE_USD} USDC`
+          : `${EARNER_PASS_PRICE_ETH} ETH`;
+      setFeedback(`Confirm ${assetLabel} on Base SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
       try {
         const { txHash, chainId } = await sendTreasuryPayment({
           toAddress: TREASURY_WALLET_ADDRESS,
+          asset: paymentAsset,
           amountEth: EARNER_PASS_PRICE_ETH,
+          amountUsd: EARNER_PASS_PRICE_USD,
         });
         const res = await apiSubmitPayment(authToken, {
           itemType: 'slimepass',
+          asset: paymentAsset,
           txHash,
           chainId,
         });
@@ -417,40 +431,68 @@ export const ShopScreen: React.FC<{
           </div>
         )}
 
-        {/* Web3 Gem Top-Up Vault -> Treasury Wallet */}
+        {/* Web3 Gem Top-Up Vault -> Treasury Wallet (Base Mainnet) */}
         <section className="pixel-panel p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <GemIcon className="w-5 h-5 shrink-0" />
               <div>
                 <h3 className="font-display text-base sm:text-lg font-bold text-sky-200 leading-tight">
-                  Gems Top-Up Vault (Web3)
+                  Gems Top-Up Vault (Base Network)
                 </h3>
                 <p className="text-[11px] text-slate-300">
-                  Pay directly with your Web3 wallet to our official Treasury Wallet to receive Gems &amp; spin Slime Gacha.
+                  Pay on Base Mainnet with <strong className="text-sky-200">USDC</strong> or <strong className="text-amber-200">ETH</strong> to our Treasury Wallet for instant Gems &amp; Slime Gacha spins.
                 </p>
               </div>
             </div>
-            <button
-              type="button"
-              onClick={handleCopyTreasury}
-              title={TREASURY_WALLET_ADDRESS}
-              className="pixel-inset px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-mono font-bold text-amber-200 hover:border-amber-300 cursor-pointer shrink-0"
-            >
-              <Wallet className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-              <span>Treasury: {shortenWalletAddress(TREASURY_WALLET_ADDRESS)}</span>
-              {copiedTreasury ? (
-                <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
-              ) : (
-                <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-              )}
-            </button>
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              <div className="pixel-inset p-0.5 flex items-center gap-1 text-[11px] font-black">
+                <button
+                  type="button"
+                  onClick={() => setPaymentAsset('USDC_BASE')}
+                  className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                    paymentAsset === 'USDC_BASE'
+                      ? 'bg-sky-500 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  USDC (Base)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPaymentAsset('ETH_BASE')}
+                  className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
+                    paymentAsset === 'ETH_BASE'
+                      ? 'bg-amber-400 text-slate-950'
+                      : 'text-slate-300 hover:text-white'
+                  }`}
+                >
+                  ETH (Base)
+                </button>
+              </div>
+              <button
+                type="button"
+                onClick={handleCopyTreasury}
+                title={TREASURY_WALLET_ADDRESS}
+                className="pixel-inset px-2.5 py-1.5 flex items-center gap-1.5 text-[11px] font-mono font-bold text-amber-200 hover:border-amber-300 cursor-pointer shrink-0"
+              >
+                <Wallet className="w-3.5 h-3.5 text-amber-300 shrink-0" />
+                <span>Treasury: {shortenWalletAddress(TREASURY_WALLET_ADDRESS)}</span>
+                {copiedTreasury ? (
+                  <Check className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+                ) : (
+                  <Copy className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                )}
+              </button>
+            </div>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {GEM_TOPUP_PACKAGES.map((pkg) => {
               const totalGems = pkg.gems + pkg.bonusGems;
               const isPaying = payingKey === pkg.id;
+              const payLabel =
+                paymentAsset === 'USDC_BASE' ? `${pkg.priceUsd} USDC` : `${pkg.priceEth} ETH`;
               return (
                 <div
                   key={pkg.id}
@@ -468,7 +510,7 @@ export const ShopScreen: React.FC<{
                       <span>{totalGems.toLocaleString()}</span>
                     </div>
                     <div className="text-[10px] font-bold text-slate-300 mt-0.5 tabular-nums">
-                      ${pkg.priceUsd}.00 USD · {pkg.priceEth} ETH
+                      {pkg.priceUsd} USDC · {pkg.priceEth} ETH (Base)
                     </div>
                   </div>
                   <button
@@ -478,14 +520,14 @@ export const ShopScreen: React.FC<{
                     className="btn-gloss-yellow w-full py-2 px-2.5 rounded text-xs font-black text-slate-950 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-55"
                   >
                     <Wallet className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isPaying ? 'Processing...' : `Top Up $${pkg.priceUsd}`}</span>
+                    <span>{isPaying ? 'Processing...' : `Pay ${payLabel}`}</span>
                   </button>
                 </div>
               );
             })}
           </div>
 
-          {/* Manual TX Hash Verification for Exchange/External Wallet Transfers */}
+          {/* Manual TX Hash Verification for Base Transfers */}
           <form
             onSubmit={handleManualTxSubmit}
             className="pixel-inset p-2.5 flex flex-wrap items-center gap-2"
@@ -498,18 +540,18 @@ export const ShopScreen: React.FC<{
             >
               {GEM_TOPUP_PACKAGES.map((p) => (
                 <option key={p.id} value={p.id}>
-                  {p.name} ({p.gems + p.bonusGems} Gems · {p.priceEth} ETH)
+                  {p.name} ({p.gems + p.bonusGems} Gems · {paymentAsset === 'USDC_BASE' ? `${p.priceUsd} USDC` : `${p.priceEth} ETH`})
                 </option>
               ))}
               <option value="slimepass">
-                SlimePass ($1 · {EARNER_PASS_PRICE_ETH} ETH)
+                SlimePass ({paymentAsset === 'USDC_BASE' ? `${EARNER_PASS_PRICE_USD} USDC` : `${EARNER_PASS_PRICE_ETH} ETH`})
               </option>
             </select>
             <input
               type="text"
               value={manualTxHash}
               onChange={(e) => setManualTxHash(e.target.value)}
-              placeholder="Already sent to Treasury? Paste 0x... TX Hash"
+              placeholder={`Sent ${paymentAsset === 'USDC_BASE' ? 'USDC' : 'ETH'} on Base? Paste 0x... TX Hash`}
               className="flex-1 min-w-[200px] rounded bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-300"
             />
             <button
@@ -669,7 +711,13 @@ export const ShopScreen: React.FC<{
                   className="btn-gloss-emerald w-full min-h-[42px] py-2.5 px-4 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1 cursor-pointer"
                 >
                   <DollarSign className="w-4 h-4 shrink-0" />
-                  <span>Unlock SlimePass · ${EARNER_PASS_PRICE_USD}</span>
+                  <span>
+                    Unlock SlimePass ·{' '}
+                    {paymentAsset === 'USDC_BASE'
+                      ? `${EARNER_PASS_PRICE_USD} USDC`
+                      : `${EARNER_PASS_PRICE_ETH} ETH`}{' '}
+                    (Base)
+                  </span>
                 </button>
               )}
             </div>
@@ -883,6 +931,7 @@ export const ExchangeScreen: React.FC<{
 }) => {
   const [oriInput, setOriInput] = useState(String(MIN_EXCHANGE_ORI));
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [paymentAsset, setPaymentAsset] = useState<PaymentAsset>('USDC_BASE');
 
   const parsedOri = Math.max(0, Math.floor(Number(oriInput) || 0));
   const grossUsdPreview = Number((parsedOri / ORI_PER_USD).toFixed(2));
@@ -891,14 +940,21 @@ export const ExchangeScreen: React.FC<{
 
   const handleActivatePass = async () => {
     if (authToken) {
-      setStatusMsg(`Confirm ${EARNER_PASS_PRICE_ETH} ETH ($${EARNER_PASS_PRICE_USD}) SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
+      const assetLabel =
+        paymentAsset === 'USDC_BASE'
+          ? `${EARNER_PASS_PRICE_USD} USDC`
+          : `${EARNER_PASS_PRICE_ETH} ETH`;
+      setStatusMsg(`Confirm ${assetLabel} on Base SlimePass payment to Treasury (${shortenWalletAddress(TREASURY_WALLET_ADDRESS)})...`);
       try {
         const { txHash, chainId } = await sendTreasuryPayment({
           toAddress: TREASURY_WALLET_ADDRESS,
+          asset: paymentAsset,
           amountEth: EARNER_PASS_PRICE_ETH,
+          amountUsd: EARNER_PASS_PRICE_USD,
         });
         const res = await apiSubmitPayment(authToken, {
           itemType: 'slimepass',
+          asset: paymentAsset,
           txHash,
           chainId,
         });
@@ -1052,16 +1108,46 @@ export const ExchangeScreen: React.FC<{
                 {profile.hasEarnerPass ? 'SlimePass: ACTIVE' : 'SlimePass: LOCKED'}
               </span>
               {!profile.hasEarnerPass && (
-                <button
-                  type="button"
-                  data-promo-target="exchange-pass"
-                  onClick={handleActivatePass}
-                  className={`btn-gloss-emerald px-3.5 py-1.5 rounded-xl text-xs font-black text-white cursor-pointer transition-transform ${
-                    promoPassPress ? 'scale-95 ring-2 ring-white brightness-125' : ''
-                  }`}
-                >
-                  Unlock SlimePass (${EARNER_PASS_PRICE_USD})
-                </button>
+                <>
+                  <div className="pixel-inset p-0.5 flex items-center gap-1 text-[11px] font-black">
+                    <button
+                      type="button"
+                      onClick={() => setPaymentAsset('USDC_BASE')}
+                      className={`px-2 py-1 rounded cursor-pointer transition-colors ${
+                        paymentAsset === 'USDC_BASE'
+                          ? 'bg-sky-500 text-slate-950'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      USDC (Base)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaymentAsset('ETH_BASE')}
+                      className={`px-2 py-1 rounded cursor-pointer transition-colors ${
+                        paymentAsset === 'ETH_BASE'
+                          ? 'bg-amber-400 text-slate-950'
+                          : 'text-slate-300 hover:text-white'
+                      }`}
+                    >
+                      ETH (Base)
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    data-promo-target="exchange-pass"
+                    onClick={handleActivatePass}
+                    className={`btn-gloss-emerald px-3.5 py-1.5 rounded-xl text-xs font-black text-white cursor-pointer transition-transform ${
+                      promoPassPress ? 'scale-95 ring-2 ring-white brightness-125' : ''
+                    }`}
+                  >
+                    Unlock SlimePass (
+                    {paymentAsset === 'USDC_BASE'
+                      ? `${EARNER_PASS_PRICE_USD} USDC`
+                      : `${EARNER_PASS_PRICE_ETH} ETH`}
+                    )
+                  </button>
+                </>
               )}
             </div>
           </div>
