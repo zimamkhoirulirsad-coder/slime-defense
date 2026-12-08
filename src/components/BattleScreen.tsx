@@ -1793,6 +1793,11 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
     </div>
   );
 
+  const activeMineGoldPerCycle = battle.mineSlots.reduce(
+    (sum, s) => sum + (s.assignedSlimeId ? MINE_STATS_BY_STAR[s.assignedStarLevel].payoutAmount : 0),
+    0,
+  );
+
   const mineCard = (
     <div className="lobby-hud-panel h-full lg:h-[116px] mobile-landscape:h-auto relative rounded-2xl p-3 sm:p-3.5 mobile-landscape:p-2 flex flex-col justify-between gap-2.5 mobile-landscape:gap-1.5">
       <div className="flex items-center justify-between gap-2 h-5 mobile-landscape:h-4 shrink-0">
@@ -1811,7 +1816,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
           <span className="tabular-nums">
             {isDraggingVisual
               ? 'Drop in bay'
-              : `${MINE_STATS_BY_STAR[1].payoutAmount}..${MINE_STATS_BY_STAR[5].payoutAmount}G`}
+              : activeMineGoldPerCycle > 0
+                ? `+${activeMineGoldPerCycle}G/cycle`
+                : '0G/cycle'}
           </span>
         </div>
       </div>
@@ -2005,13 +2012,13 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             </div>
 
             <div
-              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[84px] mobile-landscape:flex-none mobile-landscape:h-8 mobile-landscape:min-w-[70px] mobile-landscape:px-2'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-amber-400/55 min-w-0`}
+              className={`flex-1 ${isCompactMobile ? '' : 'md:flex-none sm:h-10 sm:min-w-[84px] mobile-landscape:flex-none mobile-landscape:h-8 mobile-landscape:min-w-[74px] mobile-landscape:px-2'} h-9 flex items-center justify-between gap-1.5 px-2.5 rounded-xl bg-slate-900/90 border border-amber-400/55 shrink-0`}
               aria-label={`Battle Gold: ${battle.gold}`}
             >
               <Coins className="w-4 h-4 text-amber-400 shrink-0" />
               <span
                 ref={goldTextRef}
-                className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-amber-200 tabular-nums text-right truncate"
+                className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-amber-200 tabular-nums text-right whitespace-nowrap"
               >
                 {battle.gold}
               </span>
