@@ -768,6 +768,9 @@ export function registerAdminRoutes(
               db.syncPlayerToSupabase(rec);
             }
           }
+          if (target !== 'ALL' && sent === 0) {
+            return res.status(404).json({ error: `Target player (${target}) not found.` });
+          }
           db.saveToDisk();
           db.appendAuditLog({
             featureId: target === 'ALL' ? 64 : 63,
@@ -804,11 +807,29 @@ export function registerAdminRoutes(
           for (const rec of Object.values(st.players)) {
             const before = rec.profile.mail.length;
             rec.profile.mail = rec.profile.mail.filter((m) => !m.claimed);
-            purged += before - rec.profile.mail.length;
+            const diff = before - rec.profile.mail.length;
+            if (diff > 0) {
+              purged += diff;
+              db.syncPlayerToSupabase(rec);
+            }
           }
           db.saveToDisk();
           db.appendAuditLog({ featureId: 70, action, actor, details: { purged } });
           return res.json({ ok: true, purged, players: Object.values(st.players) });
+        }
+
+        case 'mail.clear_all': {
+          let cleared = 0;
+          for (const rec of Object.values(st.players)) {
+            if (rec.profile.mail.length > 0) {
+              cleared += rec.profile.mail.length;
+              rec.profile.mail = [];
+              db.syncPlayerToSupabase(rec);
+            }
+          }
+          db.saveToDisk();
+          db.appendAuditLog({ featureId: 70, action, actor, details: { cleared } });
+          return res.json({ ok: true, cleared, players: Object.values(st.players) });
         }
 
         // === SECURITY & AUTH (Features 72-79) ===

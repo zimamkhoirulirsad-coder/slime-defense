@@ -245,16 +245,28 @@ export const LiveOpsMailSection: React.FC<AdminSectionProps> = ({ data, busy, on
         title="Targeted & Broadcast In-Game Mail (#063–#065, #069–#070)"
         subtitle={`Delivery tracker (#065): ${mailStats.total} total mails · ${mailStats.claimed} claimed · ${mailStats.unclaimed} unclaimed`}
         right={
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() =>
-              void onAction('mail.purge_claimed', {}, 70, 'Purged claimed mails from all inboxes (#070)')
-            }
-            className={btnDanger}
-          >
-            Purge Claimed Mail (#070)
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void onAction('mail.purge_claimed', {}, 70, 'Purged claimed mails from all inboxes (#070)')
+              }
+              className={btnSecondary}
+            >
+              Purge Claimed (#070)
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void onAction('mail.clear_all', {}, 70, 'Cleared all mails from all player inboxes')
+              }
+              className={btnDanger}
+            >
+              Clear All Inboxes
+            </button>
+          </div>
         }
       >
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">

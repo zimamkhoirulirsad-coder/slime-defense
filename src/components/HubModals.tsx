@@ -709,35 +709,47 @@ export const LobbyModalOverlay: React.FC<{
 
         {modal === 'mail' && (
           <div className="space-y-3">
-            {profile.mail.map((m) => (
-              <div key={m.id} className="rounded-2xl bg-slate-800/85 border border-slate-700 p-3.5">
-                <div className="flex items-center justify-between text-xs text-slate-400">
-                  <span className="font-bold text-sky-300">{m.sender}</span>
-                  <span>{m.date}</span>
+            {profile.mail.length === 0 ? (
+              <div className="rounded-2xl bg-slate-800/70 border border-slate-700 p-6 text-center space-y-1.5">
+                <Mail className="w-8 h-8 text-slate-500 mx-auto" />
+                <div className="font-display text-base font-bold text-slate-200">
+                  Mailbox is Empty
                 </div>
-                <h3 className="font-display text-base font-bold text-white mt-0.5">{m.title}</h3>
-                <p className="text-xs text-slate-300 mt-1">{m.body}</p>
-                {m.rewardType && m.rewardAmount && (
-                  <button
-                    type="button"
-                    disabled={m.claimed}
-                    onClick={() => {
-                      soundFx.playWin();
-                      onClaimMail(m.id);
-                    }}
-                    className={`mt-3 w-full py-2 rounded-xl text-xs font-black cursor-pointer ${
-                      m.claimed
-                        ? 'bg-slate-700 text-slate-400 cursor-default'
-                        : 'btn-gloss-yellow text-amber-950'
-                    }`}
-                  >
-                    {m.claimed
-                      ? 'Reward Claimed'
-                      : `Claim +${m.rewardAmount} ${m.rewardType.toUpperCase()}`}
-                  </button>
-                )}
+                <p className="text-xs text-slate-400">
+                  Messages and rewards from the Game Master will appear here.
+                </p>
               </div>
-            ))}
+            ) : (
+              profile.mail.map((m) => (
+                <div key={m.id} className="rounded-2xl bg-slate-800/85 border border-slate-700 p-3.5">
+                  <div className="flex items-center justify-between text-xs text-slate-400">
+                    <span className="font-bold text-sky-300">{m.sender}</span>
+                    <span>{m.date}</span>
+                  </div>
+                  <h3 className="font-display text-base font-bold text-white mt-0.5">{m.title}</h3>
+                  <p className="text-xs text-slate-300 mt-1">{m.body}</p>
+                  {m.rewardType && m.rewardAmount && (
+                    <button
+                      type="button"
+                      disabled={m.claimed}
+                      onClick={() => {
+                        soundFx.playWin();
+                        onClaimMail(m.id);
+                      }}
+                      className={`mt-3 w-full py-2 rounded-xl text-xs font-black cursor-pointer ${
+                        m.claimed
+                          ? 'bg-slate-700 text-slate-400 cursor-default'
+                          : 'btn-gloss-yellow text-amber-950'
+                      }`}
+                    >
+                      {m.claimed
+                        ? 'Reward Claimed'
+                        : `Claim +${m.rewardAmount} ${m.rewardType.toUpperCase()}`}
+                    </button>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         )}
 

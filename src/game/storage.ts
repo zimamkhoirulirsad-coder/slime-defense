@@ -68,28 +68,7 @@ export function createInitialProfile(nowMs: number = Date.now()): PlayerProfile 
     lastDailyResetDate: today,
     freeRouletteAvailable: true,
     quests: createDefaultQuests(),
-    mail: [
-      {
-        id: 'mail_welcome',
-        title: 'Founder Guardian Gift',
-        sender: 'Castle Council',
-        body: 'Welcome to Slime Defense! Take these bonus Gems to spin for rare Guardian Slimes in Slime Gacha.',
-        date: 'Today',
-        rewardType: 'gems',
-        rewardAmount: 100,
-        claimed: false,
-      },
-      {
-        id: 'mail_ticket',
-        title: 'Daily Patrol Pass',
-        sender: 'Gatekeeper',
-        body: 'An extra Infinity Ticket for defending the Stone Pen against Dark Slimes.',
-        date: 'Today',
-        rewardType: 'tickets',
-        rewardAmount: 1,
-        claimed: false,
-      },
-    ],
+    mail: [],
     settings: createDefaultSettings(),
   };
 }
