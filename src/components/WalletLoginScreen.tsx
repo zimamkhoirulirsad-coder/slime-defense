@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { AlertCircle, Loader2, Wallet } from 'lucide-react';
+import { Loader2, Wallet } from 'lucide-react';
 import lobbyBgUrl from '../assets/images/lobby_background.png';
 import { STARTER_SLIME_IDS } from '../game/economy';
 import { SLIME_MAP } from '../game/slimeCatalog';
@@ -11,6 +11,7 @@ import {
   discoverInjectedWallets,
   signInWithInjectedWallet,
 } from '../game/walletClient';
+import { FloatingToast } from './FloatingToast';
 import { SlimeSprite } from './SlimeSprite';
 
 const STAGE_LABEL: Record<WalletSignInStage, string> = {
@@ -131,15 +132,7 @@ export const WalletLoginScreen: React.FC<{
           aria-label="Web3 Wallet Login"
           className="mt-4 mobile-landscape:mt-3 w-full max-w-[320px] space-y-2.5"
         >
-          {errorMsg && (
-            <div
-              role="alert"
-              className="bg-[#2b0c18] border-2 border-[#f43f5e] px-3 py-2 flex items-start gap-2 text-left text-[11px] font-bold text-rose-200 shadow-[0_4px_0_#070b1a]"
-            >
-              <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
-              <span>{errorMsg}</span>
-            </div>
-          )}
+          <FloatingToast message={errorMsg} tone="error" onClose={() => setErrorMsg(null)} />
 
           {stage && (
             <div

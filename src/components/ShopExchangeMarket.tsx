@@ -35,6 +35,7 @@ import {
 import { soundFx } from '../game/sound';
 import type { PlayerProfile } from '../game/types';
 import { sendTreasuryPayment, shortenWalletAddress } from '../game/walletClient';
+import { FloatingToast } from './FloatingToast';
 import { GemIcon, OrichalcumIcon, TicketIcon } from './SlimeSprite';
 
 interface SubScreenHeaderProps {
@@ -266,11 +267,7 @@ export const ShopScreen: React.FC<{
           )}
         </div>
 
-        {feedback && (
-          <div className="pixel-panel border-amber-300/70 px-4 py-2.5 text-amber-200 text-xs sm:text-sm font-extrabold">
-            {feedback}
-          </div>
-        )}
+        <FloatingToast message={feedback} onClose={() => setFeedback(null)} />
 
         {/* Web3 Gem Top-Up Vault (ETH on Base Mainnet) */}
         <section className="pixel-panel p-3.5 sm:p-5 space-y-3.5">
@@ -602,6 +599,7 @@ export const ExchangeScreen: React.FC<{
       }`}
     >
       <SubScreenHeader title="Operator Exchange" profile={profile} onBack={onBack} />
+      <FloatingToast message={statusMsg} onClose={() => setStatusMsg(null)} />
 
       {/* Blocking SlimePass Gate Popup when Exchange is locked */}
       {!profile.hasEarnerPass && (
@@ -645,12 +643,6 @@ export const ExchangeScreen: React.FC<{
               </span>
             </div>
 
-            {statusMsg && (
-              <div className="px-3 py-1.5 rounded-xl bg-purple-500/20 border border-purple-300/60 text-purple-100 text-[11px] sm:text-xs font-bold">
-                {statusMsg}
-              </div>
-            )}
-
             <div className="grid grid-cols-1 sm:grid-cols-2 mobile-landscape:grid-cols-2 gap-2 pt-0.5">
               <button
                 type="button"
@@ -691,12 +683,6 @@ export const ExchangeScreen: React.FC<{
             : 'max-w-4xl safe-px pt-3.5 sm:pt-6 space-y-3.5 sm:space-y-5'
         }`}
       >
-        {statusMsg && (
-          <div className="px-4 py-2.5 rounded-2xl bg-purple-500/20 border border-purple-300/60 text-purple-100 text-sm font-extrabold">
-            {statusMsg}
-          </div>
-        )}
-
         {/* Balances & Account Overview */}
         <section className="grid grid-cols-2 gap-2.5 sm:gap-3">
           <div

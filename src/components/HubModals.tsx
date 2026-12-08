@@ -38,6 +38,7 @@ import { ELEMENT_META, RARITY_META, SLIME_CATALOG, SLIME_MAP } from '../game/sli
 import { soundFx } from '../game/sound';
 import type { PlayerProfile, WalletSession } from '../game/types';
 import { getChainLabel, shortenWalletAddress } from '../game/walletClient';
+import { FloatingToast } from './FloatingToast';
 import { SubScreenHeader } from './ShopExchangeMarket';
 import { GemIcon, OrichalcumIcon, SlimeSprite, TicketIcon } from './SlimeSprite';
 
@@ -202,11 +203,7 @@ export const GuildScreen: React.FC<{
           </button>
         </section>
 
-        {guildNotice && (
-          <div className="pixel-panel border-emerald-400/70 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-emerald-200">
-            {guildNotice}
-          </div>
-        )}
+        <FloatingToast message={guildNotice} onClose={() => setGuildNotice(null)} />
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {GUILD_ORDERS.map((g) => {
@@ -520,11 +517,7 @@ export const ProfileScreen: React.FC<{
             </div>
           </div>
 
-          {upgradeNotice && (
-            <div className="pixel-inset border-amber-400/70 px-3 py-2 text-xs font-extrabold text-amber-200">
-              {upgradeNotice}
-            </div>
-          )}
+          <FloatingToast message={upgradeNotice} onClose={() => setUpgradeNotice(null)} />
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             {ownedSlimes.map((slime) => {
@@ -715,11 +708,7 @@ export const SlimeUpgradeScreen: React.FC<{
       <SubScreenHeader title="Slime Upgrade & Deck" profile={profile} onBack={onBack} />
 
       <main className="max-w-5xl mx-auto safe-px pt-3.5 sm:pt-5 space-y-4">
-        {upgradeNotice && (
-          <div className="pixel-inset border-amber-400/70 px-3.5 py-2 text-xs font-extrabold text-amber-200">
-            {upgradeNotice}
-          </div>
-        )}
+        <FloatingToast message={upgradeNotice} onClose={() => setUpgradeNotice(null)} />
 
         {/* Filter Tabs */}
         <div className="flex flex-wrap items-center gap-2">
@@ -1018,14 +1007,7 @@ export const LobbyModalOverlay: React.FC<{
                   </div>
                 )}
 
-                {bpNotice && (
-                  <div
-                    role="alert"
-                    className="rounded-xl bg-rose-950/75 border border-rose-400/50 px-3 py-2 text-xs font-bold text-rose-200"
-                  >
-                    {bpNotice}
-                  </div>
-                )}
+                <FloatingToast message={bpNotice} tone="error" onClose={() => setBpNotice(null)} />
 
                 {/* Default Battle Speed (x2 requires SlimePass) */}
                 <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between gap-3">
@@ -1060,7 +1042,7 @@ export const LobbyModalOverlay: React.FC<{
                           onClick={() => {
                             if (locked) {
                               soundFx.playError();
-                              setBpNotice('SlimePass required to activate ×2 Battle Speed. Unlock in Slime Shop.');
+                              setBpNotice('SlimePass required to activate ×2 Battle Speed. Unlock in Exchange.');
                               return;
                             }
                             setBpNotice(null);
