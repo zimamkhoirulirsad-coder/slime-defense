@@ -13,7 +13,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const PORT = 3000;
 
-async function startServer() {
+export function createExpressApp() {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -188,6 +188,12 @@ async function startServer() {
     uptimeSec: Math.floor((Date.now() - startedAt) / 1000),
   }));
 
+  return { app, db, startedAt };
+}
+
+async function startServer() {
+  const { app, db } = createExpressApp();
+
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
@@ -218,7 +224,9 @@ async function startServer() {
   });
 }
 
-startServer().catch((err) => {
-  console.error('Failed to start server:', err);
-  process.exit(1);
-});
+if (!process.env.VERCEL) {
+  startServer().catch((err) => {
+    console.error('Failed to start server:', err);
+    process.exit(1);
+  });
+}

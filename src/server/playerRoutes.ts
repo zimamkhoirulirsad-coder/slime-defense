@@ -101,34 +101,78 @@ export function registerPlayerRoutes(
       return;
     }
 
-    // Anti-replay check: each TX hash can only be claimed once
-    const alreadyClaimed = st.economyTransactions.some(
+    // Anti-replay check: each TX hash can only be claimed once (memory + Supabase)
+    const alreadyInMemory = st.economyTransactions.some(
       (tx) => tx.referenceId && tx.referenceId.toLowerCase() === txHash.toLowerCase(),
     );
-    if (alreadyClaimed) {
+    const alreadyInSupabase = alreadyInMemory ? true : await db.isTxHashUsedInSupabase(txHash);
+    if (alreadyInMemory || alreadyInSupabase) {
       res.status(409).json({ error: 'This transaction hash has already been claimed.' });
       return;
     }
 
-    // Optional on-chain RPC verification when PAYMENT_RPC_URL is configured
-    const rpcUrl = process.env.PAYMENT_RPC_URL?.trim();
-    if (rpcUrl) {
-      try {
-        const provider = new JsonRpcProvider(rpcUrl);
-        const tx = await provider.getTransaction(txHash);
-        if (!tx || !tx.to || tx.to.toLowerCase() !== treasuryAddress.toLowerCase()) {
-          res.status(400).json({
-            error: `Transaction recipient does not match Treasury Wallet (${treasuryAddress}).`,
-          });
-          return;
+    // Fast multi-chain RPC verification with retry for newly broadcast mempool TXs
+    const PUBLIC_RPC_BY_CHAIN: Record<number, string[]> = {
+      1: ['https://ethereum-rpc.publicnode.com', 'https://eth.llamarpc.com'],
+      10: ['https://optimism-rpc.publicnode.com', 'https://mainnet.optimism.io'],
+      56: ['https://bsc-rpc.publicnode.com', 'https://bsc-dataseed.binance.org'],
+      137: ['https://polygon-bor-rpc.publicnode.com', 'https://polygon-rpc.com'],
+      8453: ['https://base-rpc.publicnode.com', 'https://mainnet.base.org'],
+      42161: ['https://arbitrum-one-rpc.publicnode.com', 'https://arb1.arbitrum.io/rpc'],
+      11155111: ['https://ethereum-sepolia-rpc.publicnode.com'],
+    };
+    const customRpc = process.env.PAYMENT_RPC_URL?.trim();
+    const rpcCandidates = Array.from(
+      new Set([customRpc, ...(PUBLIC_RPC_BY_CHAIN[chainId] ?? [])].filter((u): u is string => Boolean(u))),
+    );
+
+    let verifiedStatus: 'verified' | 'pending_rpc' = 'pending_rpc';
+    if (rpcCandidates.length > 0) {
+      const retryDelays = [0, 700, 1400];
+      let matchedWrongRecipient = false;
+      let revertedOnChain = false;
+
+      outer: for (let attempt = 0; attempt < retryDelays.length; attempt++) {
+        if (retryDelays[attempt] > 0) {
+          await new Promise((r) => setTimeout(r, retryDelays[attempt]));
         }
-        const receipt = await provider.getTransactionReceipt(txHash);
-        if (receipt && receipt.status !== 1) {
-          res.status(400).json({ error: 'Transaction failed or reverted on-chain.' });
-          return;
+        for (const rpcUrl of rpcCandidates) {
+          try {
+            const provider = new JsonRpcProvider(rpcUrl, chainId, { staticNetwork: true });
+            const tx = await Promise.race([
+              provider.getTransaction(txHash),
+              new Promise<null>((resolve) => setTimeout(() => resolve(null), 2800)),
+            ]);
+            if (tx) {
+              if (!tx.to || tx.to.toLowerCase() !== treasuryAddress.toLowerCase()) {
+                matchedWrongRecipient = true;
+                break outer;
+              }
+              const receipt = await Promise.race([
+                provider.getTransactionReceipt(txHash),
+                new Promise<null>((resolve) => setTimeout(() => resolve(null), 1800)),
+              ]);
+              if (receipt && receipt.status === 0) {
+                revertedOnChain = true;
+                break outer;
+              }
+              verifiedStatus = 'verified';
+              break outer;
+            }
+          } catch {
+            // Try next RPC candidate smoothly
+          }
         }
-      } catch {
-        res.status(502).json({ error: 'Unable to verify transaction on RPC node. Please retry shortly.' });
+      }
+
+      if (matchedWrongRecipient) {
+        res.status(400).json({
+          error: `Transaction recipient does not match Treasury Wallet (${treasuryAddress}).`,
+        });
+        return;
+      }
+      if (revertedOnChain) {
+        res.status(400).json({ error: 'Transaction failed or reverted on-chain.' });
         return;
       }
     }
@@ -152,7 +196,7 @@ export function registerPlayerRoutes(
         balanceAfter: player.profile.usdBalance,
         txType: 'slimepass_purchase',
         referenceId: txHash,
-        note: `SlimePass unlocked via Web3 payment to ${treasuryAddress} (Chain #${chainId})`,
+        note: `SlimePass unlocked via Web3 payment to ${treasuryAddress} (Chain #${chainId}, rpc:${verifiedStatus})`,
         actor: session.address,
       });
       db.saveToDisk();
@@ -183,7 +227,7 @@ export function registerPlayerRoutes(
       balanceAfter: player.profile.gems,
       txType: 'gem_topup',
       referenceId: txHash,
-      note: `Top-up ${pkg.name} (+${totalGems} Gems / $${pkg.priceUsd}) to ${treasuryAddress} (Chain #${chainId})`,
+      note: `Top-up ${pkg.name} (+${totalGems} Gems / $${pkg.priceUsd}) to ${treasuryAddress} (Chain #${chainId}, rpc:${verifiedStatus})`,
       actor: session.address,
     });
     db.saveToDisk();

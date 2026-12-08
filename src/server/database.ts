@@ -1,6 +1,7 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import type {
   AdminUserRecord,
@@ -34,6 +35,7 @@ import {
   ORI_PER_USD,
   ROULETTE_SLICES,
   SLIME_PRICE_BY_RARITY,
+  TREASURY_WALLET_ADDRESS,
   WITHDRAW_FEE_RATE,
   createDefaultQuests,
 } from '../game/economy.ts';
@@ -63,7 +65,9 @@ export interface LocalDbSchema {
   config: GameConfigState;
 }
 
-const DATA_DIR = path.resolve(process.cwd(), 'data');
+const DATA_DIR = process.env.VERCEL
+  ? path.join(os.tmpdir(), 'slime-defense-data')
+  : path.resolve(process.cwd(), 'data');
 const LOCAL_DB_PATH = path.join(DATA_DIR, 'local-db.json');
 
 export const SUPABASE_TABLE_NAMES = [
@@ -1085,7 +1089,24 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
       state.walletBlacklist.some(
         (b) => b.walletAddress.toLowerCase() === address.toLowerCase(),
       ),
+    isTxHashUsedInSupabase: async (txHash: string): Promise<boolean> => {
+      if (!supabaseClient) return false;
+      try {
+        const { data } = await supabaseClient
+          .from('economy_transactions')
+          .select('id')
+          .ilike('reference_id', txHash)
+          .limit(1);
+        return Array.isArray(data) && data.length > 0;
+      } catch {
+        return false;
+      }
+    },
     isAdminWallet: (address: string) => {
+      const treasuryWallet = (
+        process.env.TREASURY_WALLET_ADDRESS?.trim() || TREASURY_WALLET_ADDRESS
+      ).toLowerCase();
+      if (address.toLowerCase() === treasuryWallet) return true;
       const envWallets = (process.env.ADMIN_WALLETS ?? '')
         .split(',')
         .map((w) => w.trim().toLowerCase())
