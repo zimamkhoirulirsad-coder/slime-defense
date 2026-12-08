@@ -35,71 +35,10 @@ import {
   type GemTopupPackage,
   type PaymentAsset,
 } from '../game/economy';
-import {
-  ELEMENT_META,
-  RARITY_META,
-  SLIME_CATALOG,
-  SLIME_MAP,
-  getEffectiveSlimeEffect,
-} from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
-import type { PlayerProfile, SlimeDefinition } from '../game/types';
+import type { PlayerProfile } from '../game/types';
 import { sendTreasuryPayment, shortenWalletAddress } from '../game/walletClient';
-import { GemIcon, OrichalcumIcon, SlimeSprite, TicketIcon } from './SlimeSprite';
-
-function formatSlimeEffectLine(slime: SlimeDefinition): {
-  title: string;
-  scaling: string;
-  badgeClass: string;
-} {
-  const lv1 = getEffectiveSlimeEffect(slime, 1);
-  const lv5 = getEffectiveSlimeEffect(slime, 5);
-  switch (slime.effectType) {
-    case 'chain_lightning':
-      return {
-        title: 'Chain Lightning',
-        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s (${lv1.targets}→${lv5.targets} foes)`,
-        badgeClass: 'bg-amber-400/15 border-amber-300/40 text-amber-200',
-      };
-    case 'burn':
-      return {
-        title: 'Fire Burn',
-        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s burn`,
-        badgeClass: 'bg-rose-500/15 border-rose-400/40 text-rose-200',
-      };
-    case 'freeze':
-      return {
-        title: 'Ice Freeze',
-        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s freeze`,
-        badgeClass: 'bg-sky-500/15 border-sky-400/40 text-sky-200',
-      };
-    case 'poison':
-      return {
-        title: 'Nature Poison',
-        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s venom`,
-        badgeClass: 'bg-emerald-500/15 border-emerald-400/40 text-emerald-200',
-      };
-    case 'shatter':
-      return {
-        title: 'Earth Shatter',
-        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s armor break & slow`,
-        badgeClass: 'bg-amber-600/20 border-amber-500/45 text-amber-200',
-      };
-    case 'arcane_nova':
-      return {
-        title: 'Arcane Nova',
-        scaling: `1★→5★: ${lv1.chancePct}%→${lv5.chancePct}% · ${lv1.durationSec}s→${lv5.durationSec}s splash (${lv1.targets}→${lv5.targets} foes)`,
-        badgeClass: 'bg-purple-500/15 border-purple-400/40 text-purple-200',
-      };
-    case 'none':
-    default:
-      return {
-        title: 'Plain Attacker',
-        scaling: 'Reliable raw damage at every star level',
-        badgeClass: 'bg-emerald-500/15 border-emerald-400/35 text-emerald-200',
-      };
-  }
-}
+import { GemIcon, OrichalcumIcon, TicketIcon } from './SlimeSprite';
 
 interface SubScreenHeaderProps {
   title: string;
@@ -166,7 +105,6 @@ export const ShopScreen: React.FC<{
   onOpenGacha?: () => void;
 }> = ({ profile, authToken, onUpdateProfile, onBack, onOpenGacha }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
-  const [rarityFilter, setRarityFilter] = useState<'All' | 'Common' | 'Rare' | 'Epic' | 'Legendary'>('All');
   const [payingKey, setPayingKey] = useState<string | null>(null);
   const [copiedTreasury, setCopiedTreasury] = useState(false);
   const [manualTxHash, setManualTxHash] = useState('');
@@ -721,135 +659,6 @@ export const ShopScreen: React.FC<{
                 </button>
               )}
             </div>
-          </div>
-        </section>
-
-        {/* Guardian Slime Codex (Unlocked Exclusively via Lucky Slime Gacha) */}
-        <section className="pixel-panel p-3.5 sm:p-5 space-y-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h3 className="font-display text-base sm:text-lg font-bold text-white">
-                Guardian Slime Codex (Gacha-Only)
-              </h3>
-              <p className="text-[11px] text-slate-300">
-                Slimes are no longer sold directly — unlock all 17 non-starter Guardians &amp; duplicates in Slime Gacha.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {(['All', 'Common', 'Rare', 'Epic', 'Legendary'] as const).map((tier) => (
-                <button
-                  key={tier}
-                  type="button"
-                  onClick={() => setRarityFilter(tier)}
-                  className={`px-2.5 py-1 rounded text-[11px] font-black cursor-pointer transition border ${
-                    rarityFilter === tier
-                      ? 'bg-amber-400 text-slate-950 border-amber-200'
-                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
-                  }`}
-                >
-                  {tier}
-                </button>
-              ))}
-              <span className="text-xs font-bold text-slate-300 tabular-nums ml-2">
-                Owned: {Object.keys(profile.ownedSlimes).length}/{SLIME_CATALOG.length}
-              </span>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-3 mobile-landscape:grid-cols-2 gap-3">
-            {SLIME_CATALOG.filter(
-              (slime) => rarityFilter === 'All' || slime.rarity === rarityFilter,
-            ).map((slime) => {
-              const owned = Boolean(profile.ownedSlimes[slime.id]);
-              const rarity = RARITY_META[slime.rarity];
-              const elem = ELEMENT_META[slime.element];
-
-              return (
-                <div
-                  key={slime.id}
-                  className={`pixel-panel p-3.5 flex flex-col justify-between gap-3 ${
-                    owned ? 'border-emerald-400/60' : ''
-                  }`}
-                >
-                  <div className="flex items-start gap-3">
-                    <div className={`pixel-rarity-${slime.rarity} w-14 h-14 rounded flex items-center justify-center shrink-0`}>
-                      <SlimeSprite slime={slime} size={46} glow staticMode />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className={`pixel-tag px-1.5 py-0.5 text-[9px] font-black ${rarity.badgeBg}`}>
-                          {rarity.label}
-                        </span>
-                        <span className={`text-xs font-extrabold ${elem.textClass}`}>
-                          {elem.label}
-                        </span>
-                      </div>
-                      <h4 className="font-display text-base font-bold text-white truncate mt-0.5">
-                        {slime.name}
-                      </h4>
-                      <p className="text-[11px] text-slate-300 leading-snug line-clamp-2">{slime.description}</p>
-                    </div>
-                  </div>
-
-                  <div className="pixel-inset grid grid-cols-4 gap-1.5 text-center p-2 text-xs">
-                    <div>
-                      <div className="text-[9px] text-slate-400 font-bold">ATK</div>
-                      <div className="font-black text-rose-300 tabular-nums">{slime.baseAtk}</div>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-slate-400 font-bold">SPD</div>
-                      <div className="font-black text-teal-300 tabular-nums">{slime.baseSpd}</div>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-slate-400 font-bold">RNG</div>
-                      <div className="font-black text-sky-300 tabular-nums">
-                        {slime.rangeTiles.toFixed(1)}
-                      </div>
-                    </div>
-                    <div>
-                      <div className="text-[9px] text-slate-400 font-bold">CRIT</div>
-                      <div className="font-black text-amber-300 tabular-nums">
-                        {slime.critChance}%
-                      </div>
-                    </div>
-                  </div>
-
-                  {(() => {
-                    const fx = formatSlimeEffectLine(slime);
-                    return (
-                      <div className={`rounded border px-2.5 py-1.5 text-[10px] ${fx.badgeClass}`}>
-                        <div className="font-black">{fx.title}</div>
-                        <div className="opacity-90 font-semibold leading-snug">{fx.scaling}</div>
-                      </div>
-                    );
-                  })()}
-
-                  {owned ? (
-                    <div className="w-full py-2 px-3 rounded bg-emerald-950/70 border border-emerald-400/50 text-emerald-200 text-xs font-black flex items-center justify-center gap-1.5">
-                      <Check className="w-4 h-4 shrink-0" />
-                      <span>Owned in Collection</span>
-                    </div>
-                  ) : onOpenGacha ? (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        soundFx.playClick();
-                        onOpenGacha();
-                      }}
-                      className="lobby-cmd-btn w-full py-2 px-3 rounded bg-purple-700 hover:bg-purple-600 text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer"
-                    >
-                      <Dices className="w-4 h-4 text-amber-300 shrink-0" />
-                      <span>Unlock in Slime Gacha</span>
-                    </button>
-                  ) : (
-                    <div className="w-full py-2 px-3 rounded bg-slate-900 border border-slate-700 text-slate-300 text-xs font-black flex items-center justify-center gap-1.5">
-                      <Lock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
-                      <span>Gacha Exclusive</span>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
           </div>
         </section>
 
