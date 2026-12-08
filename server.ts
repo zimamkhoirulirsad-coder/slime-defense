@@ -77,12 +77,14 @@ export function createExpressApp() {
 
   app.post('/api/auth/verify', authEndpointLimiter, (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
+    const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : 'Slime Defense';
     const result = walletAuth.verifyAndIssueSession({
       address: body.address,
       signature: body.signature,
       nonce: body.nonce,
       providerName: body.providerName,
       mode: body.mode,
+      domain: `Slime Defense (${hostHeader})`,
     });
     if (!result.ok) {
       res.status(result.status).json({ error: result.error });
@@ -140,8 +142,9 @@ export function createExpressApp() {
 async function startServer() {
   const { app, db } = createExpressApp();
 
-  if (process.env.NODE_ENV !== 'production') {
-    const { createServer: createViteServer } = await import('vite');
+  if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+    const vitePkg = 'vite';
+    const { createServer: createViteServer } = await import(vitePkg);
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

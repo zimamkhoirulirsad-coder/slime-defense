@@ -1,4 +1,4 @@
-import { createExpressApp } from '../server.ts';
+import { createExpressApp } from '../../server.ts';
 
 const { app } = createExpressApp();
 

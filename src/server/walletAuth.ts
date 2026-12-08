@@ -89,7 +89,10 @@ export function createWalletAuthService(options?: {
   let sessionTtlMs = SESSION_TTL_MS;
   const now = options?.now ?? (() => Date.now());
   const nonces = new Map<string, NonceRecord>();
+  const consumedNonces = new Set<string>();
   const activeSessions = new Map<string, ActiveSessionInfo>(); // jti -> session
+  const revokedJtis = new Set<string>();
+  let revokedBeforeMs = 0;
 
   const pruneExpired = (ts: number) => {
     for (const [key, rec] of nonces.entries()) {
@@ -98,7 +101,21 @@ export function createWalletAuthService(options?: {
     for (const [jti, info] of activeSessions.entries()) {
       if (info.expiresAt <= ts) activeSessions.delete(jti);
     }
+    if (consumedNonces.size > 5000) consumedNonces.clear();
+    if (revokedJtis.size > 5000) revokedJtis.clear();
   };
+
+  const computeNonceMac = (
+    address: string,
+    tsHex: string,
+    randHex: string,
+    chainHex: string,
+  ): string =>
+    crypto
+      .createHmac('sha256', signingKey)
+      .update(`${address.toLowerCase()}:${tsHex}:${randHex}:${chainHex}`)
+      .digest('hex')
+      .slice(0, 24);
 
   const signToken = (payload: TokenPayload): string => {
     const encodedPayload = base64UrlEncode(JSON.stringify(payload));
@@ -165,7 +182,11 @@ export function createWalletAuthService(options?: {
     const ts = now();
     pruneExpired(ts);
 
-    const nonce = crypto.randomBytes(16).toString('hex');
+    const tsHex = ts.toString(16).padStart(12, '0').slice(-12);
+    const randHex = crypto.randomBytes(6).toString('hex');
+    const chainHex = chainId.toString(16).padStart(8, '0').slice(-8);
+    const macHex = computeNonceMac(address, tsHex, randHex, chainHex);
+    const nonce = `${tsHex}${randHex}${chainHex}${macHex}`;
     const expiresAt = ts + nonceTtlMs;
     const message = buildWalletSignInMessage({
       address,
@@ -192,6 +213,7 @@ export function createWalletAuthService(options?: {
     nonce: unknown;
     providerName?: unknown;
     mode?: unknown;
+    domain?: string;
   }):
     | { ok: true; token: string; session: WalletAuthSession }
     | { ok: false; status: number; error: string } => {
@@ -215,17 +237,59 @@ export function createWalletAuthService(options?: {
 
     const key = address.toLowerCase();
     const record = nonces.get(key);
-    if (!record || record.nonce !== params.nonce || record.expiresAt <= ts) {
+    let challengeMessage = record?.message ?? null;
+    let challengeChainId = record?.chainId ?? 1;
+
+    if (record) {
+      if (record.nonce !== params.nonce || record.expiresAt <= ts) {
+        nonces.delete(key);
+        return { ok: false, status: 401, error: 'Login challenge expired or invalid. Please sign again.' };
+      }
       nonces.delete(key);
+      consumedNonces.add(params.nonce);
+    } else {
+      // Stateless fallback for multi-instance serverless (e.g. Vercel): verify signed nonce & reconstruct message
+      if (consumedNonces.has(params.nonce) || params.nonce.length !== 56) {
+        return { ok: false, status: 401, error: 'Login challenge expired or invalid. Please sign again.' };
+      }
+      const tsHex = params.nonce.slice(0, 12);
+      const randHex = params.nonce.slice(12, 24);
+      const chainHex = params.nonce.slice(24, 32);
+      const macHex = params.nonce.slice(32, 56);
+      const issuedTs = Number.parseInt(tsHex, 16);
+      const parsedChainId = Number.parseInt(chainHex, 16);
+      const expectedMac = computeNonceMac(address, tsHex, randHex, chainHex);
+      if (
+        !Number.isFinite(issuedTs) ||
+        !Number.isFinite(parsedChainId) ||
+        parsedChainId <= 0 ||
+        issuedTs + nonceTtlMs <= ts ||
+        macHex.toLowerCase() !== expectedMac.toLowerCase()
+      ) {
+        return { ok: false, status: 401, error: 'Login challenge expired or invalid. Please sign again.' };
+      }
+      consumedNonces.add(params.nonce);
+      const domain =
+        typeof params.domain === 'string' && params.domain.trim()
+          ? params.domain.trim().slice(0, 120)
+          : 'Slime Defense';
+      challengeChainId = parsedChainId;
+      challengeMessage = buildWalletSignInMessage({
+        address,
+        nonce: params.nonce,
+        chainId: challengeChainId,
+        issuedAtIso: new Date(issuedTs).toISOString(),
+        domain,
+      });
+    }
+
+    if (!challengeMessage) {
       return { ok: false, status: 401, error: 'Login challenge expired or invalid. Please sign again.' };
     }
 
-    // Consume nonce immediately to block replay attacks
-    nonces.delete(key);
-
     let recoveredAddress: string;
     try {
-      recoveredAddress = getAddress(verifyMessage(record.message, params.signature));
+      recoveredAddress = getAddress(verifyMessage(challengeMessage, params.signature));
     } catch {
       return { ok: false, status: 401, error: 'Invalid wallet signature.' };
     }
@@ -242,7 +306,7 @@ export function createWalletAuthService(options?: {
       ok: true,
       ...createSessionRecord({
         address,
-        chainId: record.chainId,
+        chainId: challengeChainId,
         providerName,
       }),
     };
@@ -302,13 +366,8 @@ export function createWalletAuthService(options?: {
     if (!payload) return null;
 
     const ts = now();
-    if (payload.exp <= ts) {
+    if (payload.exp <= ts || payload.iat < revokedBeforeMs || revokedJtis.has(payload.jti)) {
       activeSessions.delete(payload.jti);
-      return null;
-    }
-
-    const activeInfo = activeSessions.get(payload.jti);
-    if (!activeInfo || activeInfo.expiresAt <= ts) {
       return null;
     }
 
@@ -328,7 +387,9 @@ export function createWalletAuthService(options?: {
     if (!match) return false;
     const payload = verifySignedToken(match[1].trim());
     if (!payload) return false;
-    return activeSessions.delete(payload.jti);
+    revokedJtis.add(payload.jti);
+    activeSessions.delete(payload.jti);
+    return true;
   };
 
   const listActiveSessions = (): ActiveSessionInfo[] => {
@@ -337,10 +398,14 @@ export function createWalletAuthService(options?: {
     return Array.from(activeSessions.values());
   };
 
-  const revokeSessionById = (jti: string): boolean => activeSessions.delete(jti);
+  const revokeSessionById = (jti: string): boolean => {
+    revokedJtis.add(jti);
+    return activeSessions.delete(jti);
+  };
 
   const revokeAllSessions = (): number => {
     const count = activeSessions.size;
+    revokedBeforeMs = now() + 1;
     activeSessions.clear();
     return count;
   };
