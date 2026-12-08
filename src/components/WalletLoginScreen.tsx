@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import {
   AlertCircle,
   Loader2,
-  ShieldCheck,
   Sparkles,
   Wallet,
 } from 'lucide-react';
@@ -225,13 +224,6 @@ export const WalletLoginScreen: React.FC<{
                 )}
               </div>
             )}
-          </div>
-
-          <div className="rounded-2xl bg-slate-950/80 border border-slate-800 px-3.5 py-2.5 flex items-start gap-2 text-[11px] text-slate-400 leading-relaxed">
-            <ShieldCheck className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
-            <span>
-              Zero gas fees. Login uses an off-chain cryptographic signature verified by the server.
-            </span>
           </div>
         </section>
       </main>
