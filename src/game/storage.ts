@@ -312,9 +312,19 @@ export function migrateSavedProfile(
     });
   };
 
+  const LEGACY_DEFAULT_MAIL_IDS = new Set(['mail_welcome', 'mail_ticket']);
+
   const migrateMail = (input: unknown): MailItem[] => {
     if (!Array.isArray(input) || input.length === 0) return base.mail;
-    return input.map((m) => {
+    const filtered = input.filter((m) => {
+      const id = (m as Record<string, unknown>)?.id;
+      if (typeof id === 'string' && LEGACY_DEFAULT_MAIL_IDS.has(id)) {
+        didMigrate = true;
+        return false;
+      }
+      return true;
+    });
+    return filtered.map((m) => {
       const item = m as Record<string, unknown>;
       const isCoins = item.rewardType === 'coins';
       if (isCoins) didMigrate = true;

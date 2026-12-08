@@ -272,9 +272,18 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
         ...(parsed.slimes ?? []),
         ...base.slimes.filter((s) => !existingSlimeIds.has(s.id)),
       ];
+      const migratedPlayers: Record<string, PlayerRecord> = {};
+      for (const [k, rec] of Object.entries(parsed.players ?? {})) {
+        if (!rec || !rec.profile) continue;
+        migratedPlayers[k] = {
+          ...rec,
+          profile: migrateSavedProfile(rec.profile).profile,
+        };
+      }
       return {
         ...base,
         ...parsed,
+        players: migratedPlayers,
         slimes: mergedSlimes,
         config: {
           ...base.config,
