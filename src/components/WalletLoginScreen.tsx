@@ -15,8 +15,6 @@ import {
   type DetectedWalletOption,
   type WalletSignInStage,
   discoverInjectedWallets,
-  isLocalDevHost,
-  signInAsLocalAdmin,
   signInWithInjectedWallet,
 } from '../game/walletClient';
 import { SlimeSprite } from './SlimeSprite';
@@ -89,25 +87,6 @@ export const WalletLoginScreen: React.FC<{
       setErrorMsg(
         'No browser wallet extension detected (MetaMask / Rabby / OKX). Install a Web3 wallet extension or open in a Web3 wallet browser.',
       );
-    }
-  };
-
-  const handleLocalAdminSignIn = async () => {
-    if (busyWalletId) return;
-    soundFx.playClick();
-    setErrorMsg(null);
-    setBusyWalletId('local-admin');
-    setStage('verifying');
-    try {
-      const auth = await signInAsLocalAdmin();
-      soundFx.playWin();
-      onAuthenticated(auth);
-    } catch (err) {
-      soundFx.playError();
-      setErrorMsg(err instanceof Error ? err.message : 'Local admin login failed.');
-    } finally {
-      setBusyWalletId(null);
-      setStage(null);
     }
   };
 
@@ -254,29 +233,6 @@ export const WalletLoginScreen: React.FC<{
               Zero gas fees. Login uses an off-chain cryptographic signature verified by the server.
             </span>
           </div>
-
-          {isLocalDevHost() && (
-            <button
-              type="button"
-              disabled={Boolean(busyWalletId)}
-              onClick={handleLocalAdminSignIn}
-              className="w-full py-2.5 px-4 rounded-2xl bg-indigo-600/90 hover:bg-indigo-500 text-xs font-black text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-60"
-            >
-              <span>Enter as Local Admin (No Wallet)</span>
-            </button>
-          )}
-
-          {onOpenAdmin && (
-            <div className="pt-1 flex justify-center">
-              <button
-                type="button"
-                onClick={onOpenAdmin}
-                className="text-[11px] font-bold text-slate-400 hover:text-indigo-300 underline underline-offset-4 cursor-pointer"
-              >
-                Open Admin Panel (/admin)
-              </button>
-            </div>
-          )}
         </section>
       </main>
     </div>
