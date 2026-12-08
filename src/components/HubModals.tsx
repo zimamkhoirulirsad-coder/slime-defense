@@ -636,6 +636,264 @@ export const ProfileScreen: React.FC<{
   );
 };
 
+/* ========================================================================== */
+/* DEDICATED SLIME UPGRADE & DECK SCREEN                                      */
+/* ========================================================================== */
+
+export const SlimeUpgradeScreen: React.FC<{
+  profile: PlayerProfile;
+  authToken?: string | null;
+  onUpdateProfile: (next: PlayerProfile) => void;
+  onBack: () => void;
+  onOpenGacha?: () => void;
+}> = ({ profile, authToken, onUpdateProfile, onBack, onOpenGacha }) => {
+  const [filter, setFilter] = useState<'all' | 'upgradeable' | 'non_starter'>('all');
+  const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
+
+  const ownedSlimes = SLIME_CATALOG.filter((s) => Boolean(profile.ownedSlimes[s.id]));
+
+  const handleToggleArenaDeck = (slimeId: string) => {
+    const current = [...(profile.equippedDeckIds ?? [])];
+    if (current.includes(slimeId)) {
+      if (current.length <= 1) return;
+      soundFx.playClick();
+      onUpdateProfile({ ...profile, equippedDeckIds: current.filter((id) => id !== slimeId) });
+      return;
+    }
+    const next = [...current, slimeId];
+    if (next.length > 3) next.shift();
+    soundFx.playSelect();
+    onUpdateProfile({ ...profile, equippedDeckIds: next });
+  };
+
+  const handleUpgradeSlime = async (slimeId: string) => {
+    const name = SLIME_MAP[slimeId]?.name ?? slimeId;
+    if (authToken) {
+      try {
+        const res = await apiUpgradeSlime(authToken, slimeId);
+        soundFx.playUpgrade();
+        onUpdateProfile(res.profile);
+        setUpgradeNotice(
+          `Upgraded ${name} to Lv.${res.newLevel}! (+${(res.newLevel - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Squad Power)`,
+        );
+      } catch (err) {
+        soundFx.playError();
+        setUpgradeNotice(err instanceof Error ? err.message : 'Unable to upgrade slime');
+      }
+      return;
+    }
+    const res = upgradeSlimeForArena(profile, slimeId);
+    if (!res.ok) {
+      soundFx.playError();
+      setUpgradeNotice(res.error ?? 'Unable to upgrade slime');
+      return;
+    }
+    soundFx.playUpgrade();
+    onUpdateProfile(res.profile);
+    setUpgradeNotice(
+      `Upgraded ${name} to Lv.${res.newLevel}! (+${(res.newLevel - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Squad Power)`,
+    );
+  };
+
+  const filteredSlimes = ownedSlimes.filter((slime) => {
+    const isStarter = isStarterSlime(slime.id);
+    if (filter === 'non_starter') return !isStarter;
+    if (filter === 'upgradeable') {
+      if (isStarter) return false;
+      const ownedData = profile.ownedSlimes[slime.id];
+      const lv = Math.max(1, ownedData?.level ?? 1);
+      const dups = Math.max(0, ownedData?.duplicates ?? 0);
+      const isMax = lv >= SLIME_UPGRADE_MAX_LEVEL;
+      const { duplicatesRequired, gemsCost } = getSlimeUpgradeCost(lv, slime.rarity);
+      return !isMax && dups >= duplicatesRequired && profile.gems >= gemsCost;
+    }
+    return true;
+  });
+
+  return (
+    <div className="pixel-screen-shell text-white pb-12">
+      <SubScreenHeader title="Slime Upgrade & Deck" profile={profile} onBack={onBack} />
+
+      <main className="max-w-5xl mx-auto safe-px pt-3.5 sm:pt-5 space-y-4">
+        {/* Top Squad & Info Bar */}
+        <section className="pixel-panel-gold p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1 min-w-0">
+            <h2 className="font-display text-base sm:text-xl font-bold text-amber-300 flex items-center gap-2">
+              <ArrowUp className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" />
+              <span>Upgrade Guardian Slimes ({ownedSlimes.length}/{SLIME_CATALOG.length})</span>
+            </h2>
+            <p className="text-[11px] sm:text-xs text-slate-200 leading-relaxed">
+              Use <strong className="text-sky-300">Gacha Duplicates + Gems</strong> to upgrade non-starter Guardians up to <strong className="text-amber-300">Lv.{SLIME_UPGRADE_MAX_LEVEL}</strong> (+{SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Power / Lv).
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {(profile.equippedDeckIds ?? []).map((id) => {
+              const def = SLIME_MAP[id];
+              if (!def) return null;
+              return (
+                <div
+                  key={id}
+                  title={`Equipped: ${def.name}`}
+                  className={`pixel-rarity-${def.rarity} w-10 h-10 rounded flex items-center justify-center`}
+                >
+                  <SlimeSprite slime={def} size={30} staticMode />
+                </div>
+              );
+            })}
+            {onOpenGacha && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  onOpenGacha();
+                }}
+                className="btn-gloss-yellow px-3 py-2 rounded-xl text-xs font-black text-slate-950 cursor-pointer"
+              >
+                Get Duplicates (Gacha)
+              </button>
+            )}
+          </div>
+        </section>
+
+        {upgradeNotice && (
+          <div className="pixel-inset border-amber-400/70 px-3.5 py-2 text-xs font-extrabold text-amber-200">
+            {upgradeNotice}
+          </div>
+        )}
+
+        {/* Filter Tabs */}
+        <div className="flex flex-wrap items-center gap-2">
+          {(
+            [
+              { id: 'all', label: `All Owned (${ownedSlimes.length})` },
+              { id: 'upgradeable', label: 'Ready to Upgrade' },
+              { id: 'non_starter', label: 'Gacha Guardians' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setFilter(tab.id)}
+              className={`px-3 py-1.5 rounded-xl text-xs font-black border cursor-pointer transition ${
+                filter === tab.id
+                  ? 'bg-amber-400 text-slate-950 border-amber-200'
+                  : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {/* Slime Upgrade Cards */}
+        {filteredSlimes.length === 0 ? (
+          <div className="pixel-panel p-6 text-center space-y-2">
+            <div className="font-display text-base font-bold text-slate-200">
+              No Slimes Match This Filter
+            </div>
+            <p className="text-xs text-slate-400">
+              Spin Lucky Slime Gacha to unlock non-starter Guardians and collect duplicate shards!
+            </p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {filteredSlimes.map((slime) => {
+              const rarity = RARITY_META[slime.rarity];
+              const elem = ELEMENT_META[slime.element];
+              const inDeck = (profile.equippedDeckIds ?? []).includes(slime.id);
+              const isStarter = isStarterSlime(slime.id);
+              const ownedData = profile.ownedSlimes[slime.id];
+              const lv = isStarter ? 1 : Math.max(1, ownedData?.level ?? 1);
+              const dups = isStarter ? 0 : Math.max(0, ownedData?.duplicates ?? 0);
+              const isMax = lv >= SLIME_UPGRADE_MAX_LEVEL;
+              const { duplicatesRequired, gemsCost } = getSlimeUpgradeCost(lv, slime.rarity);
+              const canUpgrade =
+                !isStarter && !isMax && dups >= duplicatesRequired && profile.gems >= gemsCost;
+
+              return (
+                <div
+                  key={slime.id}
+                  className={`pixel-panel p-3 flex flex-col justify-between gap-2.5 ${
+                    inDeck ? 'border-amber-300/80' : ''
+                  }`}
+                >
+                  <div className="flex items-start gap-2.5">
+                    <div
+                      className={`pixel-rarity-${slime.rarity} w-13 h-13 rounded flex items-center justify-center shrink-0`}
+                    >
+                      <SlimeSprite slime={slime} size={42} glow staticMode />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-1">
+                        <span className="text-xs font-black text-white truncate">{slime.name}</span>
+                        {!isStarter && (
+                          <span className="pixel-tag px-1.5 py-0.5 bg-indigo-600 text-[9px] font-black text-white tabular-nums shrink-0">
+                            Lv.{lv}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-1.5 mt-0.5">
+                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${rarity.badgeBg}`}>
+                          {rarity.label}
+                        </span>
+                        <span className={`text-[10px] font-extrabold ${elem.textClass}`}>
+                          {elem.label}
+                        </span>
+                      </div>
+                      <div className="text-[10px] font-bold text-slate-300 mt-1 tabular-nums">
+                        {isStarter
+                          ? 'Starter Guardian · Base Stats'
+                          : `Shards: ${dups} · Bonus +${(lv - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}%`}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => handleToggleArenaDeck(slime.id)}
+                      className={`px-2.5 py-1.5 rounded text-[10px] font-black cursor-pointer border shrink-0 ${
+                        inDeck
+                          ? 'bg-emerald-700/80 border-emerald-400 text-white'
+                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
+                      }`}
+                    >
+                      {inDeck ? 'Equipped ✓' : '+ Equip'}
+                    </button>
+
+                    {isStarter ? (
+                      <div className="flex-1 py-1.5 px-2 rounded bg-slate-950/70 border border-slate-800 text-[10px] font-bold text-slate-400 text-center">
+                        Starter (No Upgrade)
+                      </div>
+                    ) : isMax ? (
+                      <div className="flex-1 py-1.5 px-2 rounded bg-amber-500/20 border border-amber-400/50 text-[10px] font-black text-amber-200 text-center">
+                        MAX LV.{SLIME_UPGRADE_MAX_LEVEL}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => handleUpgradeSlime(slime.id)}
+                        disabled={!canUpgrade}
+                        className="lobby-cmd-btn flex-1 py-1.5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-[10px] font-black text-slate-950 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed tabular-nums"
+                      >
+                        <ArrowUp className="w-3 h-3 stroke-[3] shrink-0" />
+                        <span>
+                          {dups}/{duplicatesRequired} Dup + {gemsCost}G
+                        </span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </main>
+    </div>
+  );
+};
+
 export const LobbyModalOverlay: React.FC<{
   modal: 'announcements' | 'mail' | 'settings';
   profile: PlayerProfile;

@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
+  ArrowUpCircle,
   ChevronRight,
   Compass,
   Crown,
@@ -372,8 +373,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   <span className="block text-sm sm:text-base mobile-landscape:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(15,23,42,0.9)]">
                     Arena
                   </span>
-                  <span className="hidden sm:block mobile-landscape:hidden text-[10px] font-bold text-rose-100/85 tabular-nums">
-                    {profile.leaguePoints} LP
+                  <span className="hidden sm:block mobile-landscape:hidden text-[10px] font-bold text-rose-100/85">
+                    Coming Soon
                   </span>
                 </span>
               </span>
@@ -501,27 +502,48 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             </div>
           </button>
 
-          {/* Row 4: Economy Row — Shop | Exchange (Single clean entry for each) */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mobile-landscape:gap-1.5">
+          {/* Row 4: Slimes Upgrade | Shop | Exchange */}
+          <div className="grid grid-cols-3 gap-2 sm:gap-2.5 mobile-landscape:gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onNavigate('upgrade');
+              }}
+              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-2.5 sm:px-3.5 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
+              style={{
+                background: 'linear-gradient(180deg, #3b4b7a 0%, #243154 60%, #172038 100%)',
+                borderColor: '#f59e0b',
+              }}
+            >
+              <span className="flex items-center gap-1.5 min-w-0">
+                <ArrowUpCircle className="w-4 h-4 text-amber-300 shrink-0" />
+                <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white truncate">
+                  Upgrade
+                </span>
+              </span>
+              <ChevronRight className="w-3.5 h-3.5 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </button>
+
             <button
               type="button"
               onClick={() => {
                 soundFx.playClick();
                 onNavigate('shop');
               }}
-              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
+              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-2.5 sm:px-3.5 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
               style={{
                 background: 'linear-gradient(180deg, #283354 0%, #1a223d 60%, #12182c 100%)',
                 borderColor: '#6b5626',
               }}
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <ShoppingBag className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-300 shrink-0" />
+              <span className="flex items-center gap-1.5 min-w-0">
+                <ShoppingBag className="w-4 h-4 text-amber-300 shrink-0" />
                 <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white truncate">
                   Shop
                 </span>
               </span>
-              <ChevronRight className="w-4 h-4 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </button>
 
             <button
@@ -530,19 +552,19 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                 soundFx.playClick();
                 onNavigate('exchange');
               }}
-              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
+              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-2.5 sm:px-3.5 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
               style={{
                 background: 'linear-gradient(180deg, #283354 0%, #1a223d 60%, #12182c 100%)',
                 borderColor: '#6b5626',
               }}
             >
-              <span className="flex items-center gap-2 min-w-0">
-                <ArrowLeftRight className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-cyan-300 shrink-0" />
+              <span className="flex items-center gap-1.5 min-w-0">
+                <ArrowLeftRight className="w-4 h-4 text-cyan-300 shrink-0" />
                 <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white truncate">
                   Exchange
                 </span>
               </span>
-              <ChevronRight className="w-4 h-4 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
+              <ChevronRight className="w-3.5 h-3.5 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
             </button>
           </div>
         </section>

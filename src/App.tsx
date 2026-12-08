@@ -46,6 +46,9 @@ const ProfileScreen = lazy(() =>
 const QuestsScreen = lazy(() =>
   import('./components/HubModals').then((m) => ({ default: m.QuestsScreen })),
 );
+const SlimeUpgradeScreen = lazy(() =>
+  import('./components/HubModals').then((m) => ({ default: m.SlimeUpgradeScreen })),
+);
 const LobbyModalOverlay = lazy(() =>
   import('./components/HubModals').then((m) => ({ default: m.LobbyModalOverlay })),
 );
@@ -554,6 +557,16 @@ export default function App() {
             onUpdateProfile={setProfile}
             onDisconnectWallet={handleDisconnectWallet}
             onBack={() => setScreen('lobby')}
+          />
+        )}
+
+        {screen === 'upgrade' && (
+          <SlimeUpgradeScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onBack={() => setScreen('lobby')}
+            onOpenGacha={() => setScreen('roulette')}
           />
         )}
 

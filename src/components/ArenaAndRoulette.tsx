@@ -1,25 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Check, Dices, Lock, Shield, Sparkles, Swords, Trophy } from 'lucide-react';
+import { Award, Check, Clock, Dices, Lock, Shield, Sparkles, Swords } from 'lucide-react';
 import arenaColosseumBgUrl from '../assets/images/arena_colosseum_bg_1795263335438.jpg';
-import { apiArenaFight, apiSpinSlimeGacha } from '../game/apiClient';
+import { apiSpinSlimeGacha } from '../game/apiClient';
 import {
-  ARENA_DAILY_LIMIT,
-  ARENA_ORICHALCUM_BY_TIER,
   GACHA_WHEEL_TIERS,
   applySlimeGachaSpin,
-  generateArenaOpponents,
-  getArenaOrichalcumReward,
   getGachaPoolForTier,
   getLeagueTier,
   getPlayerSquadPower,
-  incrementQuestProgress,
-  resolveArenaMatch,
   rollSlimeGacha,
   type GachaWheelTierId,
 } from '../game/economy';
 import { ELEMENT_META, RARITY_META, SLIME_CATALOG, SLIME_MAP } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
-import type { ArenaOpponent, GameScreen, PlayerProfile, RarityTier, SlimeDefinition } from '../game/types';
+import type { GameScreen, PlayerProfile, RarityTier, SlimeDefinition } from '../game/types';
 import { GemIcon, OrichalcumIcon, SlimeSprite } from './SlimeSprite';
 import { SubScreenHeader } from './ShopExchangeMarket';
 
@@ -29,132 +23,34 @@ export const ArenaScreen: React.FC<{
   onUpdateProfile: (next: PlayerProfile) => void;
   onBack: () => void;
   onNavigate?: (screen: GameScreen) => void;
-}> = ({ profile, authToken, onUpdateProfile, onBack, onNavigate }) => {
+}> = ({ profile, onBack, onNavigate }) => {
   const playerPower = useMemo(() => getPlayerSquadPower(profile), [profile]);
-  const [refreshSeed, setRefreshSeed] = useState(0);
-  const [lastResult, setLastResult] = useState<{
-    opponentName: string;
-    won: boolean;
-    pointsDelta: number;
-    orichalcumReward: number;
-    limitReached?: boolean;
-  } | null>(null);
-
-  const opponents = useMemo(
-    () => generateArenaOpponents(playerPower, profile.leaguePoints),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [playerPower, profile.leaguePoints, refreshSeed],
-  );
-
-  const battlesUsed = profile.arenaBattlesToday ?? 0;
-  const battlesRemaining = Math.max(0, ARENA_DAILY_LIMIT - battlesUsed);
   const currentTier = getLeagueTier(profile.leaguePoints);
-  const winTierReward = getArenaOrichalcumReward(profile.leaguePoints);
-
-  const handleFight = async (opp: ArenaOpponent) => {
-    if (authToken) {
-      try {
-        const res = await apiArenaFight(authToken, opp);
-        if (res.won) soundFx.playWin();
-        else soundFx.playHit();
-        onUpdateProfile(res.profile);
-        setLastResult({
-          opponentName: opp.name,
-          won: res.won,
-          pointsDelta: res.pointsDelta,
-          orichalcumReward: res.orichalcumReward,
-        });
-        setRefreshSeed((s) => s + 1);
-      } catch (err) {
-        soundFx.playError();
-        const msg = err instanceof Error ? err.message : '';
-        setLastResult({
-          opponentName: opp.name,
-          won: false,
-          pointsDelta: 0,
-          orichalcumReward: 0,
-          limitReached: msg.toLowerCase().includes('limit'),
-        });
-      }
-      return;
-    }
-
-    const res = resolveArenaMatch(profile, opp);
-    if (res.limitReached) {
-      soundFx.playError();
-      setLastResult({
-        opponentName: opp.name,
-        won: false,
-        pointsDelta: 0,
-        orichalcumReward: 0,
-        limitReached: true,
-      });
-      return;
-    }
-
-    if (res.won) {
-      soundFx.playWin();
-    } else {
-      soundFx.playHit();
-    }
-
-    const updatedQuests = incrementQuestProgress(res.profile.quests, 'arena', 1);
-    onUpdateProfile({
-      ...res.profile,
-      quests: updatedQuests,
-    });
-
-    setLastResult({
-      opponentName: opp.name,
-      won: res.won,
-      pointsDelta: res.pointsDelta,
-      orichalcumReward: res.orichalcumReward,
-    });
-    setRefreshSeed((s) => s + 1);
-  };
-
-  const leaderboardRows = [
-    { name: 'Aether Sovereign', rank: 'Master', points: 2580, isPlayer: false },
-    { name: 'Crystal Warden', rank: 'Diamond', points: 2210, isPlayer: false },
-    { name: 'Pyro Monarch', rank: 'Platinum', points: 1860, isPlayer: false },
-    ...opponents.map((o) => ({
-      name: o.name,
-      rank: o.rankTitle,
-      points: o.leaguePoints,
-      isPlayer: false,
-    })),
-    {
-      name: profile.nickname,
-      rank: currentTier,
-      points: profile.leaguePoints,
-      isPlayer: true,
-    },
-  ].sort((a, b) => b.points - a.points);
 
   return (
     <div className="pixel-screen-shell text-white pb-10">
-      <SubScreenHeader title="Ranked Colosseum Arena" profile={profile} onBack={onBack} />
+      <SubScreenHeader title="Colosseum Arena" profile={profile} onBack={onBack} />
 
-      <main className="max-w-5xl mx-auto safe-px pt-3 sm:pt-5 space-y-3.5 sm:space-y-5">
-        {/* Pixel Colosseum Squad Banner */}
-        <section className="pixel-panel relative overflow-hidden min-h-[116px] sm:min-h-[144px] mobile-landscape:min-h-[96px] flex items-center">
+      <main className="max-w-4xl mx-auto safe-px pt-3 sm:pt-5 space-y-3.5 sm:space-y-5">
+        {/* Pixel Colosseum Squad Banner (Real Player Squad Only) */}
+        <section className="pixel-panel relative overflow-hidden min-h-[112px] sm:min-h-[140px] mobile-landscape:min-h-[92px] flex items-center">
           <img
             src={arenaColosseumBgUrl}
             alt="Pixel stone colosseum arena"
             referrerPolicy="no-referrer"
             className="absolute inset-0 w-full h-full object-cover opacity-55 [image-rendering:pixelated]"
           />
-          <div className="relative z-10 w-full bg-gradient-to-r from-[#090d22]/92 via-[#090d22]/72 to-[#090d22]/90 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="relative z-10 w-full bg-gradient-to-r from-[#090d22]/92 via-[#090d22]/75 to-[#090d22]/90 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
             <div className="min-w-0">
               <div className="flex items-center gap-2 flex-wrap">
                 <span className="pixel-tag px-2 py-0.5 bg-amber-400 text-slate-950 text-[10px] font-black uppercase">
                   {currentTier} League
                 </span>
-                <span className="text-xs font-extrabold text-purple-200 tabular-nums">
-                  Win +{winTierReward} Ready Ori
+                <span className="pixel-tag px-2 py-0.5 bg-sky-500/20 border border-sky-400/50 text-[10px] font-black text-sky-200 uppercase">
+                  Coming Soon
                 </span>
               </div>
-              <h2 className="font-display text-lg sm:text-2xl mobile-landscape:text-base font-bold text-white mt-0.5 truncate">
+              <h2 className="font-display text-base sm:text-2xl mobile-landscape:text-base font-bold text-white mt-0.5 truncate">
                 {profile.nickname}’s Defense Squad
               </h2>
               <div className="flex items-center gap-1.5 mt-1">
@@ -176,186 +72,67 @@ export const ArenaScreen: React.FC<{
                     type="button"
                     onClick={() => {
                       soundFx.playClick();
-                      onNavigate('profile');
+                      onNavigate('upgrade');
                     }}
-                    className="lobby-icon-tile px-2.5 h-8 mobile-landscape:h-7 rounded text-[10px] font-black text-sky-200 hover:brightness-115 cursor-pointer"
+                    className="lobby-icon-tile px-2.5 h-8 mobile-landscape:h-7 rounded text-[10px] font-black text-amber-200 hover:brightness-115 cursor-pointer"
                   >
-                    Edit Squad
+                    Upgrade Slimes
                   </button>
                 )}
               </div>
             </div>
 
-            <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
-              <div className="pixel-inset px-2 sm:px-2.5 py-1 sm:py-1.5 text-center">
-                <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">Daily Fights</div>
-                <div className="font-display text-xs sm:text-lg font-bold text-rose-300 tabular-nums">
-                  {battlesRemaining}/{ARENA_DAILY_LIMIT}
-                </div>
-              </div>
-              <div className="pixel-inset px-2 sm:px-2.5 py-1 sm:py-1.5 text-center">
-                <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">Squad Power</div>
-                <div className="font-display text-xs sm:text-lg font-bold text-amber-300 tabular-nums">
-                  {playerPower}
-                </div>
-              </div>
-              <div className="pixel-inset px-2 sm:px-2.5 py-1 sm:py-1.5 text-center">
-                <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">League Pts</div>
-                <div className="font-display text-xs sm:text-lg font-bold text-sky-300 tabular-nums">
-                  {profile.leaguePoints} LP
-                </div>
+            <div className="pixel-inset px-3 py-1.5 text-center shrink-0">
+              <div className="text-[8px] sm:text-[9px] font-bold uppercase text-slate-400">Squad Power</div>
+              <div className="font-display text-sm sm:text-lg font-bold text-amber-300 tabular-nums">
+                {playerPower}
               </div>
             </div>
           </div>
         </section>
 
-        {lastResult && (
-          <div
-            className={`pixel-panel px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 ${
-              lastResult.limitReached
-                ? 'border-amber-400'
-                : lastResult.won
-                  ? 'border-emerald-400'
-                  : 'border-rose-500'
-            }`}
-          >
-            {lastResult.limitReached ? (
-              <div className="font-display text-sm font-bold text-amber-300">
-                Daily Arena limit reached ({ARENA_DAILY_LIMIT}/{ARENA_DAILY_LIMIT}) — resets at 00:00!
-              </div>
-            ) : (
-              <>
-                <div className="flex items-center gap-2">
-                  <span
-                    className={`pixel-tag px-2 py-0.5 text-[10px] font-black ${
-                      lastResult.won ? 'bg-emerald-500 text-slate-950' : 'bg-rose-600 text-white'
-                    }`}
-                  >
-                    {lastResult.won ? 'VICTORY' : 'DEFEAT'}
-                  </span>
-                  <span className="text-xs sm:text-sm font-extrabold text-white">
-                    vs {lastResult.opponentName} ({lastResult.pointsDelta >= 0 ? '+' : ''}
-                    {lastResult.pointsDelta} LP)
-                  </span>
-                </div>
-                {lastResult.won && (
-                  <div className="flex items-center gap-1.5 text-xs font-black text-purple-200 tabular-nums">
-                    <OrichalcumIcon className="w-4 h-4" />
-                    <span>+{lastResult.orichalcumReward} Ready Ori</span>
-                  </div>
-                )}
-              </>
-            )}
+        {/* Coming Soon Card */}
+        <section className="pixel-panel-gold p-5 sm:p-8 text-center space-y-3 sm:space-y-4">
+          <div className="w-12 h-12 sm:w-14 sm:h-14 mx-auto rounded-2xl bg-amber-400/15 border-2 border-amber-300/60 flex items-center justify-center">
+            <Swords className="w-6 h-6 sm:w-7 sm:h-7 text-amber-300" />
           </div>
-        )}
-
-        {/* Responsive 2-Column Split on Desktop & Mobile Landscape */}
-        <div className="grid grid-cols-1 lg:grid-cols-3 mobile-landscape:grid-cols-[1.4fr_1fr] gap-3 sm:gap-4">
-          {/* Challengers List */}
-          <section className="lg:col-span-2 space-y-2.5 min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-1.5">
-              <h3 className="font-display text-base sm:text-lg font-bold text-amber-300 flex items-center gap-2">
-                <Swords className="w-4 h-4 sm:w-5 sm:h-5 text-rose-400 shrink-0" />
-                <span>Select Challenger</span>
-              </h3>
-              <span className="text-[10px] sm:text-[11px] font-bold text-slate-400">
-                Matched ±20% Power
-              </span>
+          <div className="space-y-1.5 max-w-lg mx-auto">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded bg-sky-500/15 border border-sky-400/40 text-[10px] font-black uppercase tracking-wider text-sky-200">
+              <Clock className="w-3 h-3" />
+              <span>Real-Player PvP Under Construction</span>
             </div>
-
-            <div className="grid grid-cols-1 gap-2.5">
-              {opponents.map((opp) => {
-                const avatar = SLIME_MAP[opp.avatarSlimeId] ?? SLIME_MAP.ember_pup;
-                const oppReward =
-                  ARENA_ORICHALCUM_BY_TIER[opp.rankTitle as keyof typeof ARENA_ORICHALCUM_BY_TIER] ??
-                  winTierReward;
-                return (
-                  <div
-                    key={opp.id}
-                    className="pixel-panel p-2.5 sm:p-3 flex items-center justify-between gap-2.5"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                      <div className="pixel-inset w-10 h-10 sm:w-11 sm:h-11 flex items-center justify-center shrink-0">
-                        <SlimeSprite slime={avatar} size={34} staticMode />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="font-display text-sm sm:text-base font-bold text-white truncate">
-                            {opp.name}
-                          </span>
-                          <span className="pixel-tag px-1.5 py-0.5 bg-rose-600/80 text-[9px] font-black text-white shrink-0">
-                            {opp.rankTitle}
-                          </span>
-                        </div>
-                        <div className="text-[11px] text-slate-300 font-bold tabular-nums mt-0.5 whitespace-nowrap">
-                          PWR <strong className="text-amber-300">{opp.powerScore}</strong> ·{' '}
-                          {opp.leaguePoints} LP
-                        </div>
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      disabled={battlesRemaining <= 0}
-                      onClick={() => handleFight(opp)}
-                      className="lobby-cmd-btn min-w-[78px] px-3 py-1.5 sm:px-3.5 sm:py-2 rounded bg-gradient-to-b from-rose-500 to-rose-700 hover:brightness-110 text-xs font-black text-white flex flex-col items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
-                    >
-                      <span className="flex items-center gap-1">
-                        <Swords className="w-3.5 h-3.5" />
-                        <span>FIGHT</span>
-                      </span>
-                      <span className="text-[9px] text-amber-200 tabular-nums">+{oppReward} Ori</span>
-                    </button>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Live League Standings */}
-          <aside className="pixel-panel p-3.5 flex flex-col gap-2.5 h-fit">
-            <div className="flex items-center gap-2">
-              <Trophy className="w-4 h-4 text-amber-400" />
-              <h3 className="font-display text-base font-bold text-amber-200">League Standings</h3>
-            </div>
-
-            <div className="space-y-1.5 max-h-[270px] overflow-y-auto pr-0.5">
-              {leaderboardRows.map((row, idx) => (
-                <div
-                  key={`${row.name}-${idx}`}
-                  className={`px-2.5 py-1.5 rounded border-2 flex items-center justify-between text-xs ${
-                    row.isPlayer
-                      ? 'bg-amber-400/20 border-amber-400 font-black text-amber-200'
-                      : 'bg-[#0b1026] border-[#050814] text-slate-200 font-bold'
-                  }`}
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-5 text-center font-black text-amber-300 tabular-nums">
-                      #{idx + 1}
-                    </span>
-                    <span className="truncate">{row.name}</span>
-                  </div>
-                  <span className="tabular-nums font-black shrink-0">{row.points} LP</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="pixel-inset p-2.5 text-[10px] text-slate-300 space-y-1">
-              <div className="font-black text-purple-200 flex items-center gap-1">
-                <Award className="w-3.5 h-3.5 text-purple-300" />
-                <span>Win Rewards by Tier</span>
-              </div>
-              <div className="grid grid-cols-3 gap-1 tabular-nums text-[10px]">
-                <span>Bronze +{ARENA_ORICHALCUM_BY_TIER.Bronze}</span>
-                <span>Silver +{ARENA_ORICHALCUM_BY_TIER.Silver}</span>
-                <span>Gold +{ARENA_ORICHALCUM_BY_TIER.Gold}</span>
-                <span>Plat +{ARENA_ORICHALCUM_BY_TIER.Platinum}</span>
-                <span>Dia +{ARENA_ORICHALCUM_BY_TIER.Diamond}</span>
-                <span className="text-amber-300 font-black">Master +{ARENA_ORICHALCUM_BY_TIER.Master}</span>
-              </div>
-            </div>
-          </aside>
-        </div>
+            <h3 className="font-display text-xl sm:text-2xl font-bold text-white">
+              Ranked PvP Arena — Coming Soon
+            </h3>
+            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+              We removed all placeholder bots so you will only battle <strong className="text-white">real players</strong>. Keep upgrading your Guardian Slimes &amp; collecting Gacha duplicates to prepare your squad!
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playClick();
+                  onNavigate('upgrade');
+                }}
+                className="btn-gloss-yellow px-4 py-2 rounded-xl text-xs sm:text-sm font-black text-slate-950 cursor-pointer"
+              >
+                Upgrade Slime Squad
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onBack();
+              }}
+              className="lobby-cmd-btn px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs sm:text-sm font-black text-white cursor-pointer"
+            >
+              Back to Lobby
+            </button>
+          </div>
+        </section>
       </main>
     </div>
   );
