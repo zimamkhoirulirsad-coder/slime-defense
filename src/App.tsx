@@ -37,9 +37,6 @@ const ArenaScreen = lazy(() =>
 const RouletteScreen = lazy(() =>
   import('./components/ArenaAndRoulette').then((m) => ({ default: m.RouletteScreen })),
 );
-const GuildScreen = lazy(() =>
-  import('./components/HubModals').then((m) => ({ default: m.GuildScreen })),
-);
 const ProfileScreen = lazy(() =>
   import('./components/HubModals').then((m) => ({ default: m.ProfileScreen })),
 );
@@ -520,15 +517,6 @@ export default function App() {
             onUpdateProfile={setProfile}
             onBack={() => setScreen('lobby')}
             onNavigate={setScreen}
-          />
-        )}
-
-        {screen === 'guild' && (
-          <GuildScreen
-            profile={profile}
-            authToken={authToken}
-            onUpdateProfile={setProfile}
-            onBack={() => setScreen('lobby')}
           />
         )}
 

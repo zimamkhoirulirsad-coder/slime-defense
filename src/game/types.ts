@@ -57,7 +57,6 @@ export type GameScreen =
   | 'roulette'
   | 'quests'
   | 'profile'
-  | 'guild'
   | 'upgrade';
 
 export type GameStateAttr = 'title' | 'playing' | 'paused' | 'gameover';
