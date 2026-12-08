@@ -22,6 +22,14 @@ const SPRITE_SCALE_BY_TIER: Record<1 | 2 | 3 | 4 | 5, { scale: number; offsetYRa
   5: { scale: 1.0, offsetYRatio: -0.13 },
 };
 
+const STAR_SIZE_GROWTH: Record<1 | 2 | 3 | 4 | 5, number> = {
+  1: 1.0,
+  2: 1.05,
+  3: 1.1,
+  4: 1.16,
+  5: 1.22,
+};
+
 function bakeSpritesheetGhostPreview(key: string, img: HTMLImageElement) {
   if (typeof document === 'undefined' || ghostPreviewUrlCache.has(key)) return;
   try {
@@ -227,7 +235,7 @@ export function drawGuardianSlimeOnCanvas(
         const fCol = (col + frameOffset) % 6;
         const sx = 2 + fCol * 130;
         const sy = 2 + row * 130;
-        const drawSize = uBox * tierMeta.scale * popScale;
+        const drawSize = uBox * tierMeta.scale * STAR_SIZE_GROWTH[gs.starLevel] * popScale;
         const drawY = uy + uBox * tierMeta.offsetYRatio;
         ctx.save();
         ctx.globalAlpha = baseAlpha * (dim ? 0.88 : 1);

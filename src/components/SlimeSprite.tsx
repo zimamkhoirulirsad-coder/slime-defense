@@ -58,10 +58,10 @@ export const HeartIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h
 
 const SPRITE_TRANSFORM_BY_TIER: Record<1 | 2 | 3 | 4 | 5, { scale: number; offsetY: string }> = {
   1: { scale: 1.34, offsetY: '-33%' },
-  2: { scale: 1.22, offsetY: '-25%' },
-  3: { scale: 1.14, offsetY: '-22%' },
-  4: { scale: 1.06, offsetY: '-17%' },
-  5: { scale: 1.0, offsetY: '-13%' },
+  2: { scale: 1.26, offsetY: '-25%' },
+  3: { scale: 1.21, offsetY: '-22%' },
+  4: { scale: 1.16, offsetY: '-17%' },
+  5: { scale: 1.14, offsetY: '-13%' },
 };
 
 const SPRITE_ROW_TOP_PCT: Record<'idle' | 'walk' | 'ranged', string> = {
