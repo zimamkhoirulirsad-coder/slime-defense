@@ -715,47 +715,6 @@ export const SlimeUpgradeScreen: React.FC<{
       <SubScreenHeader title="Slime Upgrade & Deck" profile={profile} onBack={onBack} />
 
       <main className="max-w-5xl mx-auto safe-px pt-3.5 sm:pt-5 space-y-4">
-        {/* Top Squad & Info Bar */}
-        <section className="pixel-panel-gold p-3.5 sm:p-5 flex flex-wrap items-center justify-between gap-3">
-          <div className="space-y-1 min-w-0">
-            <h2 className="font-display text-base sm:text-xl font-bold text-amber-300 flex items-center gap-2">
-              <ArrowUp className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0" />
-              <span>Upgrade Guardian Slimes ({ownedSlimes.length}/{SLIME_CATALOG.length})</span>
-            </h2>
-            <p className="text-[11px] sm:text-xs text-slate-200 leading-relaxed">
-              Use <strong className="text-sky-300">Gacha Duplicates + Gems</strong> to upgrade non-starter Guardians up to <strong className="text-amber-300">Lv.{SLIME_UPGRADE_MAX_LEVEL}</strong> (+{SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}% Power / Lv).
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {(profile.equippedDeckIds ?? []).map((id) => {
-              const def = SLIME_MAP[id];
-              if (!def) return null;
-              return (
-                <div
-                  key={id}
-                  title={`Equipped: ${def.name}`}
-                  className={`pixel-rarity-${def.rarity} w-10 h-10 rounded flex items-center justify-center`}
-                >
-                  <SlimeSprite slime={def} size={30} staticMode />
-                </div>
-              );
-            })}
-            {onOpenGacha && (
-              <button
-                type="button"
-                onClick={() => {
-                  soundFx.playClick();
-                  onOpenGacha();
-                }}
-                className="btn-gloss-yellow px-3 py-2 rounded-xl text-xs font-black text-slate-950 cursor-pointer"
-              >
-                Get Duplicates (Gacha)
-              </button>
-            )}
-          </div>
-        </section>
-
         {upgradeNotice && (
           <div className="pixel-inset border-amber-400/70 px-3.5 py-2 text-xs font-extrabold text-amber-200">
             {upgradeNotice}
