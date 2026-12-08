@@ -392,59 +392,273 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     return tx;
   }
 
-  function syncPlayerToSupabase(rec: PlayerRecord) {
+  const hydratedWallets = new Set<string>();
+
+  async function syncPlayerToSupabase(rec: PlayerRecord): Promise<void> {
     if (!supabaseClient) return;
     const p = rec.profile;
-    void supabaseClient.from('players').upsert({
-      wallet_address: rec.walletAddress,
-      nickname: p.nickname,
-      avatar_slime_id: p.avatarSlimeId,
-      account_created_at_ms: p.accountCreatedAtMs,
-      tickets: p.tickets,
-      max_tickets: p.maxTickets,
-      last_ticket_update_ms: p.lastTicketUpdateMs,
-      orichalcum_ready: p.orichalcumReady,
-      has_earner_pass: p.hasEarnerPass,
-      usd_balance: p.usdBalance,
-      operator_atk_level: p.operatorAtkLevel,
-      operator_gold_level: p.operatorGoldLevel,
-      arena_battles_today: p.arenaBattlesToday,
-      gems: p.gems,
-      best_round: p.bestRound,
-      total_kills: p.totalKills,
-      total_battles: p.totalBattles,
-      total_merges: p.totalMerges,
-      league_points: p.leaguePoints,
-      equipped_deck_ids: p.equippedDeckIds,
-      last_daily_reset_date: p.lastDailyResetDate,
-      free_roulette_available: p.freeRouletteAvailable,
-      is_banned: rec.isBanned,
-      ban_reason: rec.banReason,
-      banned_at: rec.bannedAt,
-      role: rec.role,
-      admin_notes: rec.adminNotes,
-      last_seen_at: rec.lastSeenAt,
-      created_at: rec.createdAt,
-      updated_at: rec.updatedAt,
-    });
+    const ops: PromiseLike<unknown>[] = [
+      supabaseClient.from('players').upsert({
+        wallet_address: rec.walletAddress,
+        nickname: p.nickname,
+        avatar_slime_id: p.avatarSlimeId,
+        account_created_at_ms: p.accountCreatedAtMs,
+        tickets: p.tickets,
+        max_tickets: p.maxTickets,
+        last_ticket_update_ms: p.lastTicketUpdateMs,
+        orichalcum_ready: p.orichalcumReady,
+        has_earner_pass: p.hasEarnerPass,
+        usd_balance: p.usdBalance,
+        operator_atk_level: p.operatorAtkLevel,
+        operator_gold_level: p.operatorGoldLevel,
+        arena_battles_today: p.arenaBattlesToday,
+        gems: p.gems,
+        best_round: p.bestRound,
+        total_kills: p.totalKills,
+        total_battles: p.totalBattles,
+        total_merges: p.totalMerges,
+        league_points: p.leaguePoints,
+        equipped_deck_ids: p.equippedDeckIds,
+        last_daily_reset_date: p.lastDailyResetDate,
+        free_roulette_available: p.freeRouletteAvailable,
+        is_banned: rec.isBanned,
+        ban_reason: rec.banReason,
+        banned_at: rec.bannedAt,
+        role: rec.role,
+        admin_notes: rec.adminNotes,
+        last_seen_at: rec.lastSeenAt,
+        created_at: rec.createdAt,
+        updated_at: rec.updatedAt,
+      }),
+      supabaseClient.from('player_settings').upsert({
+        wallet_address: rec.walletAddress,
+        sfx_enabled: p.settings.sfxEnabled,
+        sfx_volume: p.settings.sfxVolume,
+        show_damage_numbers: p.settings.showDamageNumbers,
+        show_range_ring: p.settings.showRangeRing,
+        default_battle_speed: p.settings.defaultBattleSpeed,
+        low_fx_mode: p.settings.lowFxMode,
+      }),
+    ];
 
     const ownedRows = Object.keys(p.ownedSlimes).map((slimeId) => ({
       wallet_address: rec.walletAddress,
       slime_id: slimeId,
     }));
     if (ownedRows.length > 0) {
-      void supabaseClient.from('player_owned_slimes').upsert(ownedRows);
+      ops.push(supabaseClient.from('player_owned_slimes').upsert(ownedRows));
     }
 
-    void supabaseClient.from('player_settings').upsert({
-      wallet_address: rec.walletAddress,
-      sfx_enabled: p.settings.sfxEnabled,
-      sfx_volume: p.settings.sfxVolume,
-      show_damage_numbers: p.settings.showDamageNumbers,
-      show_range_ring: p.settings.showRangeRing,
-      default_battle_speed: p.settings.defaultBattleSpeed,
-      low_fx_mode: p.settings.lowFxMode,
-    });
+    if (p.quests.length > 0) {
+      ops.push(
+        supabaseClient.from('player_quests').upsert(
+          p.quests.map((q) => ({
+            id: q.id,
+            wallet_address: rec.walletAddress,
+            title: q.title,
+            description: q.description,
+            type: q.type,
+            target: q.target,
+            progress: q.progress,
+            reward_type: q.rewardType,
+            reward_amount: q.rewardAmount,
+            claimed: q.claimed,
+          })),
+        ),
+      );
+    }
+
+    if (p.mail.length > 0) {
+      ops.push(
+        supabaseClient.from('player_mail').upsert(
+          p.mail.map((m) => ({
+            id: m.id,
+            wallet_address: rec.walletAddress,
+            title: m.title,
+            sender: m.sender,
+            body: m.body,
+            date_label: m.date,
+            reward_type: m.rewardType ?? null,
+            reward_amount: m.rewardAmount ?? null,
+            claimed: m.claimed,
+          })),
+        ),
+      );
+    }
+
+    try {
+      await Promise.all(ops);
+      lastStatus.connected = true;
+    } catch {
+      // Non-fatal: keep local state responsive
+    }
+  }
+
+  async function ensurePlayerLoaded(walletAddress: string): Promise<PlayerRecord> {
+    const key = walletAddress.toLowerCase();
+    const existing = state.players[key];
+    if (existing && (hydratedWallets.has(key) || !supabaseClient)) {
+      existing.lastSeenAt = new Date().toISOString();
+      return existing;
+    }
+
+    if (supabaseClient) {
+      try {
+        const [playerRes, ownedRes, settingsRes, questsRes, mailRes, wdRes] = await Promise.all([
+          supabaseClient
+            .from('players')
+            .select('*')
+            .ilike('wallet_address', walletAddress)
+            .limit(1)
+            .maybeSingle(),
+          supabaseClient
+            .from('player_owned_slimes')
+            .select('slime_id')
+            .ilike('wallet_address', walletAddress),
+          supabaseClient
+            .from('player_settings')
+            .select('*')
+            .ilike('wallet_address', walletAddress)
+            .limit(1)
+            .maybeSingle(),
+          supabaseClient
+            .from('player_quests')
+            .select('*')
+            .ilike('wallet_address', walletAddress),
+          supabaseClient
+            .from('player_mail')
+            .select('*')
+            .ilike('wallet_address', walletAddress),
+          supabaseClient
+            .from('withdrawal_requests')
+            .select('*')
+            .ilike('wallet_address', walletAddress)
+            .order('created_at', { ascending: false })
+            .limit(25),
+        ]);
+
+        const row = playerRes.data as Record<string, unknown> | null;
+        if (row) {
+          const base = createInitialProfile();
+          const ownedMap: PlayerProfile['ownedSlimes'] = { ...base.ownedSlimes };
+          for (const o of (ownedRes.data ?? []) as Array<{ slime_id?: string }>) {
+            if (o.slime_id) {
+              ownedMap[o.slime_id] = existing?.profile.ownedSlimes[o.slime_id] ?? {
+                slimeId: o.slime_id,
+              };
+            }
+          }
+          const sRow = settingsRes.data as Record<string, unknown> | null;
+          const rawQuests = (questsRes.data ?? []) as Array<Record<string, unknown>>;
+          const rawMails = (mailRes.data ?? []) as Array<Record<string, unknown>>;
+          const rawWds = (wdRes.data ?? []) as Array<Record<string, unknown>>;
+
+          const rawProfile = {
+            walletAddress: String(row.wallet_address ?? walletAddress),
+            nickname: String(row.nickname ?? base.nickname),
+            avatarSlimeId: String(row.avatar_slime_id ?? base.avatarSlimeId),
+            accountCreatedAtMs: Number(row.account_created_at_ms ?? base.accountCreatedAtMs),
+            tickets: Number(row.tickets ?? base.tickets),
+            maxTickets: Number(row.max_tickets ?? base.maxTickets),
+            lastTicketUpdateMs: Number(row.last_ticket_update_ms ?? base.lastTicketUpdateMs),
+            orichalcumReady: Number(row.orichalcum_ready ?? base.orichalcumReady),
+            hasEarnerPass: Boolean(row.has_earner_pass),
+            usdBalance: Number(row.usd_balance ?? 0),
+            operatorAtkLevel: Number(row.operator_atk_level ?? 0),
+            operatorGoldLevel: Number(row.operator_gold_level ?? 0),
+            arenaBattlesToday: Number(row.arena_battles_today ?? 0),
+            gems: Number(row.gems ?? base.gems),
+            bestRound: Number(row.best_round ?? 1),
+            totalKills: Number(row.total_kills ?? 0),
+            totalBattles: Number(row.total_battles ?? 0),
+            totalMerges: Number(row.total_merges ?? 0),
+            leaguePoints: Number(row.league_points ?? base.leaguePoints),
+            ownedSlimes: ownedMap,
+            equippedDeckIds: Array.isArray(row.equipped_deck_ids)
+              ? row.equipped_deck_ids
+              : base.equippedDeckIds,
+            lastDailyResetDate: String(row.last_daily_reset_date ?? base.lastDailyResetDate),
+            freeRouletteAvailable:
+              typeof row.free_roulette_available === 'boolean'
+                ? row.free_roulette_available
+                : base.freeRouletteAvailable,
+            quests:
+              rawQuests.length > 0
+                ? rawQuests.map((q) => ({
+                    id: String(q.id),
+                    title: String(q.title),
+                    description: String(q.description),
+                    type: q.type,
+                    target: Number(q.target ?? 1),
+                    progress: Number(q.progress ?? 0),
+                    rewardType: q.reward_type,
+                    rewardAmount: Number(q.reward_amount ?? 1),
+                    claimed: Boolean(q.claimed),
+                  }))
+                : base.quests,
+            mail: rawMails.map((m) => ({
+              id: String(m.id),
+              title: String(m.title),
+              sender: String(m.sender ?? 'Game Master'),
+              body: String(m.body ?? ''),
+              date: String(m.date_label ?? 'Today'),
+              rewardType: m.reward_type ?? undefined,
+              rewardAmount:
+                typeof m.reward_amount === 'number' ? m.reward_amount : undefined,
+              claimed: Boolean(m.claimed),
+            })),
+            withdrawalRequests: rawWds.map((w) => ({
+              id: String(w.id),
+              amountOri: Number(w.amount_ori ?? 0),
+              grossUsd: Number(w.gross_usd ?? 0),
+              feeUsd: Number(w.fee_usd ?? 0),
+              netUsd: Number(w.net_usd ?? 0),
+              status: String(w.status ?? 'Queued — Friday batch'),
+              createdAtDate: String(w.created_at_date ?? ''),
+            })),
+            settings: sRow
+              ? {
+                  sfxEnabled: Boolean(sRow.sfx_enabled ?? true),
+                  sfxVolume: Number(sRow.sfx_volume ?? 85),
+                  showDamageNumbers: Boolean(sRow.show_damage_numbers ?? true),
+                  showRangeRing: Boolean(sRow.show_range_ring ?? true),
+                  defaultBattleSpeed: Number(sRow.default_battle_speed ?? 1) === 2 ? 2 : 1,
+                  lowFxMode: Boolean(sRow.low_fx_mode ?? false),
+                }
+              : base.settings,
+          };
+
+          const { profile: migrated } = migrateSavedProfile(rawProfile);
+          const hydrated: PlayerRecord = {
+            walletAddress: String(row.wallet_address ?? walletAddress),
+            profile: migrated,
+            isBanned: Boolean(row.is_banned),
+            banReason: typeof row.ban_reason === 'string' ? row.ban_reason : null,
+            bannedAt: typeof row.banned_at === 'string' ? row.banned_at : null,
+            role:
+              row.role === 'admin' || row.role === 'superadmin' || row.role === 'moderator'
+                ? row.role
+                : 'player',
+            adminNotes: String(row.admin_notes ?? ''),
+            lastSeenAt: new Date().toISOString(),
+            createdAt: String(row.created_at ?? new Date().toISOString()),
+            updatedAt: String(row.updated_at ?? new Date().toISOString()),
+          };
+          state.players[key] = hydrated;
+          hydratedWallets.add(key);
+          lastStatus.connected = true;
+          saveToDisk();
+          return hydrated;
+        }
+      } catch {
+        // Fallback to local state if Supabase query transiently fails
+      }
+    }
+
+    const created = getOrCreatePlayer(walletAddress);
+    hydratedWallets.add(key);
+    await syncPlayerToSupabase(created);
+    return created;
   }
 
   function getOrCreatePlayer(walletAddress: string, initialSeed?: unknown): PlayerRecord {
@@ -1061,6 +1275,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     appendAuditLog,
     recordEconomyTx,
     getOrCreatePlayer,
+    ensurePlayerLoaded,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,
     testSupabaseConnection,

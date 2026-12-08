@@ -75,7 +75,7 @@ export function createExpressApp() {
     });
   });
 
-  app.post('/api/auth/verify', authEndpointLimiter, (req, res) => {
+  app.post('/api/auth/verify', authEndpointLimiter, async (req, res) => {
     const body = (req.body ?? {}) as Record<string, unknown>;
     const hostHeader = typeof req.headers.host === 'string' ? req.headers.host : 'Slime Defense';
     const result = walletAuth.verifyAndIssueSession({
@@ -94,7 +94,7 @@ export function createExpressApp() {
       res.status(403).json({ error: 'Wallet address is blacklisted.' });
       return;
     }
-    const player = db.getOrCreatePlayer(result.session.address);
+    const player = await db.ensurePlayerLoaded(result.session.address);
     if (player.isBanned) {
       res.status(403).json({ error: player.banReason || 'Account is suspended.' });
       return;
@@ -105,7 +105,7 @@ export function createExpressApp() {
     });
   });
 
-  app.get('/api/auth/session', (req, res) => {
+  app.get('/api/auth/session', async (req, res) => {
     const session = walletAuth.verifyBearerHeader(req.headers.authorization);
     if (!session) {
       res.status(401).json({ error: 'Not authenticated' });
@@ -115,7 +115,7 @@ export function createExpressApp() {
       res.status(403).json({ error: 'Wallet address is blacklisted.' });
       return;
     }
-    const player = db.getOrCreatePlayer(session.address);
+    const player = await db.ensurePlayerLoaded(session.address);
     if (player.isBanned) {
       res.status(403).json({ error: player.banReason || 'Account is suspended.' });
       return;

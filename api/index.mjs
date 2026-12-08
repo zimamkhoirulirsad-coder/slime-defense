@@ -1762,57 +1762,222 @@ function createDatabaseService(getSecretFingerprint) {
     }
     return tx;
   }
-  function syncPlayerToSupabase(rec) {
+  const hydratedWallets = /* @__PURE__ */ new Set();
+  async function syncPlayerToSupabase(rec) {
     if (!supabaseClient) return;
     const p = rec.profile;
-    void supabaseClient.from("players").upsert({
-      wallet_address: rec.walletAddress,
-      nickname: p.nickname,
-      avatar_slime_id: p.avatarSlimeId,
-      account_created_at_ms: p.accountCreatedAtMs,
-      tickets: p.tickets,
-      max_tickets: p.maxTickets,
-      last_ticket_update_ms: p.lastTicketUpdateMs,
-      orichalcum_ready: p.orichalcumReady,
-      has_earner_pass: p.hasEarnerPass,
-      usd_balance: p.usdBalance,
-      operator_atk_level: p.operatorAtkLevel,
-      operator_gold_level: p.operatorGoldLevel,
-      arena_battles_today: p.arenaBattlesToday,
-      gems: p.gems,
-      best_round: p.bestRound,
-      total_kills: p.totalKills,
-      total_battles: p.totalBattles,
-      total_merges: p.totalMerges,
-      league_points: p.leaguePoints,
-      equipped_deck_ids: p.equippedDeckIds,
-      last_daily_reset_date: p.lastDailyResetDate,
-      free_roulette_available: p.freeRouletteAvailable,
-      is_banned: rec.isBanned,
-      ban_reason: rec.banReason,
-      banned_at: rec.bannedAt,
-      role: rec.role,
-      admin_notes: rec.adminNotes,
-      last_seen_at: rec.lastSeenAt,
-      created_at: rec.createdAt,
-      updated_at: rec.updatedAt
-    });
+    const ops = [
+      supabaseClient.from("players").upsert({
+        wallet_address: rec.walletAddress,
+        nickname: p.nickname,
+        avatar_slime_id: p.avatarSlimeId,
+        account_created_at_ms: p.accountCreatedAtMs,
+        tickets: p.tickets,
+        max_tickets: p.maxTickets,
+        last_ticket_update_ms: p.lastTicketUpdateMs,
+        orichalcum_ready: p.orichalcumReady,
+        has_earner_pass: p.hasEarnerPass,
+        usd_balance: p.usdBalance,
+        operator_atk_level: p.operatorAtkLevel,
+        operator_gold_level: p.operatorGoldLevel,
+        arena_battles_today: p.arenaBattlesToday,
+        gems: p.gems,
+        best_round: p.bestRound,
+        total_kills: p.totalKills,
+        total_battles: p.totalBattles,
+        total_merges: p.totalMerges,
+        league_points: p.leaguePoints,
+        equipped_deck_ids: p.equippedDeckIds,
+        last_daily_reset_date: p.lastDailyResetDate,
+        free_roulette_available: p.freeRouletteAvailable,
+        is_banned: rec.isBanned,
+        ban_reason: rec.banReason,
+        banned_at: rec.bannedAt,
+        role: rec.role,
+        admin_notes: rec.adminNotes,
+        last_seen_at: rec.lastSeenAt,
+        created_at: rec.createdAt,
+        updated_at: rec.updatedAt
+      }),
+      supabaseClient.from("player_settings").upsert({
+        wallet_address: rec.walletAddress,
+        sfx_enabled: p.settings.sfxEnabled,
+        sfx_volume: p.settings.sfxVolume,
+        show_damage_numbers: p.settings.showDamageNumbers,
+        show_range_ring: p.settings.showRangeRing,
+        default_battle_speed: p.settings.defaultBattleSpeed,
+        low_fx_mode: p.settings.lowFxMode
+      })
+    ];
     const ownedRows = Object.keys(p.ownedSlimes).map((slimeId) => ({
       wallet_address: rec.walletAddress,
       slime_id: slimeId
     }));
     if (ownedRows.length > 0) {
-      void supabaseClient.from("player_owned_slimes").upsert(ownedRows);
+      ops.push(supabaseClient.from("player_owned_slimes").upsert(ownedRows));
     }
-    void supabaseClient.from("player_settings").upsert({
-      wallet_address: rec.walletAddress,
-      sfx_enabled: p.settings.sfxEnabled,
-      sfx_volume: p.settings.sfxVolume,
-      show_damage_numbers: p.settings.showDamageNumbers,
-      show_range_ring: p.settings.showRangeRing,
-      default_battle_speed: p.settings.defaultBattleSpeed,
-      low_fx_mode: p.settings.lowFxMode
-    });
+    if (p.quests.length > 0) {
+      ops.push(
+        supabaseClient.from("player_quests").upsert(
+          p.quests.map((q) => ({
+            id: q.id,
+            wallet_address: rec.walletAddress,
+            title: q.title,
+            description: q.description,
+            type: q.type,
+            target: q.target,
+            progress: q.progress,
+            reward_type: q.rewardType,
+            reward_amount: q.rewardAmount,
+            claimed: q.claimed
+          }))
+        )
+      );
+    }
+    if (p.mail.length > 0) {
+      ops.push(
+        supabaseClient.from("player_mail").upsert(
+          p.mail.map((m) => ({
+            id: m.id,
+            wallet_address: rec.walletAddress,
+            title: m.title,
+            sender: m.sender,
+            body: m.body,
+            date_label: m.date,
+            reward_type: m.rewardType ?? null,
+            reward_amount: m.rewardAmount ?? null,
+            claimed: m.claimed
+          }))
+        )
+      );
+    }
+    try {
+      await Promise.all(ops);
+      lastStatus.connected = true;
+    } catch {
+    }
+  }
+  async function ensurePlayerLoaded(walletAddress) {
+    const key = walletAddress.toLowerCase();
+    const existing = state.players[key];
+    if (existing && (hydratedWallets.has(key) || !supabaseClient)) {
+      existing.lastSeenAt = (/* @__PURE__ */ new Date()).toISOString();
+      return existing;
+    }
+    if (supabaseClient) {
+      try {
+        const [playerRes, ownedRes, settingsRes, questsRes, mailRes, wdRes] = await Promise.all([
+          supabaseClient.from("players").select("*").ilike("wallet_address", walletAddress).limit(1).maybeSingle(),
+          supabaseClient.from("player_owned_slimes").select("slime_id").ilike("wallet_address", walletAddress),
+          supabaseClient.from("player_settings").select("*").ilike("wallet_address", walletAddress).limit(1).maybeSingle(),
+          supabaseClient.from("player_quests").select("*").ilike("wallet_address", walletAddress),
+          supabaseClient.from("player_mail").select("*").ilike("wallet_address", walletAddress),
+          supabaseClient.from("withdrawal_requests").select("*").ilike("wallet_address", walletAddress).order("created_at", { ascending: false }).limit(25)
+        ]);
+        const row = playerRes.data;
+        if (row) {
+          const base = createInitialProfile();
+          const ownedMap = { ...base.ownedSlimes };
+          for (const o of ownedRes.data ?? []) {
+            if (o.slime_id) {
+              ownedMap[o.slime_id] = existing?.profile.ownedSlimes[o.slime_id] ?? {
+                slimeId: o.slime_id
+              };
+            }
+          }
+          const sRow = settingsRes.data;
+          const rawQuests = questsRes.data ?? [];
+          const rawMails = mailRes.data ?? [];
+          const rawWds = wdRes.data ?? [];
+          const rawProfile = {
+            walletAddress: String(row.wallet_address ?? walletAddress),
+            nickname: String(row.nickname ?? base.nickname),
+            avatarSlimeId: String(row.avatar_slime_id ?? base.avatarSlimeId),
+            accountCreatedAtMs: Number(row.account_created_at_ms ?? base.accountCreatedAtMs),
+            tickets: Number(row.tickets ?? base.tickets),
+            maxTickets: Number(row.max_tickets ?? base.maxTickets),
+            lastTicketUpdateMs: Number(row.last_ticket_update_ms ?? base.lastTicketUpdateMs),
+            orichalcumReady: Number(row.orichalcum_ready ?? base.orichalcumReady),
+            hasEarnerPass: Boolean(row.has_earner_pass),
+            usdBalance: Number(row.usd_balance ?? 0),
+            operatorAtkLevel: Number(row.operator_atk_level ?? 0),
+            operatorGoldLevel: Number(row.operator_gold_level ?? 0),
+            arenaBattlesToday: Number(row.arena_battles_today ?? 0),
+            gems: Number(row.gems ?? base.gems),
+            bestRound: Number(row.best_round ?? 1),
+            totalKills: Number(row.total_kills ?? 0),
+            totalBattles: Number(row.total_battles ?? 0),
+            totalMerges: Number(row.total_merges ?? 0),
+            leaguePoints: Number(row.league_points ?? base.leaguePoints),
+            ownedSlimes: ownedMap,
+            equippedDeckIds: Array.isArray(row.equipped_deck_ids) ? row.equipped_deck_ids : base.equippedDeckIds,
+            lastDailyResetDate: String(row.last_daily_reset_date ?? base.lastDailyResetDate),
+            freeRouletteAvailable: typeof row.free_roulette_available === "boolean" ? row.free_roulette_available : base.freeRouletteAvailable,
+            quests: rawQuests.length > 0 ? rawQuests.map((q) => ({
+              id: String(q.id),
+              title: String(q.title),
+              description: String(q.description),
+              type: q.type,
+              target: Number(q.target ?? 1),
+              progress: Number(q.progress ?? 0),
+              rewardType: q.reward_type,
+              rewardAmount: Number(q.reward_amount ?? 1),
+              claimed: Boolean(q.claimed)
+            })) : base.quests,
+            mail: rawMails.map((m) => ({
+              id: String(m.id),
+              title: String(m.title),
+              sender: String(m.sender ?? "Game Master"),
+              body: String(m.body ?? ""),
+              date: String(m.date_label ?? "Today"),
+              rewardType: m.reward_type ?? void 0,
+              rewardAmount: typeof m.reward_amount === "number" ? m.reward_amount : void 0,
+              claimed: Boolean(m.claimed)
+            })),
+            withdrawalRequests: rawWds.map((w) => ({
+              id: String(w.id),
+              amountOri: Number(w.amount_ori ?? 0),
+              grossUsd: Number(w.gross_usd ?? 0),
+              feeUsd: Number(w.fee_usd ?? 0),
+              netUsd: Number(w.net_usd ?? 0),
+              status: String(w.status ?? "Queued \u2014 Friday batch"),
+              createdAtDate: String(w.created_at_date ?? "")
+            })),
+            settings: sRow ? {
+              sfxEnabled: Boolean(sRow.sfx_enabled ?? true),
+              sfxVolume: Number(sRow.sfx_volume ?? 85),
+              showDamageNumbers: Boolean(sRow.show_damage_numbers ?? true),
+              showRangeRing: Boolean(sRow.show_range_ring ?? true),
+              defaultBattleSpeed: Number(sRow.default_battle_speed ?? 1) === 2 ? 2 : 1,
+              lowFxMode: Boolean(sRow.low_fx_mode ?? false)
+            } : base.settings
+          };
+          const { profile: migrated } = migrateSavedProfile(rawProfile);
+          const hydrated = {
+            walletAddress: String(row.wallet_address ?? walletAddress),
+            profile: migrated,
+            isBanned: Boolean(row.is_banned),
+            banReason: typeof row.ban_reason === "string" ? row.ban_reason : null,
+            bannedAt: typeof row.banned_at === "string" ? row.banned_at : null,
+            role: row.role === "admin" || row.role === "superadmin" || row.role === "moderator" ? row.role : "player",
+            adminNotes: String(row.admin_notes ?? ""),
+            lastSeenAt: (/* @__PURE__ */ new Date()).toISOString(),
+            createdAt: String(row.created_at ?? (/* @__PURE__ */ new Date()).toISOString()),
+            updatedAt: String(row.updated_at ?? (/* @__PURE__ */ new Date()).toISOString())
+          };
+          state.players[key] = hydrated;
+          hydratedWallets.add(key);
+          lastStatus.connected = true;
+          saveToDisk();
+          return hydrated;
+        }
+      } catch {
+      }
+    }
+    const created = getOrCreatePlayer(walletAddress);
+    hydratedWallets.add(key);
+    await syncPlayerToSupabase(created);
+    return created;
   }
   function getOrCreatePlayer(walletAddress, initialSeed) {
     const key = walletAddress.toLowerCase();
@@ -2367,6 +2532,7 @@ function createDatabaseService(getSecretFingerprint) {
     appendAuditLog,
     recordEconomyTx,
     getOrCreatePlayer,
+    ensurePlayerLoaded,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,
     testSupabaseConnection,
@@ -3408,7 +3574,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     max: 20,
     name: "client-log"
   });
-  const requireActivePlayer = (req, res) => {
+  const requireActivePlayer = async (req, res) => {
     const session = walletAuth.verifyBearerHeader(req.headers.authorization);
     if (!session) {
       res.status(401).json({ error: "Not authenticated" });
@@ -3418,7 +3584,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       res.status(403).json({ error: "Wallet address is blacklisted." });
       return null;
     }
-    const rec = db.getOrCreatePlayer(session.address);
+    const rec = await db.ensurePlayerLoaded(session.address);
     if (rec.isBanned) {
       res.status(403).json({ error: rec.banReason || "Account suspended." });
       return null;
@@ -3439,7 +3605,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     });
   });
   app2.post("/api/payments/submit", gameplayWriteLimiter, async (req, res) => {
-    const auth = requireActivePlayer(req, res);
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -3552,7 +3718,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
         actor: session.address
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -3578,7 +3744,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -3586,8 +3752,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       message: `Top-up confirmed on Base! +${totalGems.toLocaleString()} Gems credited to your account.`
     });
   });
-  app2.get("/api/profile", (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.get("/api/profile", async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const now = Date.now();
     const daily = applyDailyResetIfNeeded(auth.player.profile, now);
@@ -3596,12 +3762,12 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       auth.player.profile = regened;
       auth.player.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
       db.saveToDisk();
-      db.syncPlayerToSupabase(auth.player);
+      await db.syncPlayerToSupabase(auth.player);
     }
     res.json({ profile: auth.player.profile });
   });
-  app2.put("/api/profile", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.put("/api/profile", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const body = req.body ?? {};
     if (body.profile && typeof body.profile === "object" && typeof body.profile.nickname === "string") {
@@ -3615,10 +3781,11 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       res.status(403).json({ error: blockedReason });
       return;
     }
+    await db.syncPlayerToSupabase(record);
     res.json({ profile: record.profile });
   });
-  app2.post("/api/battle/start", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/battle/start", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const now = Date.now();
     const daily = applyDailyResetIfNeeded(auth.player.profile, now);
@@ -3644,11 +3811,11 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: auth.session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(auth.player);
+    await db.syncPlayerToSupabase(auth.player);
     res.json({ ok: true, profile: auth.player.profile });
   });
-  app2.post("/api/battle/report", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/battle/report", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const body = req.body ?? {};
@@ -3725,13 +3892,13 @@ function registerPlayerRoutes(app2, db, walletAuth) {
           actor: session.address
         });
       }
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
     }
     db.saveToDisk();
     res.json({ ok: true, runId, flagged, antiCheatScore, profile: player.profile });
   });
-  app2.post("/api/gacha/spin", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/gacha/spin", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -3778,7 +3945,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     });
     if (st.rouletteSpins.length > 500) st.rouletteSpins = st.rouletteSpins.slice(0, 500);
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -3787,8 +3954,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       newDuplicateCount: outcome.newDuplicateCount
     });
   });
-  app2.post("/api/slime/upgrade", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/slime/upgrade", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const slimeId = sanitizePlainText(req.body?.slimeId, 64);
@@ -3814,11 +3981,11 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       });
     }
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile, newLevel: resUpgrade.newLevel });
   });
-  app2.post("/api/shop/action", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/shop/action", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -3844,7 +4011,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
         actor: session.address
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -3869,7 +4036,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
         actor: session.address
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -3894,7 +4061,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
         actor: session.address
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -3924,7 +4091,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
         actor: session.address
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -3938,8 +4105,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     }
     res.status(400).json({ error: "Unknown shop action." });
   });
-  app2.post("/api/exchange/withdraw", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/exchange/withdraw", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -3983,7 +4150,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -3992,8 +4159,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       netUsd: resWd.netUsd
     });
   });
-  app2.post("/api/quest/claim", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/quest/claim", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const questId = sanitizePlainText(req.body?.questId, 64);
@@ -4025,11 +4192,11 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile });
   });
-  app2.post("/api/mail/claim", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/mail/claim", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const mailId = sanitizePlainText(req.body?.mailId, 64);
@@ -4060,11 +4227,11 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile });
   });
-  app2.post("/api/guild/claim", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/guild/claim", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     if (!player.profile.guildId) {
@@ -4093,11 +4260,11 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile });
   });
-  app2.post("/api/arena/fight", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/arena/fight", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -4157,7 +4324,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       });
     }
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -4166,8 +4333,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       orichalcumReward: result.orichalcumReward
     });
   });
-  app2.post("/api/arena/report", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/arena/report", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const body = req.body ?? {};
@@ -4190,8 +4357,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     db.saveToDisk();
     res.json({ ok: true, id });
   });
-  app2.post("/api/roulette/report", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/roulette/report", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session } = auth;
     const body = req.body ?? {};
@@ -4212,8 +4379,8 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     db.saveToDisk();
     res.json({ ok: true, id });
   });
-  app2.post("/api/promo/redeem", gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app2.post("/api/promo/redeem", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -4266,7 +4433,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       actor: session.address
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       rewardType: promo.rewardType,
@@ -4649,7 +4816,7 @@ function createExpressApp() {
       expiresAt: result.expiresAt
     });
   });
-  app2.post("/api/auth/verify", authEndpointLimiter, (req, res) => {
+  app2.post("/api/auth/verify", authEndpointLimiter, async (req, res) => {
     const body = req.body ?? {};
     const hostHeader = typeof req.headers.host === "string" ? req.headers.host : "Slime Defense";
     const result = walletAuth.verifyAndIssueSession({
@@ -4668,7 +4835,7 @@ function createExpressApp() {
       res.status(403).json({ error: "Wallet address is blacklisted." });
       return;
     }
-    const player = db.getOrCreatePlayer(result.session.address);
+    const player = await db.ensurePlayerLoaded(result.session.address);
     if (player.isBanned) {
       res.status(403).json({ error: player.banReason || "Account is suspended." });
       return;
@@ -4678,7 +4845,7 @@ function createExpressApp() {
       session: result.session
     });
   });
-  app2.get("/api/auth/session", (req, res) => {
+  app2.get("/api/auth/session", async (req, res) => {
     const session = walletAuth.verifyBearerHeader(req.headers.authorization);
     if (!session) {
       res.status(401).json({ error: "Not authenticated" });
@@ -4688,7 +4855,7 @@ function createExpressApp() {
       res.status(403).json({ error: "Wallet address is blacklisted." });
       return;
     }
-    const player = db.getOrCreatePlayer(session.address);
+    const player = await db.ensurePlayerLoaded(session.address);
     if (player.isBanned) {
       res.status(403).json({ error: player.banReason || "Account is suspended." });
       return;

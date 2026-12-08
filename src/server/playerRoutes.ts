@@ -52,7 +52,7 @@ export function registerPlayerRoutes(
     name: 'client-log',
   });
 
-  const requireActivePlayer = (req: Request, res: Response) => {
+  const requireActivePlayer = async (req: Request, res: Response) => {
     const session = walletAuth.verifyBearerHeader(req.headers.authorization);
     if (!session) {
       res.status(401).json({ error: 'Not authenticated' });
@@ -62,7 +62,7 @@ export function registerPlayerRoutes(
       res.status(403).json({ error: 'Wallet address is blacklisted.' });
       return null;
     }
-    const rec = db.getOrCreatePlayer(session.address);
+    const rec = await db.ensurePlayerLoaded(session.address);
     if (rec.isBanned) {
       res.status(403).json({ error: rec.banReason || 'Account suspended.' });
       return null;
@@ -88,7 +88,7 @@ export function registerPlayerRoutes(
   // Server-authoritative Web3 Payment Verification (Base Mainnet ETH Only)
 
   app.post('/api/payments/submit', gameplayWriteLimiter, async (req, res) => {
-    const auth = requireActivePlayer(req, res);
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -218,7 +218,7 @@ export function registerPlayerRoutes(
         actor: session.address,
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -245,7 +245,7 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -255,8 +255,8 @@ export function registerPlayerRoutes(
   });
 
   // Fetch synced player profile (with server-side daily reset & ticket regeneration)
-  app.get('/api/profile', (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.get('/api/profile', async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const now = Date.now();
     const daily = applyDailyResetIfNeeded(auth.player.profile, now);
@@ -265,14 +265,14 @@ export function registerPlayerRoutes(
       auth.player.profile = regened;
       auth.player.updatedAt = new Date().toISOString();
       db.saveToDisk();
-      db.syncPlayerToSupabase(auth.player);
+      await db.syncPlayerToSupabase(auth.player);
     }
     res.json({ profile: auth.player.profile });
   });
 
   // Sync player profile to server / Supabase
-  app.put('/api/profile', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.put('/api/profile', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const body = (req.body ?? {}) as { profile?: Record<string, unknown> };
     if (body.profile && typeof body.profile === 'object' && typeof body.profile.nickname === 'string') {
@@ -286,12 +286,13 @@ export function registerPlayerRoutes(
       res.status(403).json({ error: blockedReason });
       return;
     }
+    await db.syncPlayerToSupabase(record);
     res.json({ profile: record.profile });
   });
 
   // Start Infinity Battle (server-authoritative ticket deduction)
-  app.post('/api/battle/start', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/battle/start', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const now = Date.now();
     const daily = applyDailyResetIfNeeded(auth.player.profile, now);
@@ -317,13 +318,13 @@ export function registerPlayerRoutes(
       actor: auth.session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(auth.player);
+    await db.syncPlayerToSupabase(auth.player);
     res.json({ ok: true, profile: auth.player.profile });
   });
 
   // Record battle run + anti-cheat validation + authoritative reward credit
-  app.post('/api/battle/report', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/battle/report', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -411,7 +412,7 @@ export function registerPlayerRoutes(
           actor: session.address,
         });
       }
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
     }
 
     db.saveToDisk();
@@ -419,8 +420,8 @@ export function registerPlayerRoutes(
   });
 
   // Server-authoritative Stumble-Guys-style Slime Gacha Spin
-  app.post('/api/gacha/spin', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/gacha/spin', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -473,7 +474,7 @@ export function registerPlayerRoutes(
     if (st.rouletteSpins.length > 500) st.rouletteSpins = st.rouletteSpins.slice(0, 500);
 
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -484,8 +485,8 @@ export function registerPlayerRoutes(
   });
 
   // Server-authoritative Non-Starter Slime Upgrade (Duplicates + Gems, Arena-only)
-  app.post('/api/slime/upgrade', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/slime/upgrade', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const slimeId = sanitizePlainText((req.body as Record<string, unknown>)?.slimeId, 64);
@@ -511,13 +512,13 @@ export function registerPlayerRoutes(
       });
     }
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile, newLevel: resUpgrade.newLevel });
   });
 
   // Server-authoritative Shop Purchases (Operator Buffs, Tickets, SlimePass)
-  app.post('/api/shop/action', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/shop/action', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -544,7 +545,7 @@ export function registerPlayerRoutes(
         actor: session.address,
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -570,7 +571,7 @@ export function registerPlayerRoutes(
         actor: session.address,
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -596,7 +597,7 @@ export function registerPlayerRoutes(
         actor: session.address,
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -627,7 +628,7 @@ export function registerPlayerRoutes(
         actor: session.address,
       });
       db.saveToDisk();
-      db.syncPlayerToSupabase(player);
+      await db.syncPlayerToSupabase(player);
       res.json({
         ok: true,
         profile: player.profile,
@@ -645,8 +646,8 @@ export function registerPlayerRoutes(
   });
 
   // Server-authoritative ORI -> USD Withdrawal Request
-  app.post('/api/exchange/withdraw', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/exchange/withdraw', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -691,7 +692,7 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -702,8 +703,8 @@ export function registerPlayerRoutes(
   });
 
   // Server-authoritative Quest Claim
-  app.post('/api/quest/claim', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/quest/claim', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const questId = sanitizePlainText((req.body as Record<string, unknown>)?.questId, 64);
@@ -740,13 +741,13 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile });
   });
 
   // Server-authoritative Mail Claim
-  app.post('/api/mail/claim', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/mail/claim', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const mailId = sanitizePlainText((req.body as Record<string, unknown>)?.mailId, 64);
@@ -782,13 +783,13 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile });
   });
 
   // Server-authoritative Guild Daily Supply Claim
-  app.post('/api/guild/claim', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/guild/claim', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     if (!player.profile.guildId) {
@@ -817,13 +818,13 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({ ok: true, profile: player.profile });
   });
 
   // Server-authoritative PvP Arena Match Resolution
-  app.post('/api/arena/fight', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/arena/fight', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -888,7 +889,7 @@ export function registerPlayerRoutes(
     }
 
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       profile: player.profile,
@@ -899,8 +900,8 @@ export function registerPlayerRoutes(
   });
 
   // Record PvP arena match
-  app.post('/api/arena/report', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/arena/report', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -925,8 +926,8 @@ export function registerPlayerRoutes(
   });
 
   // Record Roulette Spin
-  app.post('/api/roulette/report', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/roulette/report', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session } = auth;
     const body = (req.body ?? {}) as Record<string, unknown>;
@@ -950,8 +951,8 @@ export function registerPlayerRoutes(
   });
 
   // Redeem Promo Code
-  app.post('/api/promo/redeem', gameplayWriteLimiter, (req, res) => {
-    const auth = requireActivePlayer(req, res);
+  app.post('/api/promo/redeem', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const { session, player } = auth;
     const st = db.getState();
@@ -1014,7 +1015,7 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    db.syncPlayerToSupabase(player);
+    await db.syncPlayerToSupabase(player);
     res.json({
       ok: true,
       rewardType: promo.rewardType,
