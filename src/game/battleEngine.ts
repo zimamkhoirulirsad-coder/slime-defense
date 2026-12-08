@@ -262,7 +262,7 @@ export function getRoundBaseEnemyHp(round: number): number {
 }
 
 export function getRoundGoldScale(round: number): number {
-  const r = Math.max(1, round);
+  const r = Math.min(20, Math.max(1, round));
   return 1 + Math.min(r - 1, 14) * 0.035 + Math.max(0, r - 15) * 0.015;
 }
 

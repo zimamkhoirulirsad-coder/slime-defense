@@ -2689,53 +2689,55 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
             role="dialog"
             aria-modal="true"
             aria-label="Game Over"
-            className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-4 overflow-y-auto"
+            className="fixed inset-0 z-50 bg-black/82 flex items-center justify-center p-2.5 sm:p-4 overflow-y-auto"
           >
             <div className="w-full max-w-[660px] flex flex-col items-center text-white my-auto">
               {/* Top Centered Header */}
-              <h2 className="font-display text-4xl sm:text-6xl font-black tracking-wide text-white drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
+              <h2 className="font-display text-3xl sm:text-5xl mobile-landscape:text-2xl font-black tracking-wide text-white leading-none drop-shadow-[0_4px_12px_rgba(0,0,0,0.9)]">
                 GAME OVER
               </h2>
-              <div className="font-display text-xl sm:text-2xl font-extrabold text-amber-400 tracking-wide mt-0.5 drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
-                ROUND {battle.round}
-              </div>
-              <div className="flex items-center gap-2 mt-1.5 text-lg sm:text-xl font-black text-white tabular-nums drop-shadow">
-                <span className="inline-flex items-center justify-center w-6 h-6 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-800 shadow">
-                  <Coins className="w-3.5 h-3.5 text-amber-950" />
-                </span>
-                <span>Use {battle.goldSpent.toLocaleString()}</span>
+              <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-0.5 mt-1 mobile-landscape:mt-0.5">
+                <div className="font-display text-base sm:text-2xl mobile-landscape:text-sm font-extrabold text-amber-400 tracking-wide drop-shadow-[0_2px_6px_rgba(0,0,0,0.85)]">
+                  ROUND {battle.round}
+                </div>
+                <div className="flex items-center gap-1.5 text-sm sm:text-xl mobile-landscape:text-sm font-black text-white tabular-nums drop-shadow">
+                  <span className="inline-flex items-center justify-center w-5 h-5 sm:w-6 sm:h-6 rounded-full bg-gradient-to-b from-amber-300 to-amber-500 border border-amber-800 shadow">
+                    <Coins className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-amber-950" />
+                  </span>
+                  <span>Use {battle.goldSpent.toLocaleString()}</span>
+                </div>
               </div>
 
               {/* 2-Column Body: Left Stat Cards | Right Cyan-Framed Rewards */}
-              <div className="w-full grid grid-cols-1 sm:grid-cols-[1.15fr_0.85fr] gap-4 sm:gap-6 items-center my-5 sm:my-7">
+              <div className="w-full grid grid-cols-1 sm:grid-cols-[1.15fr_0.85fr] mobile-landscape:grid-cols-[1.15fr_0.85fr] gap-2.5 sm:gap-5 mobile-landscape:gap-3 items-center my-2.5 sm:my-5 mobile-landscape:my-2">
                 {/* Left Column: Guardian & Enemy Cards */}
-                <div className="flex flex-col gap-3">
-                  <div className="rounded-2xl bg-black/60 border border-white/30 px-4 py-3.5 flex items-center gap-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                <div className="flex flex-col gap-2 sm:gap-3 mobile-landscape:gap-1.5">
+                  <div className="rounded-2xl bg-black/60 border border-white/30 px-3 py-2 sm:px-4 sm:py-3 mobile-landscape:px-3 mobile-landscape:py-1.5 flex items-center gap-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
                     <div className="shrink-0 flex items-center justify-center">
-                      <SlimeSprite slime={SLIME_MAP.sunny_hero} size={50} visualTier={3} />
+                      <SlimeSprite slime={SLIME_MAP.sunny_hero} size={40} visualTier={3} />
                     </div>
-                    <div className="flex-1 space-y-1.5 text-sm sm:text-base font-extrabold">
-                      <div className="flex items-center justify-between gap-3">
+                    <div className="flex-1 space-y-1 mobile-landscape:space-y-0.5 text-xs sm:text-base mobile-landscape:text-xs font-extrabold">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-100">Summoned Slime</span>
                         <span className="text-white tabular-nums">{battle.summonedCount}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-100">Combined Slime</span>
                         <span className="text-white tabular-nums">{battle.combinedCount}</span>
                       </div>
                     </div>
                   </div>
 
-                  <div className="rounded-2xl bg-black/60 border border-white/30 px-4 py-3.5 flex items-center gap-3.5 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
+                  <div className="rounded-2xl bg-black/60 border border-white/30 px-3 py-2 sm:px-4 sm:py-3 mobile-landscape:px-3 mobile-landscape:py-1.5 flex items-center gap-3 shadow-[0_8px_24px_rgba(0,0,0,0.55)]">
                     <div className="shrink-0 flex items-center justify-center">
-                      <DarkSlimeSprite variant="standard" size={50} />
+                      <DarkSlimeSprite variant="standard" size={40} />
                     </div>
-                    <div className="flex-1 space-y-1.5 text-sm sm:text-base font-extrabold">
-                      <div className="flex items-center justify-between gap-3">
+                    <div className="flex-1 space-y-1 mobile-landscape:space-y-0.5 text-xs sm:text-base mobile-landscape:text-xs font-extrabold">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-100">Defeated Enemies</span>
                         <span className="text-white tabular-nums">{battle.kills}</span>
                       </div>
-                      <div className="flex items-center justify-between gap-3">
+                      <div className="flex items-center justify-between gap-2">
                         <span className="text-slate-100">Defeated Boss</span>
                         <span className="text-white tabular-nums">{battle.bossesDefeated}</span>
                       </div>
@@ -2749,23 +2751,23 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     aria-hidden="true"
                     className="h-[2.5px] w-full bg-gradient-to-r from-transparent via-cyan-400 to-transparent shadow-[0_0_14px_3px_rgba(34,211,238,0.8)]"
                   />
-                  <div className="py-5 px-4 flex flex-col items-center justify-center gap-4 bg-gradient-to-b from-cyan-950/20 via-black/45 to-cyan-950/20">
+                  <div className="py-3 px-3 sm:py-5 sm:px-4 mobile-landscape:py-2 flex flex-col items-center justify-center gap-2 sm:gap-4 mobile-landscape:gap-1.5 bg-gradient-to-b from-cyan-950/20 via-black/45 to-cyan-950/20">
                     <div className="text-center">
-                      <div className="text-sm sm:text-base font-extrabold text-slate-100 tracking-wide">
+                      <div className="text-xs sm:text-base mobile-landscape:text-xs font-extrabold text-slate-100 tracking-wide">
                         Reward
                       </div>
-                      <div className="mt-1 flex items-center justify-center gap-2 font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-                        <OrichalcumIcon className="w-7 h-7 sm:w-8 sm:h-8" />
+                      <div className="mt-0.5 flex items-center justify-center gap-1.5 font-display text-xl sm:text-3xl mobile-landscape:text-lg font-bold text-white tabular-nums">
+                        <OrichalcumIcon className="w-5 h-5 sm:w-7 sm:h-7 mobile-landscape:w-5 mobile-landscape:h-5" />
                         <span>x{battle.orichalcumEarned.toLocaleString()}</span>
                       </div>
                     </div>
 
                     <div className="text-center">
-                      <div className="text-sm sm:text-base font-extrabold text-slate-100 tracking-wide">
+                      <div className="text-xs sm:text-base mobile-landscape:text-xs font-extrabold text-slate-100 tracking-wide">
                         Bonus Reward
                       </div>
-                      <div className="mt-1 flex items-center justify-center gap-2 font-display text-2xl sm:text-3xl font-bold text-white tabular-nums">
-                        <OrichalcumIcon className="w-7 h-7 sm:w-8 sm:h-8" />
+                      <div className="mt-0.5 flex items-center justify-center gap-1.5 font-display text-xl sm:text-3xl mobile-landscape:text-lg font-bold text-white tabular-nums">
+                        <OrichalcumIcon className="w-5 h-5 sm:w-7 sm:h-7 mobile-landscape:w-5 mobile-landscape:h-5" />
                         <span>x{bonusOrichalcum.toLocaleString()}</span>
                       </div>
                     </div>
@@ -2778,20 +2780,20 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
               </div>
 
               {/* Bottom Action Buttons: Retry (-1 Ticket) & Main */}
-              <div className="flex items-center justify-center gap-4 sm:gap-6 w-full max-w-[420px]">
+              <div className="flex items-center justify-center gap-3 sm:gap-6 w-full max-w-[380px]">
                 <button
                   type="button"
                   data-start="true"
                   disabled={profile.tickets < 1}
                   onClick={handlePlayAgain}
-                  className="flex-1 py-2.5 px-5 rounded-full bg-gradient-to-b from-rose-400 via-rose-500 to-rose-600 hover:brightness-105 active:translate-y-0.5 border-2 border-rose-200/65 shadow-[0_5px_0_#9f1239,0_10px_22px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition"
+                  className="flex-1 py-2 sm:py-2.5 mobile-landscape:py-1.5 px-4 rounded-full bg-gradient-to-b from-rose-400 via-rose-500 to-rose-600 hover:brightness-105 active:translate-y-0.5 border-2 border-rose-200/65 shadow-[0_4px_0_#9f1239,0_8px_18px_rgba(0,0,0,0.5)] flex flex-col items-center justify-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed transition"
                 >
-                  <span className="flex items-center gap-1.5 font-display text-lg sm:text-xl font-bold text-white leading-none drop-shadow">
-                    <RotateCcw className="w-5 h-5 stroke-[2.6]" />
+                  <span className="flex items-center gap-1.5 font-display text-base sm:text-xl mobile-landscape:text-sm font-bold text-white leading-none drop-shadow">
+                    <RotateCcw className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.6]" />
                     <span>Retry</span>
                   </span>
-                  <span className="mt-1 flex items-center gap-1 text-xs font-black text-rose-50 tabular-nums leading-none">
-                    <TicketIcon className="w-4 h-4" />
+                  <span className="mt-0.5 flex items-center gap-1 text-[10px] sm:text-xs font-black text-rose-50 tabular-nums leading-none">
+                    <TicketIcon className="w-3.5 h-3.5" />
                     <span>{profile.tickets < 1 ? '0 left' : '-1'}</span>
                   </span>
                 </button>
@@ -2802,9 +2804,9 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
                     soundFx.playClick();
                     onExitToLobby();
                   }}
-                  className="flex-1 py-3.5 px-5 rounded-full bg-gradient-to-b from-lime-400 via-emerald-500 to-green-600 hover:brightness-105 active:translate-y-0.5 border-2 border-lime-200/70 shadow-[0_5px_0_#15803d,0_10px_22px_rgba(0,0,0,0.5)] flex items-center justify-center gap-2 font-display text-lg sm:text-xl font-bold text-white cursor-pointer transition drop-shadow"
+                  className="flex-1 py-2.5 sm:py-3.5 mobile-landscape:py-2 px-4 rounded-full bg-gradient-to-b from-lime-400 via-emerald-500 to-green-600 hover:brightness-105 active:translate-y-0.5 border-2 border-lime-200/70 shadow-[0_4px_0_#15803d,0_8px_18px_rgba(0,0,0,0.5)] flex items-center justify-center gap-2 font-display text-base sm:text-xl mobile-landscape:text-sm font-bold text-white cursor-pointer transition drop-shadow"
                 >
-                  <Home className="w-5 h-5 stroke-[2.6]" />
+                  <Home className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.6]" />
                   <span>Main</span>
                 </button>
               </div>
