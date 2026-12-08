@@ -128,7 +128,6 @@ export const WalletLoginScreen: React.FC<{
                   size={idx === 1 ? 52 : 42}
                   visualTier={idx === 1 ? 5 : 3}
                   glow
-                  animate
                 />
               </div>
             ))}
@@ -154,7 +153,7 @@ export const WalletLoginScreen: React.FC<{
           {/* Header */}
           <div className="flex items-center gap-3">
             <div className="pixel-rarity-Legendary w-13 h-13 sm:w-14 sm:h-14 flex items-center justify-center shrink-0">
-              <SlimeSprite slime={heroSlime} size={44} visualTier={5} glow animate />
+              <SlimeSprite slime={heroSlime} size={44} visualTier={5} glow />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
