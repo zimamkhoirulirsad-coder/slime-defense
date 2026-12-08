@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
   ChevronRight,
@@ -28,13 +28,37 @@ import {
 
 interface LobbyScreenProps {
   profile: PlayerProfile;
-  nowMs: number;
+  nowMs?: number;
   onStartBattle: () => void;
   onNavigate: (screen: GameScreen) => void;
   onOpenModal: (modal: 'announcements' | 'mail' | 'settings') => void;
   compactMobileLayout?: boolean;
   promoPressingStart?: boolean;
 }
+
+const TicketCountdownText: React.FC<{
+  profile: PlayerProfile;
+  externalNowMs?: number;
+  prefix?: string;
+  suffix?: string;
+}> = ({ profile, externalNowMs, prefix = '', suffix = '' }) => {
+  const [tickNow, setTickNow] = useState(() => Date.now());
+  const needsTick = externalNowMs === undefined && profile.tickets < profile.maxTickets;
+
+  useEffect(() => {
+    if (!needsTick) return;
+    const id = window.setInterval(() => setTickNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [needsTick]);
+
+  const countdownSec = getNextTicketCountdownSeconds(profile, externalNowMs ?? tickNow);
+  const label =
+    countdownSec > 0
+      ? `${Math.floor(countdownSec / 60)}:${String(countdownSec % 60).padStart(2, '0')}`
+      : 'FULL';
+
+  return <>{prefix}{label}{suffix}</>;
+};
 
 export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   profile,
@@ -47,11 +71,6 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 }) => {
   const [bouncedSlime, setBouncedSlime] = useState<string | null>(null);
   const avatarSlime = SLIME_MAP[profile.avatarSlimeId] ?? SLIME_MAP.frost_blossom;
-  const countdownSec = getNextTicketCountdownSeconds(profile, nowMs);
-  const countdownLabel =
-    countdownSec > 0
-      ? `${Math.floor(countdownSec / 60)}:${String(countdownSec % 60).padStart(2, '0')}`
-      : 'FULL';
 
   const claimableQuests = profile.quests.filter((q) => !q.claimed && q.progress >= q.target).length;
   const completedQuests = profile.quests.filter((q) => q.progress >= q.target).length;
@@ -284,7 +303,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               {profile.tickets}/{profile.maxTickets}
             </span>
             <span className="px-1.5 py-0.5 rounded bg-cyan-400/15 border border-cyan-300/30 text-[9px] font-black text-cyan-200 tabular-nums leading-none">
-              {countdownLabel}
+              <TicketCountdownText profile={profile} externalNowMs={nowMs} />
             </span>
           </div>
 
@@ -545,7 +564,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <div className="min-w-0 flex-1 leading-tight">
             <div className="text-[11px] sm:text-xs font-black text-white truncate">
               {profile.tickets < 1
-                ? `Tickets regenerating (${countdownLabel})`
+                ? <TicketCountdownText profile={profile} externalNowMs={nowMs} prefix="Tickets regenerating (" suffix=")" />
                 : (latestNews?.title ?? 'Welcome to Slime Defense!')}
             </div>
             <div className="text-[9px] sm:text-[11px] mobile-landscape:hidden font-semibold text-slate-300 truncate">

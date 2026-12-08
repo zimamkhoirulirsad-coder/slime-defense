@@ -1,10 +1,5 @@
-import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { ArenaScreen, RouletteScreen } from './components/ArenaAndRoulette';
-import { BattleScreen } from './components/BattleScreen';
-import { GuildScreen, LobbyModalOverlay, ProfileScreen, QuestsScreen } from './components/HubModals';
-import { LobbyScreen } from './components/LobbyScreen';
+import { Suspense, lazy, useCallback, useEffect, useState } from 'react';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard';
-import { ExchangeScreen, ShopScreen } from './components/ShopExchangeMarket';
 import { WalletLoginScreen } from './components/WalletLoginScreen';
 import {
   apiClaimMail,
@@ -23,6 +18,36 @@ import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storag
 import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
 import { logoutWalletSession } from './game/walletClient';
 
+const LobbyScreen = lazy(() =>
+  import('./components/LobbyScreen').then((m) => ({ default: m.LobbyScreen })),
+);
+const BattleScreen = lazy(() =>
+  import('./components/BattleScreen').then((m) => ({ default: m.BattleScreen })),
+);
+const ShopScreen = lazy(() =>
+  import('./components/ShopExchangeMarket').then((m) => ({ default: m.ShopScreen })),
+);
+const ExchangeScreen = lazy(() =>
+  import('./components/ShopExchangeMarket').then((m) => ({ default: m.ExchangeScreen })),
+);
+const ArenaScreen = lazy(() =>
+  import('./components/ArenaAndRoulette').then((m) => ({ default: m.ArenaScreen })),
+);
+const RouletteScreen = lazy(() =>
+  import('./components/ArenaAndRoulette').then((m) => ({ default: m.RouletteScreen })),
+);
+const GuildScreen = lazy(() =>
+  import('./components/HubModals').then((m) => ({ default: m.GuildScreen })),
+);
+const ProfileScreen = lazy(() =>
+  import('./components/HubModals').then((m) => ({ default: m.ProfileScreen })),
+);
+const QuestsScreen = lazy(() =>
+  import('./components/HubModals').then((m) => ({ default: m.QuestsScreen })),
+);
+const LobbyModalOverlay = lazy(() =>
+  import('./components/HubModals').then((m) => ({ default: m.LobbyModalOverlay })),
+);
 const AdminPanel = lazy(() =>
   import('./components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel })),
 );
@@ -31,6 +56,12 @@ const PromoAdScreen = lazy(() =>
 );
 const PromoFeatureAdScreen = lazy(() =>
   import('./components/PromoFeatureAdScreen').then((m) => ({ default: m.PromoFeatureAdScreen })),
+);
+
+const ScreenLoadingFallback = () => (
+  <div className="min-h-screen bg-[#090e2b] text-amber-300 flex items-center justify-center font-display text-sm tracking-wide">
+    Loading Bastion...
+  </div>
 );
 
 function shouldAutostart(): boolean {
@@ -80,13 +111,8 @@ export default function App() {
   const [lobbyModal, setLobbyModal] = useState<'announcements' | 'mail' | 'settings' | null>(
     null,
   );
-  const [nowMs, setNowMs] = useState(() => Date.now());
   const [battleRunId, setBattleRunId] = useState(1);
 
-  const screenRef = useRef(screen);
-  screenRef.current = screen;
-  const promoModeRef = useRef(promoMode);
-  promoModeRef.current = promoMode;
   const activeWalletAddr = walletSession?.address;
 
   // Auto-save profile scoped to connected wallet address whenever it changes
@@ -129,21 +155,29 @@ export default function App() {
       .catch(() => {});
   }, [adminRoute]);
 
-  // Ticket regeneration & daily reset ticker (1s)
+  // Background ticket regeneration & daily reset check (every 5s, zero global 1s re-renders)
   useEffect(() => {
     const id = window.setInterval(() => {
       const now = Date.now();
-      if (screenRef.current === 'lobby' && !promoModeRef.current) {
-        setNowMs(now);
-      }
       setProfile((prev) => {
         const daily = applyDailyResetIfNeeded(prev, now);
         const regened = regenerateTickets(daily, now);
         return regened === prev ? prev : regened;
       });
-    }, 1000);
+    }, 5000);
     return () => window.clearInterval(id);
   }, []);
+
+  // Preload main game screens in background right after wallet login
+  useEffect(() => {
+    if (!walletSession) return;
+    const t = window.setTimeout(() => {
+      void import('./components/LobbyScreen');
+      void import('./components/BattleScreen');
+      void import('./components/ShopExchangeMarket');
+    }, 150);
+    return () => window.clearTimeout(t);
+  }, [walletSession]);
 
   const setBodyStateAttr = useCallback((stateAttr: GameStateAttr) => {
     document.body.dataset.state = stateAttr;
@@ -525,7 +559,6 @@ export default function App() {
       <>
         <LobbyScreen
           profile={profile}
-          nowMs={nowMs}
           onStartBattle={handleStartBattle}
           onNavigate={setScreen}
           onOpenModal={setLobbyModal}
@@ -546,7 +579,7 @@ export default function App() {
   return (
     <>
       <MobileLandscapeGuard />
-      {renderGameView()}
+      <Suspense fallback={<ScreenLoadingFallback />}>{renderGameView()}</Suspense>
     </>
   );
 }

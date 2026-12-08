@@ -1,4 +1,3 @@
-import { Interface, parseEther, parseUnits } from 'ethers';
 import { BASE_CHAIN_ID, BASE_USDC_CONTRACT, BASE_USDC_DECIMALS, type PaymentAsset } from './economy';
 import type { PlayerProfile, WalletSession } from './types';
 
@@ -310,19 +309,17 @@ async function ensureBaseNetwork(provider: Eip1193Provider): Promise<number> {
   }
 }
 
-const ERC20_TRANSFER_IFACE = new Interface(['function transfer(address to, uint256 amount)']);
-
 export async function sendTreasuryPayment(params: {
   toAddress: string;
   asset: PaymentAsset;
   amountEth: string;
   amountUsd: number;
 }): Promise<{ txHash: string; chainId: number; asset: PaymentAsset }> {
-  const wallets = await discoverInjectedWallets(300);
+  const wallets = await discoverInjectedWallets(120);
   const provider = wallets[0]?.provider ?? window.ethereum;
   if (!provider) {
     throw new Error(
-      'No Web3 wallet detected. Connect MetaMask / Trust / OKX or submit your Base TX hash manually.',
+      'No Web3 wallet detected. Connect MetaMask / Trust / OKX first.',
     );
   }
 
@@ -338,6 +335,7 @@ export async function sendTreasuryPayment(params: {
   if (!from) throw new Error('No active wallet account selected.');
 
   const chainId = await ensureBaseNetwork(provider);
+  const { Interface, parseEther, parseUnits } = await import('ethers');
 
   const txParams: Record<string, string> =
     params.asset === 'USDC_BASE'
@@ -345,10 +343,13 @@ export async function sendTreasuryPayment(params: {
           from,
           to: BASE_USDC_CONTRACT,
           value: '0x0',
-          data: ERC20_TRANSFER_IFACE.encodeFunctionData('transfer', [
-            params.toAddress,
-            parseUnits(String(params.amountUsd), BASE_USDC_DECIMALS),
-          ]),
+          data: new Interface(['function transfer(address to, uint256 amount)']).encodeFunctionData(
+            'transfer',
+            [
+              params.toAddress,
+              parseUnits(String(params.amountUsd), BASE_USDC_DECIMALS),
+            ],
+          ),
         }
       : {
           from,
