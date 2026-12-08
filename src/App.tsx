@@ -15,6 +15,7 @@ import {
 } from './game/economy';
 import { soundFx } from './game/sound';
 import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storage';
+import { preloadCoreGameAssets } from './game/assetPreloader';
 import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
 import { logoutWalletSession } from './game/walletClient';
 
@@ -168,16 +169,20 @@ export default function App() {
     return () => window.clearInterval(id);
   }, []);
 
-  // Preload main game screens in background right after wallet login
+  // Preload all game screen chunks & decode core backgrounds/slimes right after login (and Lobby on initial mount)
   useEffect(() => {
-    if (!walletSession) return;
-    const t = window.setTimeout(() => {
+    const idleTimer = window.setTimeout(() => {
+      preloadCoreGameAssets(profile);
       void import('./components/LobbyScreen');
-      void import('./components/BattleScreen');
-      void import('./components/ShopExchangeMarket');
-    }, 150);
-    return () => window.clearTimeout(t);
-  }, [walletSession]);
+      if (walletSession) {
+        void import('./components/ShopExchangeMarket');
+        void import('./components/ArenaAndRoulette');
+        void import('./components/HubModals');
+        void import('./components/BattleScreen');
+      }
+    }, 80);
+    return () => window.clearTimeout(idleTimer);
+  }, [walletSession, profile]);
 
   const setBodyStateAttr = useCallback((stateAttr: GameStateAttr) => {
     document.body.dataset.state = stateAttr;
@@ -475,95 +480,84 @@ export default function App() {
       );
     }
 
-    if (screen === 'shop') {
-      return (
-        <ShopScreen
-          profile={profile}
-          authToken={authToken}
-          onUpdateProfile={setProfile}
-          onBack={() => setScreen('lobby')}
-          onOpenGacha={() => setScreen('roulette')}
-        />
-      );
-    }
-
-    if (screen === 'exchange') {
-      return (
-        <ExchangeScreen
-          profile={profile}
-          authToken={authToken}
-          onUpdateProfile={setProfile}
-          onBack={() => setScreen('lobby')}
-        />
-      );
-    }
-
-    if (screen === 'arena') {
-      return (
-        <ArenaScreen
-          profile={profile}
-          authToken={authToken}
-          onUpdateProfile={setProfile}
-          onBack={() => setScreen('lobby')}
-          onNavigate={setScreen}
-        />
-      );
-    }
-
-    if (screen === 'guild') {
-      return (
-        <GuildScreen
-          profile={profile}
-          authToken={authToken}
-          onUpdateProfile={setProfile}
-          onBack={() => setScreen('lobby')}
-        />
-      );
-    }
-
-    if (screen === 'roulette') {
-      return (
-        <RouletteScreen
-          profile={profile}
-          authToken={authToken}
-          onUpdateProfile={setProfile}
-          onBack={() => setScreen('lobby')}
-        />
-      );
-    }
-
-    if (screen === 'quests') {
-      return (
-        <QuestsScreen
-          profile={profile}
-          onClaimQuest={handleClaimQuest}
-          onBack={() => setScreen('lobby')}
-        />
-      );
-    }
-
-    if (screen === 'profile') {
-      return (
-        <ProfileScreen
-          profile={profile}
-          authToken={authToken}
-          walletSession={walletSession}
-          onUpdateProfile={setProfile}
-          onDisconnectWallet={handleDisconnectWallet}
-          onBack={() => setScreen('lobby')}
-        />
-      );
-    }
-
     return (
       <>
-        <LobbyScreen
-          profile={profile}
-          onStartBattle={handleStartBattle}
-          onNavigate={setScreen}
-          onOpenModal={setLobbyModal}
-        />
-        {lobbyModal && (
+        <div className={screen === 'lobby' ? undefined : 'hidden'}>
+          <LobbyScreen
+            profile={profile}
+            onStartBattle={handleStartBattle}
+            onNavigate={setScreen}
+            onOpenModal={setLobbyModal}
+          />
+        </div>
+
+        {screen === 'shop' && (
+          <ShopScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onBack={() => setScreen('lobby')}
+            onOpenGacha={() => setScreen('roulette')}
+          />
+        )}
+
+        {screen === 'exchange' && (
+          <ExchangeScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onBack={() => setScreen('lobby')}
+          />
+        )}
+
+        {screen === 'arena' && (
+          <ArenaScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onBack={() => setScreen('lobby')}
+            onNavigate={setScreen}
+          />
+        )}
+
+        {screen === 'guild' && (
+          <GuildScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onBack={() => setScreen('lobby')}
+          />
+        )}
+
+        {screen === 'roulette' && (
+          <RouletteScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onBack={() => setScreen('lobby')}
+          />
+        )}
+
+        {screen === 'quests' && (
+          <QuestsScreen
+            profile={profile}
+            onClaimQuest={handleClaimQuest}
+            onBack={() => setScreen('lobby')}
+          />
+        )}
+
+        {screen === 'profile' && (
+          <ProfileScreen
+            profile={profile}
+            authToken={authToken}
+            walletSession={walletSession}
+            onUpdateProfile={setProfile}
+            onDisconnectWallet={handleDisconnectWallet}
+            onBack={() => setScreen('lobby')}
+          />
+        )}
+
+        {lobbyModal && screen === 'lobby' && (
           <LobbyModalOverlay
             modal={lobbyModal}
             profile={profile}
