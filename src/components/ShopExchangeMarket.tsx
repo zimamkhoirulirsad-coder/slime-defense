@@ -13,7 +13,6 @@ import {
 } from 'lucide-react';
 import { apiShopAction, apiSubmitPayment, apiWithdrawOri } from '../game/apiClient';
 import {
-  BASE_CHAIN_ID,
   EARNER_PASS_PRICE_ETH,
   EARNER_PASS_PRICE_USD,
   GEM_TOPUP_PACKAGES,
@@ -32,7 +31,6 @@ import {
   buyOperatorTicket,
   withdrawOrichalcumAsUsd,
   type GemTopupPackage,
-  type PaymentAsset,
 } from '../game/economy';
 import { soundFx } from '../game/sound';
 import type { PlayerProfile } from '../game/types';
@@ -105,9 +103,6 @@ export const ShopScreen: React.FC<{
 }> = ({ profile, authToken, onUpdateProfile, onBack, onOpenGacha }) => {
   const [feedback, setFeedback] = useState<string | null>(null);
   const [payingKey, setPayingKey] = useState<string | null>(null);
-  const [manualTxHash, setManualTxHash] = useState('');
-  const [manualTarget, setManualTarget] = useState<string>('pouch');
-  const [paymentAsset, setPaymentAsset] = useState<PaymentAsset>('USDC_BASE');
 
   const handleWalletTopup = async (pkg: GemTopupPackage) => {
     if (payingKey) return;
@@ -117,18 +112,17 @@ export const ShopScreen: React.FC<{
       return;
     }
     setPayingKey(pkg.id);
-    const assetLabel = paymentAsset === 'USDC_BASE' ? `${pkg.priceUsd} USDC` : `${pkg.priceEth} ETH`;
-    setFeedback(`Confirm ${assetLabel} on Base payment in your wallet...`);
+    setFeedback(`Confirm ${pkg.priceEth} ETH (Base) payment in your wallet...`);
     try {
       const { txHash, chainId } = await sendTreasuryPayment({
         toAddress: TREASURY_WALLET_ADDRESS,
-        asset: paymentAsset,
+        asset: 'ETH_BASE',
         amountEth: pkg.priceEth,
         amountUsd: pkg.priceUsd,
       });
       const res = await apiSubmitPayment(authToken, {
         itemType: 'gems',
-        asset: paymentAsset,
+        asset: 'ETH_BASE',
         packageId: pkg.id,
         txHash,
         chainId,
@@ -139,41 +133,6 @@ export const ShopScreen: React.FC<{
     } catch (err) {
       soundFx.playError();
       setFeedback(err instanceof Error ? err.message : 'Gem top-up payment cancelled or failed.');
-    } finally {
-      setPayingKey(null);
-    }
-  };
-
-  const handleManualTxSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (payingKey) return;
-    if (!authToken) {
-      soundFx.playError();
-      setFeedback('Connect your Web3 wallet first to verify a TX hash.');
-      return;
-    }
-    const cleanHash = manualTxHash.trim();
-    if (!/^0x[a-fA-F0-9]{64}$/.test(cleanHash)) {
-      soundFx.playError();
-      setFeedback('Enter a valid 0x transaction hash (66 characters).');
-      return;
-    }
-    setPayingKey('manual');
-    try {
-      const res = await apiSubmitPayment(authToken, {
-        itemType: 'gems',
-        asset: paymentAsset,
-        packageId: manualTarget,
-        txHash: cleanHash,
-        chainId: BASE_CHAIN_ID,
-      });
-      soundFx.playWin();
-      onUpdateProfile(res.profile);
-      setManualTxHash('');
-      setFeedback(res.message);
-    } catch (err) {
-      soundFx.playError();
-      setFeedback(err instanceof Error ? err.message : 'Transaction verification failed.');
     } finally {
       setPayingKey(null);
     }
@@ -313,54 +272,29 @@ export const ShopScreen: React.FC<{
           </div>
         )}
 
-        {/* Web3 Gem Top-Up Vault -> Treasury Wallet (Base Mainnet) */}
+        {/* Web3 Gem Top-Up Vault (ETH on Base Mainnet) */}
         <section className="pixel-panel p-3.5 sm:p-5 space-y-3.5">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               <GemIcon className="w-5 h-5 shrink-0" />
               <div>
                 <h3 className="font-display text-base sm:text-lg font-bold text-sky-200 leading-tight">
-                  Gems Top-Up Vault (Base Network)
+                  Gems Top-Up Vault (ETH Base)
                 </h3>
                 <p className="text-[11px] text-slate-300">
-                  Pay on Base Mainnet with <strong className="text-sky-200">USDC</strong> or <strong className="text-amber-200">ETH</strong> for instant Gems &amp; Slime Gacha spins.
+                  Pay automatically with <strong className="text-amber-200">ETH on Base Mainnet</strong> for instant Gems &amp; Slime Gacha spins.
                 </p>
               </div>
             </div>
-            <div className="flex flex-wrap items-center gap-2 shrink-0">
-              <div className="pixel-inset p-0.5 flex items-center gap-1 text-[11px] font-black">
-                <button
-                  type="button"
-                  onClick={() => setPaymentAsset('USDC_BASE')}
-                  className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
-                    paymentAsset === 'USDC_BASE'
-                      ? 'bg-sky-500 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  USDC (Base)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentAsset('ETH_BASE')}
-                  className={`px-2.5 py-1 rounded cursor-pointer transition-colors ${
-                    paymentAsset === 'ETH_BASE'
-                      ? 'bg-amber-400 text-slate-950'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  ETH (Base)
-                </button>
-              </div>
-            </div>
+            <span className="pixel-inset px-2.5 py-1 text-[11px] font-black text-amber-200 shrink-0">
+              Base Mainnet · ETH Only
+            </span>
           </div>
 
           <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
             {GEM_TOPUP_PACKAGES.map((pkg) => {
               const totalGems = pkg.gems + pkg.bonusGems;
               const isPaying = payingKey === pkg.id;
-              const payLabel =
-                paymentAsset === 'USDC_BASE' ? `${pkg.priceUsd} USDC` : `${pkg.priceEth} ETH`;
               return (
                 <div
                   key={pkg.id}
@@ -378,7 +312,7 @@ export const ShopScreen: React.FC<{
                       <span>{totalGems.toLocaleString()}</span>
                     </div>
                     <div className="text-[10px] font-bold text-slate-300 mt-0.5 tabular-nums">
-                      {pkg.priceUsd} USDC · {pkg.priceEth} ETH (Base)
+                      ${pkg.priceUsd}.00 · {pkg.priceEth} ETH (Base)
                     </div>
                   </div>
                   <button
@@ -388,45 +322,12 @@ export const ShopScreen: React.FC<{
                     className="btn-gloss-yellow w-full py-2 px-2.5 rounded text-xs font-black text-slate-950 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-55"
                   >
                     <Wallet className="w-3.5 h-3.5 shrink-0" />
-                    <span>{isPaying ? 'Processing...' : `Pay ${payLabel}`}</span>
+                    <span>{isPaying ? 'Processing...' : `Pay ${pkg.priceEth} ETH`}</span>
                   </button>
                 </div>
               );
             })}
           </div>
-
-          {/* Manual TX Hash Verification for Base Transfers */}
-          <form
-            onSubmit={handleManualTxSubmit}
-            className="pixel-inset p-2.5 flex flex-wrap items-center gap-2"
-          >
-            <select
-              value={manualTarget}
-              onChange={(e) => setManualTarget(e.target.value)}
-              aria-label="Select purchased item"
-              className="rounded bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-amber-300"
-            >
-              {GEM_TOPUP_PACKAGES.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name} ({p.gems + p.bonusGems} Gems · {paymentAsset === 'USDC_BASE' ? `${p.priceUsd} USDC` : `${p.priceEth} ETH`})
-                </option>
-              ))}
-            </select>
-            <input
-              type="text"
-              value={manualTxHash}
-              onChange={(e) => setManualTxHash(e.target.value)}
-              placeholder={`Sent ${paymentAsset === 'USDC_BASE' ? 'USDC' : 'ETH'} on Base? Paste 0x... TX Hash`}
-              className="flex-1 min-w-[200px] rounded bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-xs font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-300"
-            />
-            <button
-              type="submit"
-              disabled={Boolean(payingKey) || !manualTxHash.trim()}
-              className="lobby-cmd-btn px-3 py-1.5 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white cursor-pointer disabled:opacity-50"
-            >
-              Verify TX
-            </button>
-          </form>
         </section>
 
         {/* Operator Shop (Orichalcum Sink) */}
@@ -618,9 +519,7 @@ export const ExchangeScreen: React.FC<{
 }) => {
   const [oriInput, setOriInput] = useState(String(MIN_EXCHANGE_ORI));
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [paymentAsset, setPaymentAsset] = useState<PaymentAsset>('USDC_BASE');
   const [payingPass, setPayingPass] = useState(false);
-  const [manualPassTx, setManualPassTx] = useState('');
 
   const parsedOri = Math.max(0, Math.floor(Number(oriInput) || 0));
   const grossUsdPreview = Number((parsedOri / ORI_PER_USD).toFixed(2));
@@ -631,21 +530,17 @@ export const ExchangeScreen: React.FC<{
     if (payingPass) return;
     if (authToken) {
       setPayingPass(true);
-      const assetLabel =
-        paymentAsset === 'USDC_BASE'
-          ? `${EARNER_PASS_PRICE_USD.toFixed(2)} USDC`
-          : `${EARNER_PASS_PRICE_ETH} ETH`;
-      setStatusMsg(`Confirm ${assetLabel} on Base SlimePass payment in your wallet...`);
+      setStatusMsg(`Confirm ${EARNER_PASS_PRICE_ETH} ETH (Base) SlimePass payment in your wallet...`);
       try {
         const { txHash, chainId } = await sendTreasuryPayment({
           toAddress: TREASURY_WALLET_ADDRESS,
-          asset: paymentAsset,
+          asset: 'ETH_BASE',
           amountEth: EARNER_PASS_PRICE_ETH,
           amountUsd: EARNER_PASS_PRICE_USD,
         });
         const res = await apiSubmitPayment(authToken, {
           itemType: 'slimepass',
-          asset: paymentAsset,
+          asset: 'ETH_BASE',
           txHash,
           chainId,
         });
@@ -668,41 +563,7 @@ export const ExchangeScreen: React.FC<{
     }
     soundFx.playWin();
     onUpdateProfile(res.profile);
-    setStatusMsg(`SlimePass activated ($${EARNER_PASS_PRICE_USD.toFixed(2)} checkout)! Direct ORI → USD withdrawal unlocked.`);
-  };
-
-  const handleManualPassVerify = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (payingPass) return;
-    if (!authToken) {
-      soundFx.playError();
-      setStatusMsg('Connect your Web3 wallet first to verify a TX hash.');
-      return;
-    }
-    const cleanHash = manualPassTx.trim();
-    if (!/^0x[a-fA-F0-9]{64}$/.test(cleanHash)) {
-      soundFx.playError();
-      setStatusMsg('Enter a valid 0x transaction hash (66 characters).');
-      return;
-    }
-    setPayingPass(true);
-    try {
-      const res = await apiSubmitPayment(authToken, {
-        itemType: 'slimepass',
-        asset: paymentAsset,
-        txHash: cleanHash,
-        chainId: BASE_CHAIN_ID,
-      });
-      soundFx.playWin();
-      onUpdateProfile(res.profile);
-      setManualPassTx('');
-      setStatusMsg(res.message);
-    } catch (err) {
-      soundFx.playError();
-      setStatusMsg(err instanceof Error ? err.message : 'SlimePass TX verification failed.');
-    } finally {
-      setPayingPass(false);
-    }
+    setStatusMsg(`SlimePass activated ($${EARNER_PASS_PRICE_USD.toFixed(2)})! Direct ORI → USDC (Base) withdrawal unlocked.`);
   };
 
   const handleDirectWithdraw = async (e: React.FormEvent) => {
@@ -713,7 +574,7 @@ export const ExchangeScreen: React.FC<{
         soundFx.playWin();
         onUpdateProfile(res.profile);
         setStatusMsg(
-          `Converted ${parsedOri.toLocaleString()} Ready Ori → $${res.netUsd.toFixed(2)} USD Net ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday batch.`,
+          `Converted ${parsedOri.toLocaleString()} Ready Ori → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday Base USDC batch.`,
         );
       } catch (err) {
         soundFx.playError();
@@ -730,14 +591,14 @@ export const ExchangeScreen: React.FC<{
     soundFx.playWin();
     onUpdateProfile(res.profile);
     setStatusMsg(
-      `Converted ${parsedOri.toLocaleString()} Ready Ori → $${res.netUsd.toFixed(2)} USD Net ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday batch.`,
+      `Converted ${parsedOri.toLocaleString()} Ready Ori → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday Base USDC batch.`,
     );
   };
 
   return (
     <div
       className={`relative text-white ${
-        compactMobileLayout ? 'h-full w-full overflow-hidden flex flex-col bg-[#0b1026]' : 'pixel-screen-shell pb-12'
+        compactMobileLayout ? 'h-full w-full overflow-y-auto flex flex-col bg-[#0b1026]' : 'pixel-screen-shell pb-12'
       }`}
     >
       <SubScreenHeader title="Operator Exchange" profile={profile} onBack={onBack} />
@@ -748,19 +609,19 @@ export const ExchangeScreen: React.FC<{
           role="dialog"
           aria-modal="true"
           aria-labelledby="slimepass-gate-title"
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4"
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4"
         >
-          <div className="pixel-panel-gold w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-2.5">
-                <div className="w-10 h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0">
-                  <ShieldCheck className="w-5 h-5 text-emerald-300" />
+          <div className="pixel-panel-gold w-full max-w-md max-h-[calc(100dvh-1.25rem)] overflow-y-auto p-3.5 sm:p-5 space-y-2.5 sm:space-y-3.5 shadow-2xl">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <div className="w-8 h-8 sm:w-10 sm:h-10 rounded-xl bg-emerald-500/20 border border-emerald-400/50 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-4 h-4 sm:w-5 sm:h-5 text-emerald-300" />
                 </div>
-                <div>
-                  <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                <div className="min-w-0">
+                  <div className="text-[9px] sm:text-[10px] font-black uppercase tracking-wider text-amber-300">
                     Exchange Access Locked
                   </div>
-                  <h2 id="slimepass-gate-title" className="font-display text-lg sm:text-xl font-bold text-white leading-tight">
+                  <h2 id="slimepass-gate-title" className="font-display text-base sm:text-xl font-bold text-white leading-tight truncate">
                     Unlock SlimePass (${EARNER_PASS_PRICE_USD.toFixed(2)})
                   </h2>
                 </div>
@@ -770,92 +631,39 @@ export const ExchangeScreen: React.FC<{
               </span>
             </div>
 
-            <p className="text-xs sm:text-sm text-slate-200 leading-relaxed">
-              Activate <strong className="text-emerald-300">SlimePass</strong> once for{' '}
-              <strong className="text-white">${EARNER_PASS_PRICE_USD.toFixed(2)}</strong> on{' '}
-              <strong className="text-sky-300">Base Mainnet</strong> to unlock the{' '}
-              <strong className="text-white">ORI → USD Exchange</strong> and{' '}
+            <p className="text-[11px] sm:text-xs text-slate-200 leading-snug sm:leading-relaxed">
+              Pay <strong className="text-amber-300">{EARNER_PASS_PRICE_ETH} ETH</strong> (${EARNER_PASS_PRICE_USD.toFixed(2)}) on{' '}
+              <strong className="text-sky-300">Base Mainnet</strong> to unlock{' '}
+              <strong className="text-white">ORI → USDC (Base)</strong> withdrawals and{' '}
               <strong className="text-amber-300">×2 Battle Speed</strong>.
             </p>
 
-            <div className="pixel-inset p-3 space-y-2.5">
-              <div className="flex items-center justify-between gap-2 text-[11px]">
-                <span className="font-bold text-slate-300">Select Base Asset</span>
-                <span className="font-bold text-sky-300">Base Mainnet</span>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPaymentAsset('USDC_BASE')}
-                  className={`py-2 px-3 rounded-lg text-xs font-black border cursor-pointer transition-colors ${
-                    paymentAsset === 'USDC_BASE'
-                      ? 'bg-sky-500 text-slate-950 border-sky-300'
-                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
-                  }`}
-                >
-                  {EARNER_PASS_PRICE_USD.toFixed(2)} USDC (Base)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setPaymentAsset('ETH_BASE')}
-                  className={`py-2 px-3 rounded-lg text-xs font-black border cursor-pointer transition-colors ${
-                    paymentAsset === 'ETH_BASE'
-                      ? 'bg-amber-400 text-slate-950 border-amber-200'
-                      : 'bg-slate-900 text-slate-300 border-slate-700 hover:border-slate-500'
-                  }`}
-                >
-                  {EARNER_PASS_PRICE_ETH} ETH (Base)
-                </button>
-              </div>
+            <div className="pixel-inset px-3 py-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
+              <span className="font-bold text-slate-300">Base Mainnet (ETH)</span>
+              <span className="font-black text-amber-300 tabular-nums">
+                {EARNER_PASS_PRICE_ETH} ETH · ${EARNER_PASS_PRICE_USD.toFixed(2)}
+              </span>
             </div>
 
             {statusMsg && (
-              <div className="px-3 py-2 rounded-xl bg-purple-500/20 border border-purple-300/60 text-purple-100 text-xs font-bold">
+              <div className="px-3 py-1.5 rounded-xl bg-purple-500/20 border border-purple-300/60 text-purple-100 text-[11px] sm:text-xs font-bold">
                 {statusMsg}
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="grid grid-cols-1 sm:grid-cols-2 mobile-landscape:grid-cols-2 gap-2 pt-0.5">
               <button
                 type="button"
                 data-promo-target="exchange-pass"
                 disabled={payingPass}
                 onClick={handleActivatePass}
-                className={`btn-gloss-emerald w-full py-2.5 px-4 rounded-xl text-sm font-black text-white flex items-center justify-center gap-2 cursor-pointer disabled:opacity-55 ${
+                className={`btn-gloss-emerald w-full py-2 sm:py-2.5 px-3 rounded-xl text-xs sm:text-sm font-black text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55 ${
                   promoPassPress ? 'scale-95 ring-2 ring-white brightness-125' : ''
                 }`}
               >
                 <Wallet className="w-4 h-4 shrink-0" />
-                <span>
-                  {payingPass
-                    ? 'Verifying Base TX...'
-                    : `Unlock SlimePass · ${
-                        paymentAsset === 'USDC_BASE'
-                          ? `${EARNER_PASS_PRICE_USD.toFixed(2)} USDC`
-                          : `${EARNER_PASS_PRICE_ETH} ETH`
-                      }`}
-                </span>
+                <span>{payingPass ? 'Verifying...' : `Unlock · ${EARNER_PASS_PRICE_ETH} ETH`}</span>
               </button>
-
-              {authToken && (
-                <form onSubmit={handleManualPassVerify} className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={manualPassTx}
-                    onChange={(e) => setManualPassTx(e.target.value)}
-                    placeholder="Already paid on Base? Paste 0x... TX Hash"
-                    className="flex-1 min-w-0 rounded-lg bg-slate-900 border border-slate-700 px-2.5 py-1.5 text-[11px] font-mono text-white placeholder:text-slate-500 focus:outline-none focus:border-amber-300"
-                  />
-                  <button
-                    type="submit"
-                    disabled={payingPass || !manualPassTx.trim()}
-                    className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-[11px] font-black text-white cursor-pointer disabled:opacity-50 shrink-0"
-                  >
-                    Verify
-                  </button>
-                </form>
-              )}
 
               <button
                 type="button"
@@ -863,7 +671,7 @@ export const ExchangeScreen: React.FC<{
                   soundFx.playClick();
                   onBack();
                 }}
-                className="w-full py-2 px-4 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer"
+                className="w-full py-2 sm:py-2.5 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-black text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Back to Lobby</span>
@@ -875,12 +683,12 @@ export const ExchangeScreen: React.FC<{
 
       <main
         aria-hidden={!profile.hasEarnerPass}
-        className={`mx-auto ${
+        className={`mx-auto w-full ${
           !profile.hasEarnerPass ? 'pointer-events-none select-none opacity-35' : ''
         } ${
           compactMobileLayout
-            ? 'w-full px-3 pt-2 pb-2.5 space-y-2 flex-1 flex flex-col justify-start'
-            : 'max-w-4xl safe-px pt-4 sm:pt-6 space-y-4 sm:space-y-5'
+            ? 'px-3 pt-2 pb-4 space-y-2.5 flex-1 flex flex-col justify-start'
+            : 'max-w-4xl safe-px pt-3.5 sm:pt-6 space-y-3.5 sm:space-y-5'
         }`}
       >
         {statusMsg && (
@@ -918,7 +726,7 @@ export const ExchangeScreen: React.FC<{
             }`}
           >
             <div className={`${compactMobileLayout ? 'text-[10px]' : 'text-xs'} font-bold uppercase tracking-wider text-emerald-300`}>
-              Total WD (USD)
+              Total WD (USDC)
             </div>
             <div
               className={`font-black text-emerald-300 tabular-nums mt-0.5 flex items-center gap-0.5 ${
@@ -929,7 +737,7 @@ export const ExchangeScreen: React.FC<{
               <span>{profile.usdBalance.toFixed(2)}</span>
             </div>
             <p className={`${compactMobileLayout ? 'text-[10px] leading-tight' : 'text-[11px]'} text-slate-300 mt-0.5`}>
-              Min WD ${MIN_WITHDRAW_USD} · Friday batch
+              Min WD ${MIN_WITHDRAW_USD} USDC · Base Mainnet
             </p>
           </div>
         </section>
@@ -940,20 +748,20 @@ export const ExchangeScreen: React.FC<{
             compactMobileLayout ? 'p-2.5 rounded-2xl' : 'p-4 sm:p-5'
           }`}
         >
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="min-w-0">
               <div className="text-[11px] font-black uppercase tracking-wider text-sky-300">
                 Direct Orichalcum Income
               </div>
               <h2 className={`font-display font-bold text-white ${compactMobileLayout ? 'text-sm' : 'text-lg'}`}>
-                Instant ORI → USD Withdrawal
+                Instant ORI → USDC (Base) Withdrawal
               </h2>
               <p className={`${compactMobileLayout ? 'text-[10px]' : 'text-xs'} text-slate-300 mt-0.5 leading-relaxed`}>
-                All Orichalcum earned from Battles, Arena, Roulette &amp; Quests converts directly to a USD withdrawal.
+                All Orichalcum earned from Battles, Arena, Roulette &amp; Quests converts directly to USDC on Base.
               </p>
               {profile.walletAddress && (
                 <p className="text-[11px] font-extrabold text-emerald-300 mt-1 font-mono">
-                  Payout Wallet: {shortenWalletAddress(profile.walletAddress)}
+                  Payout Wallet (Base USDC): {shortenWalletAddress(profile.walletAddress)}
                 </p>
               )}
             </div>
@@ -968,69 +776,27 @@ export const ExchangeScreen: React.FC<{
               >
                 {profile.hasEarnerPass ? 'SlimePass: ACTIVE' : 'SlimePass: LOCKED'}
               </span>
-              {!profile.hasEarnerPass && (
-                <>
-                  <div className="pixel-inset p-0.5 flex items-center gap-1 text-[11px] font-black">
-                    <button
-                      type="button"
-                      onClick={() => setPaymentAsset('USDC_BASE')}
-                      className={`px-2 py-1 rounded cursor-pointer transition-colors ${
-                        paymentAsset === 'USDC_BASE'
-                          ? 'bg-sky-500 text-slate-950'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      USDC (Base)
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setPaymentAsset('ETH_BASE')}
-                      className={`px-2 py-1 rounded cursor-pointer transition-colors ${
-                        paymentAsset === 'ETH_BASE'
-                          ? 'bg-amber-400 text-slate-950'
-                          : 'text-slate-300 hover:text-white'
-                      }`}
-                    >
-                      ETH (Base)
-                    </button>
-                  </div>
-                  <button
-                    type="button"
-                    data-promo-target="exchange-pass"
-                    onClick={handleActivatePass}
-                    className={`btn-gloss-emerald px-3.5 py-1.5 rounded-xl text-xs font-black text-white cursor-pointer transition-transform ${
-                      promoPassPress ? 'scale-95 ring-2 ring-white brightness-125' : ''
-                    }`}
-                  >
-                    Unlock SlimePass (
-                    {paymentAsset === 'USDC_BASE'
-                      ? `${EARNER_PASS_PRICE_USD} USDC`
-                      : `${EARNER_PASS_PRICE_ETH} ETH`}
-                    )
-                  </button>
-                </>
-              )}
             </div>
           </div>
         </section>
 
-        {/* Unified Direct ORI -> USD Withdrawal Form */}
+        {/* Unified Direct ORI -> USDC Withdrawal Form */}
         <form
           onSubmit={handleDirectWithdraw}
           className={`rounded-3xl bg-slate-800/85 border border-purple-400/35 ${
-            compactMobileLayout ? 'p-3 rounded-2xl space-y-2' : 'p-5 space-y-4'
+            compactMobileLayout ? 'p-3 rounded-2xl space-y-2' : 'p-4 sm:p-5 space-y-3.5'
           }`}
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <ArrowLeftRight className="w-4 h-4 text-purple-300" />
               <h2 className={`font-display font-bold text-white ${compactMobileLayout ? 'text-base' : 'text-lg'}`}>
-                Withdraw ORI to USD
+                Withdraw ORI to USDC (Base)
               </h2>
             </div>
             <span className="text-xs font-bold text-emerald-300 tabular-nums flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              <span>{ORI_PER_USD.toLocaleString()} Ori = $1 · 5% Fee · Friday Batch</span>
+              <span>{ORI_PER_USD.toLocaleString()} Ori = 1 USDC · 5% Fee · Friday Batch</span>
             </span>
           </div>
 
@@ -1053,7 +819,7 @@ export const ExchangeScreen: React.FC<{
               <span>
                 Gross: <strong className="text-white">${grossUsdPreview.toFixed(2)}</strong> · Fee (5%):{' '}
                 <strong className="text-rose-300">-${withdrawFeePreview.toFixed(2)}</strong> · Net:{' '}
-                <strong className="text-emerald-300">${Math.max(0, withdrawNetPreview).toFixed(2)} USD</strong>
+                <strong className="text-emerald-300">${Math.max(0, withdrawNetPreview).toFixed(2)} USDC</strong>
               </span>
               <button
                 type="button"
@@ -1080,8 +846,8 @@ export const ExchangeScreen: React.FC<{
             {!profile.hasEarnerPass && <Lock className="w-4 h-4" />}
             <span>
               {!profile.hasEarnerPass
-                ? `Locked — Buy $${EARNER_PASS_PRICE_USD} SlimePass`
-                : `Withdraw $${Math.max(0, withdrawNetPreview).toFixed(2)} USD (Friday Batch)`}
+                ? `Locked — Buy $${EARNER_PASS_PRICE_USD.toFixed(2)} SlimePass`
+                : `Withdraw $${Math.max(0, withdrawNetPreview).toFixed(2)} USDC (Friday Batch)`}
             </span>
           </button>
         </form>

@@ -1,9 +1,7 @@
 import type { Express, Request, Response } from 'express';
-import { Interface, JsonRpcProvider, parseEther, parseUnits } from 'ethers';
+import { JsonRpcProvider, parseEther } from 'ethers';
 import {
   BASE_CHAIN_ID,
-  BASE_USDC_CONTRACT,
-  BASE_USDC_DECIMALS,
   EARNER_PASS_PRICE_ETH,
   EARNER_PASS_PRICE_USD,
   GACHA_WHEEL_TIERS,
@@ -87,8 +85,7 @@ export function registerPlayerRoutes(
     });
   });
 
-  // Server-authoritative Web3 Payment Verification (Base Mainnet ETH & USDC)
-  const ERC20_TRANSFER_IFACE = new Interface(['function transfer(address to, uint256 amount)']);
+  // Server-authoritative Web3 Payment Verification (Base Mainnet ETH Only)
 
   app.post('/api/payments/submit', gameplayWriteLimiter, async (req, res) => {
     const auth = requireActivePlayer(req, res);
@@ -100,7 +97,11 @@ export function registerPlayerRoutes(
 
     const body = (req.body ?? {}) as Record<string, unknown>;
     const itemType = body.itemType === 'slimepass' ? 'slimepass' : 'gems';
-    const asset: PaymentAsset = body.asset === 'USDC_BASE' ? 'USDC_BASE' : 'ETH_BASE';
+    if (body.asset && body.asset !== 'ETH_BASE') {
+      res.status(400).json({ error: 'Top-ups and SlimePass only accept ETH on Base Mainnet.' });
+      return;
+    }
+    const asset: PaymentAsset = 'ETH_BASE';
     const packageId = sanitizePlainText(body.packageId, 24);
     const txHash = typeof body.txHash === 'string' ? body.txHash.trim() : '';
 
@@ -146,7 +147,6 @@ export function registerPlayerRoutes(
     );
 
     const minExpectedEthWei = (parseEther(expectedEth) * 90n) / 100n;
-    const minExpectedUsdcUnits = parseUnits(String(expectedUsd), BASE_USDC_DECIMALS);
 
     let verifiedStatus: 'verified' | 'pending_rpc' = 'pending_rpc';
     let rejectionError: string | null = null;
@@ -165,36 +165,13 @@ export function registerPlayerRoutes(
           ]);
           if (!tx) continue;
 
-          if (asset === 'USDC_BASE') {
-            if (!tx.to || tx.to.toLowerCase() !== BASE_USDC_CONTRACT.toLowerCase()) {
-              rejectionError = 'Transaction was not sent to the official Base USDC contract.';
-              break outer;
-            }
-            try {
-              const decoded = ERC20_TRANSFER_IFACE.decodeFunctionData('transfer', tx.data);
-              const recipient = String(decoded[0] ?? '').toLowerCase();
-              const amount = BigInt(decoded[1] ?? 0);
-              if (recipient !== treasuryAddress.toLowerCase()) {
-                rejectionError = `USDC recipient does not match Treasury Wallet (${treasuryAddress}).`;
-                break outer;
-              }
-              if (amount < minExpectedUsdcUnits) {
-                rejectionError = `USDC amount is below $${expectedUsd}.00 USDC required for this item.`;
-                break outer;
-              }
-            } catch {
-              rejectionError = 'Transaction data is not a valid USDC transfer.';
-              break outer;
-            }
-          } else {
-            if (!tx.to || tx.to.toLowerCase() !== treasuryAddress.toLowerCase()) {
-              rejectionError = `ETH recipient does not match Treasury Wallet (${treasuryAddress}).`;
-              break outer;
-            }
-            if (tx.value < minExpectedEthWei) {
-              rejectionError = `ETH value is below the required ${expectedEth} ETH on Base.`;
-              break outer;
-            }
+          if (!tx.to || tx.to.toLowerCase() !== treasuryAddress.toLowerCase()) {
+            rejectionError = 'ETH recipient does not match Treasury Wallet.';
+            break outer;
+          }
+          if (tx.value < minExpectedEthWei) {
+            rejectionError = `ETH value is below the required ${expectedEth} ETH on Base.`;
+            break outer;
           }
 
           const receipt = await Promise.race([
