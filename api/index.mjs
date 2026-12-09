@@ -2635,7 +2635,8 @@ function sanitizePlainText(raw, maxLength, fallback = "") {
 function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
   let adminPassword = process.env.ADMIN_PASSWORD?.trim() || "slime-admin-2026";
   const adminTokens = /* @__PURE__ */ new Map();
-  const adminSigningKey = crypto2.randomBytes(32);
+  const baseSecret = process.env.SESSION_SECRET?.trim() || crypto2.randomBytes(32).toString("hex");
+  const adminSigningKey = crypto2.createHash("sha256").update(`admin:${baseSecret}`).digest();
   function signAdminToken(actor) {
     const id = crypto2.randomBytes(16).toString("hex");
     const exp = Date.now() + 12 * 60 * 60 * 1e3;
@@ -2667,12 +2668,14 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
       const parsed = JSON.parse(
         Buffer.from(payload, "base64url").toString("utf8")
       );
-      const rec = adminTokens.get(parsed.id);
-      if (!rec || rec.expiresAt <= Date.now()) {
+      if (!parsed || typeof parsed.actor !== "string" || typeof parsed.exp !== "number") {
+        return null;
+      }
+      if (parsed.exp <= Date.now()) {
         adminTokens.delete(parsed.id);
         return null;
       }
-      return rec.actor;
+      return parsed.actor;
     } catch {
       return null;
     }

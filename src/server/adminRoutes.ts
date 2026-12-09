@@ -35,7 +35,8 @@ export function registerAdminRoutes(
 ) {
   let adminPassword = process.env.ADMIN_PASSWORD?.trim() || 'slime-admin-2026';
   const adminTokens = new Map<string, { actor: string; expiresAt: number }>();
-  const adminSigningKey = crypto.randomBytes(32);
+  const baseSecret = process.env.SESSION_SECRET?.trim() || crypto.randomBytes(32).toString('hex');
+  const adminSigningKey = crypto.createHash('sha256').update(`admin:${baseSecret}`).digest();
 
   function signAdminToken(actor: string): string {
     const id = crypto.randomBytes(16).toString('hex');
@@ -77,12 +78,14 @@ export function registerAdminRoutes(
       const parsed = JSON.parse(
         Buffer.from(payload, 'base64url').toString('utf8'),
       ) as { id: string; actor: string; exp: number };
-      const rec = adminTokens.get(parsed.id);
-      if (!rec || rec.expiresAt <= Date.now()) {
+      if (!parsed || typeof parsed.actor !== 'string' || typeof parsed.exp !== 'number') {
+        return null;
+      }
+      if (parsed.exp <= Date.now()) {
         adminTokens.delete(parsed.id);
         return null;
       }
-      return rec.actor;
+      return parsed.actor;
     } catch {
       return null;
     }

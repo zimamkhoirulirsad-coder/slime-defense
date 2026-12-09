@@ -8,9 +8,11 @@ import {
   Search,
   Shield,
   SlidersHorizontal,
+  Wallet,
   X,
 } from 'lucide-react';
 import type { AdminBootstrapPayload } from '../../game/adminTypes';
+import { discoverInjectedWallets, signInWithInjectedWallet } from '../../game/walletClient';
 import {
   adminLogin,
   adminLogout,
@@ -109,14 +111,22 @@ export const AdminPanel: React.FC<{
   };
 
   const handleWalletAdminLogin = async () => {
-    if (!walletToken) return;
     setAuthError(null);
     setLoggingIn(true);
     try {
-      const res = await adminLogin({ walletToken });
+      let activeWalletToken = walletToken;
+      if (!activeWalletToken) {
+        const wallets = await discoverInjectedWallets(120);
+        if (wallets.length === 0) {
+          throw new Error('No Web3 wallet detected (MetaMask / Rabby / OKX).');
+        }
+        const auth = await signInWithInjectedWallet(wallets[0]);
+        activeWalletToken = auth.token;
+      }
+      const res = await adminLogin({ walletToken: activeWalletToken });
       setToken(res.token);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Wallet is not whitelisted as admin');
+      setAuthError(err instanceof Error ? err.message : 'Wallet is not authorized as admin.');
     } finally {
       setLoggingIn(false);
     }
@@ -168,7 +178,7 @@ export const AdminPanel: React.FC<{
               </div>
               <div>
                 <h1 className="font-display text-lg font-bold">Slime Defense Admin</h1>
-                <p className="text-[11px] text-slate-400">100-Feature LiveOps & Supabase Console</p>
+                <p className="text-[11px] text-slate-400">Authorized Access Only</p>
               </div>
             </div>
             <button
@@ -189,12 +199,13 @@ export const AdminPanel: React.FC<{
 
           <form onSubmit={handleLogin} className="space-y-3">
             <label className="block space-y-1">
-              <span className="text-xs font-bold text-slate-300">Admin Console Password</span>
+              <span className="text-xs font-bold text-slate-300">Admin Password</span>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                placeholder="Default dev: slime-admin-2026"
+                placeholder="Enter admin password"
+                autoComplete="current-password"
                 className="w-full rounded-xl bg-slate-950 border border-slate-700 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-indigo-400"
                 autoFocus
               />
@@ -208,21 +219,15 @@ export const AdminPanel: React.FC<{
             </button>
           </form>
 
-          {walletToken && (
-            <button
-              type="button"
-              disabled={loggingIn}
-              onClick={() => void handleWalletAdminLogin()}
-              className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-200 cursor-pointer"
-            >
-              Sign In with Connected Admin Wallet
-            </button>
-          )}
-
-          <p className="text-[11px] text-slate-400 leading-relaxed">
-            Configure <code className="text-indigo-300">ADMIN_PASSWORD</code> and{' '}
-            <code className="text-indigo-300">SUPABASE_URL</code> credentials in your <code className="text-indigo-300">.env</code> file for production.
-          </p>
+          <button
+            type="button"
+            disabled={loggingIn}
+            onClick={() => void handleWalletAdminLogin()}
+            className="w-full py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-sky-200 flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50"
+          >
+            <Wallet className="w-4 h-4 shrink-0" />
+            <span>Sign In with Admin Wallet</span>
+          </button>
         </div>
       </div>
     );
