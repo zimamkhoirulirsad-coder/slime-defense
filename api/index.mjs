@@ -1873,10 +1873,10 @@ function createDatabaseService(getSecretFingerprint) {
     } catch {
     }
   }
-  async function ensurePlayerLoaded(walletAddress) {
+  async function ensurePlayerLoaded(walletAddress, forceRefresh = false) {
     const key = walletAddress.toLowerCase();
     const existing = state.players[key];
-    if (existing && (hydratedWallets.has(key) || !supabaseClient)) {
+    if (existing && (!forceRefresh && hydratedWallets.has(key) || !supabaseClient)) {
       existing.lastSeenAt = (/* @__PURE__ */ new Date()).toISOString();
       return existing;
     }
@@ -1973,6 +1973,7 @@ function createDatabaseService(getSecretFingerprint) {
             walletAddress: String(row.wallet_address ?? walletAddress),
             profile: migrated,
             isBanned: Boolean(row.is_banned),
+            hideFromLeaderboard: existing?.hideFromLeaderboard ?? false,
             banReason: typeof row.ban_reason === "string" ? row.ban_reason : null,
             bannedAt: typeof row.banned_at === "string" ? row.banned_at : null,
             role: row.role === "admin" || row.role === "superadmin" || row.role === "moderator" ? row.role : "player",
@@ -1994,6 +1995,80 @@ function createDatabaseService(getSecretFingerprint) {
     hydratedWallets.add(key);
     await syncPlayerToSupabase(created);
     return created;
+  }
+  async function hydrateAllPlayersFromSupabase() {
+    if (!supabaseClient) return;
+    try {
+      const [playersRes, hiddenRes] = await Promise.all([
+        supabaseClient.from("players").select("*").limit(500),
+        supabaseClient.from("game_config").select("value").eq("key", "hidden_leaderboard_wallets").limit(1).maybeSingle()
+      ]);
+      const hiddenSet = new Set(
+        Array.isArray(hiddenRes.data?.value) ? hiddenRes.data.value.filter((v) => typeof v === "string").map((v) => v.toLowerCase()) : []
+      );
+      for (const row of playersRes.data ?? []) {
+        const addr = typeof row.wallet_address === "string" ? row.wallet_address : "";
+        if (!addr) continue;
+        const key = addr.toLowerCase();
+        const existing = state.players[key];
+        const base = existing?.profile ?? createInitialProfile();
+        const rawProfile = {
+          ...base,
+          walletAddress: addr,
+          nickname: String(row.nickname ?? base.nickname),
+          avatarSlimeId: String(row.avatar_slime_id ?? base.avatarSlimeId),
+          accountCreatedAtMs: Number(row.account_created_at_ms ?? base.accountCreatedAtMs),
+          tickets: Number(row.tickets ?? base.tickets),
+          maxTickets: Number(row.max_tickets ?? base.maxTickets),
+          lastTicketUpdateMs: Number(row.last_ticket_update_ms ?? base.lastTicketUpdateMs),
+          orichalcumReady: Number(row.orichalcum_ready ?? base.orichalcumReady),
+          hasEarnerPass: Boolean(row.has_earner_pass),
+          usdBalance: Number(row.usd_balance ?? base.usdBalance),
+          operatorAtkLevel: Number(row.operator_atk_level ?? base.operatorAtkLevel),
+          operatorGoldLevel: Number(row.operator_gold_level ?? base.operatorGoldLevel),
+          arenaBattlesToday: Number(row.arena_battles_today ?? base.arenaBattlesToday),
+          gems: Number(row.gems ?? base.gems),
+          bestRound: Number(row.best_round ?? base.bestRound),
+          totalKills: Number(row.total_kills ?? base.totalKills),
+          totalBattles: Number(row.total_battles ?? base.totalBattles),
+          totalMerges: Number(row.total_merges ?? base.totalMerges),
+          leaguePoints: Number(row.league_points ?? base.leaguePoints),
+          equippedDeckIds: Array.isArray(row.equipped_deck_ids) ? row.equipped_deck_ids : base.equippedDeckIds,
+          lastDailyResetDate: String(row.last_daily_reset_date ?? base.lastDailyResetDate),
+          freeRouletteAvailable: typeof row.free_roulette_available === "boolean" ? row.free_roulette_available : base.freeRouletteAvailable
+        };
+        const { profile: migrated } = migrateSavedProfile(rawProfile);
+        state.players[key] = {
+          walletAddress: addr,
+          profile: migrated,
+          isBanned: Boolean(row.is_banned),
+          hideFromLeaderboard: hiddenSet.size > 0 ? hiddenSet.has(key) : Boolean(existing?.hideFromLeaderboard),
+          banReason: typeof row.ban_reason === "string" ? row.ban_reason : null,
+          bannedAt: typeof row.banned_at === "string" ? row.banned_at : null,
+          role: row.role === "admin" || row.role === "superadmin" || row.role === "moderator" ? row.role : "player",
+          adminNotes: String(row.admin_notes ?? existing?.adminNotes ?? ""),
+          lastSeenAt: String(row.last_seen_at ?? existing?.lastSeenAt ?? (/* @__PURE__ */ new Date()).toISOString()),
+          createdAt: String(row.created_at ?? existing?.createdAt ?? (/* @__PURE__ */ new Date()).toISOString()),
+          updatedAt: String(row.updated_at ?? existing?.updatedAt ?? (/* @__PURE__ */ new Date()).toISOString())
+        };
+      }
+      saveToDisk();
+    } catch {
+    }
+  }
+  async function syncHiddenLeaderboardToSupabase() {
+    if (!supabaseClient) return;
+    try {
+      const hiddenList = Object.values(state.players).filter((p) => p.hideFromLeaderboard).map((p) => p.walletAddress.toLowerCase());
+      await supabaseClient.from("game_config").upsert([
+        {
+          key: "hidden_leaderboard_wallets",
+          value: hiddenList,
+          updated_by: "admin"
+        }
+      ]);
+    } catch {
+    }
   }
   function getOrCreatePlayer(walletAddress, initialSeed) {
     const key = walletAddress.toLowerCase();
@@ -2549,6 +2624,8 @@ function createDatabaseService(getSecretFingerprint) {
     recordEconomyTx,
     getOrCreatePlayer,
     ensurePlayerLoaded,
+    hydrateAllPlayersFromSupabase,
+    syncHiddenLeaderboardToSupabase,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,
     testSupabaseConnection,
@@ -2826,6 +2903,7 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
     res.json({ ok: true });
   });
   app2.get("/api/admin/bootstrap", requireAdmin, async (_req, res) => {
+    await db.hydrateAllPlayersFromSupabase();
     const st = db.getState();
     const supabaseStatus = await db.testSupabaseConnection();
     const tableHealth = await db.getTableHealth();
@@ -2875,11 +2953,17 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
       if (typeof wallet !== "string" || !wallet.trim()) return null;
       return st.players[wallet.trim().toLowerCase()] ?? null;
     };
+    const findAndHydratePlayer = async (wallet) => {
+      if (typeof wallet !== "string" || !wallet.trim()) return null;
+      const clean = wallet.trim();
+      await db.ensurePlayerLoaded(clean, true);
+      return st.players[clean.toLowerCase()] ?? null;
+    };
     try {
       switch (action) {
         // === PLAYERS (Features 13-20) ===
         case "player.update_identity": {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: "Player not found" });
           if (typeof p.nickname === "string" && p.nickname.trim()) {
             rec.profile.nickname = p.nickname.trim().slice(0, 28);
@@ -2892,12 +2976,12 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           }
           rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({ featureId: 13, action, actor, target: rec.walletAddress });
           return res.json({ ok: true, player: rec });
         }
         case "player.adjust_currency": {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: "Player not found" });
           const currency = p.currency;
           const delta = Number(p.delta);
@@ -2941,7 +3025,7 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
             });
           }
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({
             featureId: featureId ?? 14,
             action,
@@ -2952,7 +3036,7 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           return res.json({ ok: true, player: rec });
         }
         case "player.reset_daily": {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: "Player not found" });
           rec.profile.tickets = rec.profile.maxTickets;
           rec.profile.arenaBattlesToday = 0;
@@ -2960,12 +3044,12 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           rec.profile.lastDailyResetDate = getDateKey();
           rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({ featureId: 17, action, actor, target: rec.walletAddress });
           return res.json({ ok: true, player: rec });
         }
         case "player.update_perks": {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: "Player not found" });
           if (typeof p.hasEarnerPass === "boolean") {
             rec.profile.hasEarnerPass = p.hasEarnerPass;
@@ -2978,7 +3062,7 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           }
           rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({
             featureId: 18,
             action,
@@ -2993,7 +3077,7 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           return res.json({ ok: true, player: rec });
         }
         case "player.toggle_ban": {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: "Player not found" });
           const nextBan = Boolean(p.isBanned);
           rec.isBanned = nextBan;
@@ -3001,13 +3085,30 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           rec.bannedAt = nextBan ? (/* @__PURE__ */ new Date()).toISOString() : null;
           rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({
             featureId: 19,
             action,
             actor,
             target: rec.walletAddress,
             details: { isBanned: nextBan, reason: rec.banReason }
+          });
+          return res.json({ ok: true, player: rec });
+        }
+        case "player.toggle_leaderboard_hide": {
+          const rec = await findAndHydratePlayer(p.walletAddress);
+          if (!rec) return res.status(404).json({ error: "Player not found" });
+          const nextHide = Boolean(p.hideFromLeaderboard);
+          rec.hideFromLeaderboard = nextHide;
+          rec.updatedAt = (/* @__PURE__ */ new Date()).toISOString();
+          db.saveToDisk();
+          await db.syncHiddenLeaderboardToSupabase();
+          db.appendAuditLog({
+            featureId: 19,
+            action,
+            actor,
+            target: rec.walletAddress,
+            details: { hideFromLeaderboard: nextHide }
           });
           return res.json({ ok: true, player: rec });
         }
@@ -3347,7 +3448,9 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           const bodyText = String(p.body || "").trim();
           const rewardType = p.rewardType === "gems" || p.rewardType === "orichalcum" || p.rewardType === "tickets" ? p.rewardType : void 0;
           const rewardAmount = rewardType ? Math.max(1, Math.floor(Number(p.rewardAmount) || 0)) : void 0;
+          await db.hydrateAllPlayersFromSupabase();
           let sent = 0;
+          const syncPromises = [];
           for (const rec of Object.values(st.players)) {
             if (target === "ALL" || rec.walletAddress.toLowerCase() === target.toLowerCase()) {
               rec.profile.mail.unshift({
@@ -3361,9 +3464,10 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
                 claimed: false
               });
               sent += 1;
-              db.syncPlayerToSupabase(rec);
+              syncPromises.push(db.syncPlayerToSupabase(rec));
             }
           }
+          await Promise.all(syncPromises);
           if (target !== "ALL" && sent === 0) {
             return res.status(404).json({ error: `Target player (${target}) not found.` });
           }
@@ -3649,7 +3753,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     max: 20,
     name: "client-log"
   });
-  const requireActivePlayer = async (req, res) => {
+  const requireActivePlayer = async (req, res, forceRefresh = false) => {
     const session = walletAuth.verifyBearerHeader(req.headers.authorization);
     if (!session) {
       res.status(401).json({ error: "Not authenticated" });
@@ -3659,7 +3763,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       res.status(403).json({ error: "Wallet address is blacklisted." });
       return null;
     }
-    const rec = await db.ensurePlayerLoaded(session.address);
+    const rec = await db.ensurePlayerLoaded(session.address, forceRefresh);
     if (rec.isBanned) {
       res.status(403).json({ error: rec.banReason || "Account suspended." });
       return null;
@@ -3828,7 +3932,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     });
   });
   app2.get("/api/profile", async (req, res) => {
-    const auth = await requireActivePlayer(req, res);
+    const auth = await requireActivePlayer(req, res, true);
     if (!auth) return;
     const now = Date.now();
     const daily = applyDailyResetIfNeeded(auth.player.profile, now);
@@ -4541,11 +4645,14 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     db.saveToDisk();
     res.json({ ok: true });
   });
-  app2.get("/api/leaderboard", (req, res) => {
+  app2.get("/api/leaderboard", async (req, res) => {
+    await db.hydrateAllPlayersFromSupabase();
     const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization : void 0;
     const session = walletAuth.verifyBearerHeader(authHeader);
     const callerAddr = session?.address?.toLowerCase() ?? null;
-    const allPlayers = Object.values(db.getState().players).filter((p) => !p.isBanned);
+    const allPlayers = Object.values(db.getState().players).filter(
+      (p) => !p.isBanned && !p.hideFromLeaderboard
+    );
     const sorted = [...allPlayers].sort((a, b) => {
       const roundDiff = (b.profile.bestRound ?? 1) - (a.profile.bestRound ?? 1);
       if (roundDiff !== 0) return roundDiff;

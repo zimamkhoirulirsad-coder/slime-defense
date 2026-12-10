@@ -122,6 +122,11 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                           PASS
                         </span>
                       )}
+                      {p.hideFromLeaderboard && (
+                        <span className="px-1.5 py-0.5 rounded bg-amber-500/20 text-[9px] font-black text-amber-300">
+                          HIDDEN LB
+                        </span>
+                      )}
                       {p.isBanned && (
                         <span className="px-1.5 py-0.5 rounded bg-rose-500/20 text-[9px] font-black text-rose-300">
                           BANNED
@@ -409,6 +414,32 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                     <FeatureBadge id={17} />
                     <span>Refill Tickets & Reset Daily Limits</span>
                   </button>
+
+                  <div className="flex items-center justify-between pt-1">
+                    <span className="font-bold text-slate-300">Global Leaderboard Visibility</span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void onAction(
+                          'player.toggle_leaderboard_hide',
+                          {
+                            walletAddress: selected.walletAddress,
+                            hideFromLeaderboard: !selected.hideFromLeaderboard,
+                          },
+                          19,
+                          selected.hideFromLeaderboard
+                            ? 'Player restored to Global Leaderboard'
+                            : 'Player hidden from Global Leaderboard',
+                        )
+                      }
+                      className={selected.hideFromLeaderboard ? btnSecondary : btnSuccess}
+                    >
+                      {selected.hideFromLeaderboard
+                        ? 'HIDDEN (Click to Show)'
+                        : 'VISIBLE (Click to Hide)'}
+                    </button>
+                  </div>
                 </div>
               </AdminCard>
 

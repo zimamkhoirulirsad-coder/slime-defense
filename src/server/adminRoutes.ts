@@ -176,6 +176,7 @@ export function registerAdminRoutes(
 
   // Full Admin Bootstrap
   app.get('/api/admin/bootstrap', requireAdmin, async (_req, res) => {
+    await db.hydrateAllPlayersFromSupabase();
     const st = db.getState();
     const supabaseStatus = await db.testSupabaseConnection();
     const tableHealth = await db.getTableHealth();
@@ -237,11 +238,18 @@ export function registerAdminRoutes(
       return st.players[wallet.trim().toLowerCase()] ?? null;
     };
 
+    const findAndHydratePlayer = async (wallet: unknown) => {
+      if (typeof wallet !== 'string' || !wallet.trim()) return null;
+      const clean = wallet.trim();
+      await db.ensurePlayerLoaded(clean, true);
+      return st.players[clean.toLowerCase()] ?? null;
+    };
+
     try {
       switch (action) {
         // === PLAYERS (Features 13-20) ===
         case 'player.update_identity': {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: 'Player not found' });
           if (typeof p.nickname === 'string' && p.nickname.trim()) {
             rec.profile.nickname = p.nickname.trim().slice(0, 28);
@@ -254,13 +262,13 @@ export function registerAdminRoutes(
           }
           rec.updatedAt = new Date().toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({ featureId: 13, action, actor, target: rec.walletAddress });
           return res.json({ ok: true, player: rec });
         }
 
         case 'player.adjust_currency': {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: 'Player not found' });
           const currency = p.currency as 'gems' | 'orichalcum' | 'usd' | 'tickets' | 'leaguePoints';
           const delta = Number(p.delta);
@@ -306,7 +314,7 @@ export function registerAdminRoutes(
             });
           }
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({
             featureId: featureId ?? 14,
             action,
@@ -318,7 +326,7 @@ export function registerAdminRoutes(
         }
 
         case 'player.reset_daily': {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: 'Player not found' });
           rec.profile.tickets = rec.profile.maxTickets;
           rec.profile.arenaBattlesToday = 0;
@@ -326,13 +334,13 @@ export function registerAdminRoutes(
           rec.profile.lastDailyResetDate = getDateKey();
           rec.updatedAt = new Date().toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({ featureId: 17, action, actor, target: rec.walletAddress });
           return res.json({ ok: true, player: rec });
         }
 
         case 'player.update_perks': {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: 'Player not found' });
           if (typeof p.hasEarnerPass === 'boolean') {
             rec.profile.hasEarnerPass = p.hasEarnerPass;
@@ -345,7 +353,7 @@ export function registerAdminRoutes(
           }
           rec.updatedAt = new Date().toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({
             featureId: 18,
             action,
@@ -361,7 +369,7 @@ export function registerAdminRoutes(
         }
 
         case 'player.toggle_ban': {
-          const rec = findPlayer(p.walletAddress);
+          const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: 'Player not found' });
           const nextBan = Boolean(p.isBanned);
           rec.isBanned = nextBan;
@@ -369,13 +377,31 @@ export function registerAdminRoutes(
           rec.bannedAt = nextBan ? new Date().toISOString() : null;
           rec.updatedAt = new Date().toISOString();
           db.saveToDisk();
-          db.syncPlayerToSupabase(rec);
+          await db.syncPlayerToSupabase(rec);
           db.appendAuditLog({
             featureId: 19,
             action,
             actor,
             target: rec.walletAddress,
             details: { isBanned: nextBan, reason: rec.banReason },
+          });
+          return res.json({ ok: true, player: rec });
+        }
+
+        case 'player.toggle_leaderboard_hide': {
+          const rec = await findAndHydratePlayer(p.walletAddress);
+          if (!rec) return res.status(404).json({ error: 'Player not found' });
+          const nextHide = Boolean(p.hideFromLeaderboard);
+          rec.hideFromLeaderboard = nextHide;
+          rec.updatedAt = new Date().toISOString();
+          db.saveToDisk();
+          await db.syncHiddenLeaderboardToSupabase();
+          db.appendAuditLog({
+            featureId: 19,
+            action,
+            actor,
+            target: rec.walletAddress,
+            details: { hideFromLeaderboard: nextHide },
           });
           return res.json({ ok: true, player: rec });
         }
@@ -754,7 +780,9 @@ export function registerAdminRoutes(
             ? Math.max(1, Math.floor(Number(p.rewardAmount) || 0))
             : undefined;
 
+          await db.hydrateAllPlayersFromSupabase();
           let sent = 0;
+          const syncPromises: Promise<void>[] = [];
           for (const rec of Object.values(st.players)) {
             if (target === 'ALL' || rec.walletAddress.toLowerCase() === target.toLowerCase()) {
               rec.profile.mail.unshift({
@@ -768,9 +796,10 @@ export function registerAdminRoutes(
                 claimed: false,
               });
               sent += 1;
-              db.syncPlayerToSupabase(rec);
+              syncPromises.push(db.syncPlayerToSupabase(rec));
             }
           }
+          await Promise.all(syncPromises);
           if (target !== 'ALL' && sent === 0) {
             return res.status(404).json({ error: `Target player (${target}) not found.` });
           }

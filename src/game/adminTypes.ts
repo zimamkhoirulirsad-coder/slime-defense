@@ -11,6 +11,7 @@ export interface PlayerRecord {
   walletAddress: string;
   profile: PlayerProfile;
   isBanned: boolean;
+  hideFromLeaderboard?: boolean;
   banReason: string | null;
   bannedAt: string | null;
   role: string;

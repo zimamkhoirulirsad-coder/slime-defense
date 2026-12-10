@@ -341,6 +341,42 @@ export default function App() {
     };
   }, [persistedInit]);
 
+  // Keep profile synced with server/admin grants (Gems, Crystal, Mail, SlimePass) when returning or focusing tab
+  useEffect(() => {
+    if (!authToken || !walletSession || screen === 'battle') return;
+    let cancelled = false;
+    const refreshFromServer = () => {
+      void fetch('/api/profile', {
+        headers: { Authorization: `Bearer ${authToken}` },
+      })
+        .then(async (res) => {
+          if (cancelled || !res.ok) return;
+          const data = (await res.json()) as { profile?: PlayerProfile };
+          if (data.profile && !cancelled) {
+            setProfile(data.profile);
+          }
+        })
+        .catch(() => {});
+    };
+
+    if (screen === 'lobby') {
+      refreshFromServer();
+    }
+    const onFocus = () => refreshFromServer();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') refreshFromServer();
+    };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onVisibility);
+    const timer = window.setInterval(refreshFromServer, 25_000);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.clearInterval(timer);
+    };
+  }, [authToken, walletSession, screen]);
+
   const handleStartBattle = useCallback(() => {
     if (profile.tickets < 1) return;
     if (authToken) {

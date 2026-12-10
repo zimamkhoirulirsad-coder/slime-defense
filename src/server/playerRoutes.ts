@@ -52,7 +52,7 @@ export function registerPlayerRoutes(
     name: 'client-log',
   });
 
-  const requireActivePlayer = async (req: Request, res: Response) => {
+  const requireActivePlayer = async (req: Request, res: Response, forceRefresh = false) => {
     const session = walletAuth.verifyBearerHeader(req.headers.authorization);
     if (!session) {
       res.status(401).json({ error: 'Not authenticated' });
@@ -62,7 +62,7 @@ export function registerPlayerRoutes(
       res.status(403).json({ error: 'Wallet address is blacklisted.' });
       return null;
     }
-    const rec = await db.ensurePlayerLoaded(session.address);
+    const rec = await db.ensurePlayerLoaded(session.address, forceRefresh);
     if (rec.isBanned) {
       res.status(403).json({ error: rec.banReason || 'Account suspended.' });
       return null;
@@ -256,7 +256,7 @@ export function registerPlayerRoutes(
 
   // Fetch synced player profile (with server-side daily reset & ticket regeneration)
   app.get('/api/profile', async (req, res) => {
-    const auth = await requireActivePlayer(req, res);
+    const auth = await requireActivePlayer(req, res, true);
     if (!auth) return;
     const now = Date.now();
     const daily = applyDailyResetIfNeeded(auth.player.profile, now);
@@ -1058,13 +1058,16 @@ export function registerPlayerRoutes(
   });
 
   // Public / Authenticated Global Leaderboard (Infinity Bastion Defense)
-  app.get('/api/leaderboard', (req, res) => {
+  app.get('/api/leaderboard', async (req, res) => {
+    await db.hydrateAllPlayersFromSupabase();
     const authHeader =
       typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
     const session = walletAuth.verifyBearerHeader(authHeader);
     const callerAddr = session?.address?.toLowerCase() ?? null;
 
-    const allPlayers = Object.values(db.getState().players).filter((p) => !p.isBanned);
+    const allPlayers = Object.values(db.getState().players).filter(
+      (p) => !p.isBanned && !p.hideFromLeaderboard,
+    );
     const sorted = [...allPlayers].sort((a, b) => {
       const roundDiff = (b.profile.bestRound ?? 1) - (a.profile.bestRound ?? 1);
       if (roundDiff !== 0) return roundDiff;

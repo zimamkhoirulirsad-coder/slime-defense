@@ -496,10 +496,10 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     }
   }
 
-  async function ensurePlayerLoaded(walletAddress: string): Promise<PlayerRecord> {
+  async function ensurePlayerLoaded(walletAddress: string, forceRefresh = false): Promise<PlayerRecord> {
     const key = walletAddress.toLowerCase();
     const existing = state.players[key];
-    if (existing && (hydratedWallets.has(key) || !supabaseClient)) {
+    if (existing && ((!forceRefresh && hydratedWallets.has(key)) || !supabaseClient)) {
       existing.lastSeenAt = new Date().toISOString();
       return existing;
     }
@@ -635,6 +635,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
             walletAddress: String(row.wallet_address ?? walletAddress),
             profile: migrated,
             isBanned: Boolean(row.is_banned),
+            hideFromLeaderboard: existing?.hideFromLeaderboard ?? false,
             banReason: typeof row.ban_reason === 'string' ? row.ban_reason : null,
             bannedAt: typeof row.banned_at === 'string' ? row.banned_at : null,
             role:
@@ -661,6 +662,106 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     hydratedWallets.add(key);
     await syncPlayerToSupabase(created);
     return created;
+  }
+
+  async function hydrateAllPlayersFromSupabase(): Promise<void> {
+    if (!supabaseClient) return;
+    try {
+      const [playersRes, hiddenRes] = await Promise.all([
+        supabaseClient.from('players').select('*').limit(500),
+        supabaseClient
+          .from('game_config')
+          .select('value')
+          .eq('key', 'hidden_leaderboard_wallets')
+          .limit(1)
+          .maybeSingle(),
+      ]);
+
+      const hiddenSet = new Set<string>(
+        Array.isArray(hiddenRes.data?.value)
+          ? (hiddenRes.data.value as unknown[])
+              .filter((v): v is string => typeof v === 'string')
+              .map((v) => v.toLowerCase())
+          : [],
+      );
+
+      for (const row of (playersRes.data ?? []) as Array<Record<string, unknown>>) {
+        const addr = typeof row.wallet_address === 'string' ? row.wallet_address : '';
+        if (!addr) continue;
+        const key = addr.toLowerCase();
+        const existing = state.players[key];
+        const base = existing?.profile ?? createInitialProfile();
+        const rawProfile = {
+          ...base,
+          walletAddress: addr,
+          nickname: String(row.nickname ?? base.nickname),
+          avatarSlimeId: String(row.avatar_slime_id ?? base.avatarSlimeId),
+          accountCreatedAtMs: Number(row.account_created_at_ms ?? base.accountCreatedAtMs),
+          tickets: Number(row.tickets ?? base.tickets),
+          maxTickets: Number(row.max_tickets ?? base.maxTickets),
+          lastTicketUpdateMs: Number(row.last_ticket_update_ms ?? base.lastTicketUpdateMs),
+          orichalcumReady: Number(row.orichalcum_ready ?? base.orichalcumReady),
+          hasEarnerPass: Boolean(row.has_earner_pass),
+          usdBalance: Number(row.usd_balance ?? base.usdBalance),
+          operatorAtkLevel: Number(row.operator_atk_level ?? base.operatorAtkLevel),
+          operatorGoldLevel: Number(row.operator_gold_level ?? base.operatorGoldLevel),
+          arenaBattlesToday: Number(row.arena_battles_today ?? base.arenaBattlesToday),
+          gems: Number(row.gems ?? base.gems),
+          bestRound: Number(row.best_round ?? base.bestRound),
+          totalKills: Number(row.total_kills ?? base.totalKills),
+          totalBattles: Number(row.total_battles ?? base.totalBattles),
+          totalMerges: Number(row.total_merges ?? base.totalMerges),
+          leaguePoints: Number(row.league_points ?? base.leaguePoints),
+          equippedDeckIds: Array.isArray(row.equipped_deck_ids)
+            ? row.equipped_deck_ids
+            : base.equippedDeckIds,
+          lastDailyResetDate: String(row.last_daily_reset_date ?? base.lastDailyResetDate),
+          freeRouletteAvailable:
+            typeof row.free_roulette_available === 'boolean'
+              ? row.free_roulette_available
+              : base.freeRouletteAvailable,
+        };
+        const { profile: migrated } = migrateSavedProfile(rawProfile);
+        state.players[key] = {
+          walletAddress: addr,
+          profile: migrated,
+          isBanned: Boolean(row.is_banned),
+          hideFromLeaderboard:
+            hiddenSet.size > 0 ? hiddenSet.has(key) : Boolean(existing?.hideFromLeaderboard),
+          banReason: typeof row.ban_reason === 'string' ? row.ban_reason : null,
+          bannedAt: typeof row.banned_at === 'string' ? row.banned_at : null,
+          role:
+            row.role === 'admin' || row.role === 'superadmin' || row.role === 'moderator'
+              ? row.role
+              : 'player',
+          adminNotes: String(row.admin_notes ?? existing?.adminNotes ?? ''),
+          lastSeenAt: String(row.last_seen_at ?? existing?.lastSeenAt ?? new Date().toISOString()),
+          createdAt: String(row.created_at ?? existing?.createdAt ?? new Date().toISOString()),
+          updatedAt: String(row.updated_at ?? existing?.updatedAt ?? new Date().toISOString()),
+        };
+      }
+      saveToDisk();
+    } catch {
+      // Non-fatal: keep local state
+    }
+  }
+
+  async function syncHiddenLeaderboardToSupabase(): Promise<void> {
+    if (!supabaseClient) return;
+    try {
+      const hiddenList = Object.values(state.players)
+        .filter((p) => p.hideFromLeaderboard)
+        .map((p) => p.walletAddress.toLowerCase());
+      await supabaseClient.from('game_config').upsert([
+        {
+          key: 'hidden_leaderboard_wallets',
+          value: hiddenList,
+          updated_by: 'admin',
+        },
+      ]);
+    } catch {
+      // Non-fatal
+    }
   }
 
   function getOrCreatePlayer(walletAddress: string, initialSeed?: unknown): PlayerRecord {
@@ -1278,6 +1379,8 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     recordEconomyTx,
     getOrCreatePlayer,
     ensurePlayerLoaded,
+    hydrateAllPlayersFromSupabase,
+    syncHiddenLeaderboardToSupabase,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,
     testSupabaseConnection,

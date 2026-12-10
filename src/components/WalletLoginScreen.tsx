@@ -217,12 +217,12 @@ export const WalletLoginScreen: React.FC<{
               )}
             </div>
           )}
-          <p className="text-[11px] text-slate-300 pt-2 leading-relaxed">
+          <p className="text-[11px] text-slate-300 pt-1 leading-relaxed">
             By connecting your wallet, you agree to our{' '}
             <a
               href="/terms"
               onClick={(e) => handleLinkNav(e, '/terms')}
-              className="text-amber-300 underline font-bold hover:text-amber-200"
+              className="inline text-amber-300 underline font-bold hover:text-amber-200"
             >
               Terms of Service
             </a>{' '}
@@ -230,41 +230,24 @@ export const WalletLoginScreen: React.FC<{
             <a
               href="/privacy"
               onClick={(e) => handleLinkNav(e, '/privacy')}
-              className="text-sky-300 underline font-bold hover:text-sky-200"
+              className="inline text-sky-300 underline font-bold hover:text-sky-200"
             >
               Privacy Policy
             </a>
-            .
+            . Need help?{' '}
+            <a
+              href="/contact"
+              onClick={(e) => handleLinkNav(e, '/contact')}
+              className="inline text-emerald-300 underline font-bold hover:text-emerald-200"
+            >
+              Contact
+            </a>
           </p>
         </section>
       </main>
-      <footer className="pixel-login-footer flex-wrap gap-2">
-        <span>COLLECT · MERGE · DEFEND · BASE</span>
-        <span className="flex items-center gap-2.5">
-          <a
-            href="/terms"
-            onClick={(e) => handleLinkNav(e, '/terms')}
-            className="underline hover:text-amber-300 cursor-pointer"
-          >
-            Terms
-          </a>
-          <span>·</span>
-          <a
-            href="/privacy"
-            onClick={(e) => handleLinkNav(e, '/privacy')}
-            className="underline hover:text-amber-300 cursor-pointer"
-          >
-            Privacy
-          </a>
-          <span>·</span>
-          <a
-            href="/contact"
-            onClick={(e) => handleLinkNav(e, '/contact')}
-            className="underline hover:text-amber-300 cursor-pointer"
-          >
-            Contact
-          </a>
-        </span>
+      <footer className="pixel-login-footer">
+        <span>COLLECT · MERGE · DEFEND</span>
+        <span>BASE MAINNET</span>
       </footer>
     </div>
   );

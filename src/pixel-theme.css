@@ -87,8 +87,8 @@ html { background: #080e22; color-scheme: dark; }
 #root .pixel-dock-gold { background: #dfbb76; border: 3px solid #39291d; box-shadow: inset 3px 3px #fff0bb, inset -3px -3px #a5783b, 0 4px #090e20; }
 #root .pixel-dock-gold-item { min-height: 44px; }
 #root .pixel-tag { border-radius: 0; }
-#root .pixel-login { padding: 72px 5vw; }
-#root .pixel-login-layout { max-width: 1120px; justify-content: space-between; gap: 64px; }
+#root .pixel-login { padding: 56px 5vw 44px; }
+#root .pixel-login-layout { max-width: 1120px; justify-content: space-between; gap: 48px; }
 .pixel-login-hero { flex: 1; display: flex; flex-direction: column; align-items: center; }
 .pixel-eyebrow { font-size: 11px; color: #ffe2a1; letter-spacing: .2em; font-weight: 700; }
 .pixel-wordmark { font-family: 'Pixelify Sans', monospace; font-weight: 700; font-size: clamp(64px, 8vw, 112px); line-height: .82; letter-spacing: -.055em; margin: 26px 0 18px; text-shadow: 4px 0 #263047, -4px 0 #263047, 0 -4px #263047, 0 4px #263047, 6px 7px #080e20; }
@@ -111,26 +111,35 @@ html { background: #080e22; color-scheme: dark; }
 #root .pixel-lobby [aria-label="Game Modes"] { padding: 16px; background: #101b32ed; border: 3px solid #080e20; box-shadow: inset 2px 2px #6e7d9d, inset -2px -2px #293a59, 0 4px #080e20; max-width: 370px; width: 350px; }
 #root .pixel-lobby [data-start] { min-height: 64px; }
 #root .pixel-lobby .lobby-cmd-btn { background: linear-gradient(#8960b9 0 48%, #654491 48% 100%) !important; }
-#root .pixel-login-card button { min-height: 44px; }
-#root .pixel-login-card a { display: flex; min-height: 36px; align-items: center; justify-content: center; }
+#root .pixel-login-card button { min-height: 40px; }
+#root .pixel-login-card a:not(.inline) { display: flex; min-height: 36px; align-items: center; justify-content: center; }
 * { scrollbar-width: thin; scrollbar-color: #9eaecc #10192e; }
 @media (max-width: 700px) and (orientation: portrait) {
-  #root .pixel-login-layout { flex-direction: column; gap: 32px; }
-  #root .pixel-login-card { width: min(100%, 360px); }
+  #root .pixel-login { padding: 48px 14px 36px; }
+  #root .pixel-login-layout { flex-direction: column; gap: 14px; }
+  .pixel-login-hero .pixel-asset-title { width: min(100%, 270px); margin: 8px auto 6px; }
+  .pixel-login-tagline { font-size: 13px; margin-bottom: 6px; }
+  #root .pixel-login-card { width: min(100%, 360px); padding: 14px 16px; }
+  #root .pixel-login-card h2 { font-size: 20px; }
+  #root .pixel-login-card p { font-size: 12px; }
+  .pixel-login-top { top: 10px; padding-bottom: 6px; font-size: 10px; }
+  .pixel-login-footer { bottom: 8px; font-size: 10px; }
   .pixel-login-top span:last-child, .pixel-login-footer span:last-child { display: none; }
 }
 @media (orientation: landscape) and (max-height: 600px) {
-  #root .pixel-login { padding: 40px max(24px, env(safe-area-inset-right)) 30px max(24px, env(safe-area-inset-left)); }
-  #root .pixel-login-layout { gap: 24px; max-width: 920px; }
-  #root .pixel-login-card { width: 320px; padding: 12px 20px; }
-  #root .pixel-login-card h2 { font-size: 21px; }
-  #root .pixel-login-card p { font-size: 12px; }
-  #root .pixel-login-card > * + * { margin-top: 6px; }
-  .pixel-wordmark { font-size: clamp(48px, 11vh, 70px); margin: 12px 0; }
-  .pixel-login-tagline { font-size: 12px; margin-bottom: 4px; }
+  #root .pixel-login { padding: 34px max(16px, env(safe-area-inset-right)) 24px max(16px, env(safe-area-inset-left)); }
+  #root .pixel-login-layout { gap: 18px; max-width: 920px; }
+  .pixel-login-hero .pixel-asset-title { width: min(100%, 240px); margin: 6px auto 4px; }
+  #root .pixel-login-card { width: min(320px, 44vw); padding: 10px 14px; }
+  #root .pixel-login-card h2 { font-size: 18px; }
+  #root .pixel-login-card p { font-size: 11px; line-height: 1.35; }
+  #root .pixel-login-card > * + * { margin-top: 5px; }
+  #root .pixel-login-card button { min-height: 36px; }
+  .pixel-wordmark { font-size: clamp(44px, 10vh, 66px); margin: 8px 0; }
+  .pixel-login-tagline { font-size: 11px; margin-bottom: 2px; }
   .pixel-eyebrow { font-size: 9px; letter-spacing: .12em; }
-  .pixel-login-top { top: 10px; padding-bottom: 6px; font-size: 9px; }
-  .pixel-login-footer { bottom: 8px; font-size: 9px; }
+  .pixel-login-top { top: 8px; padding-bottom: 4px; font-size: 9px; }
+  .pixel-login-footer { bottom: 6px; font-size: 9px; }
   #root .pixel-lobby [aria-label="Game Modes"] { width: 290px; padding: 10px; gap: 8px; }
   #root .pixel-lobby [data-start] { min-height: 44px; }
   .pixel-mode-heading { padding: 2px; }
