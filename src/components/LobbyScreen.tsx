@@ -134,7 +134,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           {/* SLIME DEFENSE Emblem anchored in starry sky above pedestal */}
           <div style={{ left: '29.6%', top: '34%', width: '32%' }} className="pixel-lobby-logo pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-10 text-center">
             <span className="pixel-eyebrow">THE GUARDIAN CHRONICLES</span>
-            <h1 className="pixel-wordmark"><span>SLIME</span><span>DEFENSE</span></h1>
+            <h1 className="pixel-asset-title"><img src="/assets/logo.png" alt="Slime Defense" draggable={false} /></h1>
           </div>
 
           {/* Warm golden aura on the grassy stone pedestal */}

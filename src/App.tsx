@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { MobileLandscapeGuard } from './components/MobileLandscapeGuard';
 import { WalletLoginScreen } from './components/WalletLoginScreen';
+import type { LegalRoute } from './components/LegalPages';
 import {
   apiClaimMail,
   apiClaimQuest,
@@ -57,6 +58,17 @@ const LobbyModalOverlay = lazy(() =>
 const AdminPanel = lazy(() =>
   import('./components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel })),
 );
+const LegalPage = lazy(() =>
+  import('./components/LegalPages').then((m) => ({ default: m.LegalPage })),
+);
+
+function getLegalRouteFromPath(pathname: string): LegalRoute | null {
+  const clean = pathname.replace(/\/+$/, '').toLowerCase();
+  if (clean === '/terms' || clean === '/privacy' || clean === '/contact') {
+    return clean;
+  }
+  return null;
+}
 const PromoAdScreen = lazy(() =>
   import('./components/PromoAdScreen').then((m) => ({ default: m.PromoAdScreen })),
 );
@@ -93,6 +105,18 @@ function isInitialAdminRoute(): boolean {
 
 export default function App() {
   const [adminRoute, setAdminRoute] = useState<boolean>(() => isInitialAdminRoute());
+  const [legalRoute, setLegalRoute] = useState<LegalRoute | null>(() => {
+    return typeof window !== 'undefined' ? getLegalRouteFromPath(window.location.pathname) : null;
+  });
+
+  useEffect(() => {
+    const onPopState = () => {
+      setAdminRoute(window.location.pathname.startsWith('/admin'));
+      setLegalRoute(getLegalRouteFromPath(window.location.pathname));
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
   const [maintenance, setMaintenance] = useState<{ active: boolean; message: string }>({
     active: false,
     message: '',
@@ -486,10 +510,24 @@ export default function App() {
     setAdminRoute(false);
   }, []);
 
+  const navigatePath = useCallback((path: string) => {
+    window.history.pushState(null, '', path);
+    setAdminRoute(path.startsWith('/admin'));
+    setLegalRoute(getLegalRouteFromPath(path));
+  }, []);
+
   if (adminRoute) {
     return (
       <Suspense fallback={<div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center text-sm font-bold">Loading Admin Console...</div>}>
         <AdminPanel walletToken={authToken} onExitAdmin={exitAdminPanel} />
+      </Suspense>
+    );
+  }
+
+  if (legalRoute) {
+    return (
+      <Suspense fallback={<div className="min-h-screen bg-[#070b1d] text-white flex items-center justify-center text-sm font-bold">Loading...</div>}>
+        <LegalPage route={legalRoute} onNavigate={navigatePath} />
       </Suspense>
     );
   }
@@ -542,7 +580,13 @@ export default function App() {
     }
 
     if (!walletSession && !shouldAutostart()) {
-      return <WalletLoginScreen onAuthenticated={handleWalletAuthenticated} onOpenAdmin={openAdminPanel} />;
+      return (
+        <WalletLoginScreen
+          onAuthenticated={handleWalletAuthenticated}
+          onOpenAdmin={openAdminPanel}
+          onNavigatePath={navigatePath}
+        />
+      );
     }
 
     if (screen === 'battle') {
@@ -633,6 +677,7 @@ export default function App() {
             authToken={authToken}
             onUpdateProfile={setProfile}
             onClaimMail={handleClaimMail}
+            onNavigatePath={navigatePath}
             onClose={() => setLobbyModal(null)}
           />
         )}

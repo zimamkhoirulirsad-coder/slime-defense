@@ -1,4 +1,14 @@
 /* Slime Defense: shared 16-bit UI for every game screen. */
+.pixel-brand { display: inline-flex; align-items: center; gap: 8px; }
+.pixel-brand img { flex: none; object-fit: contain; }
+.pixel-login-top { align-items: center; }
+.pixel-asset-title { width: min(100%, 480px); margin: 24px auto 16px; }
+.pixel-asset-title img { display: block; width: 100%; height: auto; image-rendering: pixelated; filter: drop-shadow(0 4px 0 #080e21); }
+.pixel-lobby-logo .pixel-asset-title { margin: 12px auto 0; }
+@media (orientation: landscape) and (max-height: 600px) {
+  .pixel-login-hero .pixel-asset-title { width: min(100%, 310px); margin: 12px auto 8px; }
+  .pixel-lobby-logo .pixel-eyebrow { display: none; }
+}
 :root { --pixel-ink: #070e21; --pixel-edge: #7389b5; --pixel-gold: #ffd56b; }
 html { background: #080e22; color-scheme: dark; }
 #root { min-height: 100dvh; isolation: isolate; }

@@ -166,7 +166,7 @@ export const GuildScreen: React.FC<{
         const res = await apiClaimGuildSupply(authToken);
         soundFx.playWin();
         onUpdateProfile(res.profile);
-        setGuildNotice('Claimed Guild Supply Crate: +25 Gems & +15 Ready Orichalcum!');
+        setGuildNotice('Claimed Guild Supply Crate: +25 Gems & +15 Ready Crystal!');
       } catch (err) {
         soundFx.playError();
         setGuildNotice(err instanceof Error ? err.message : 'Unable to claim daily supply.');
@@ -196,7 +196,7 @@ export const GuildScreen: React.FC<{
               </h2>
             </div>
             <p className="text-xs text-slate-200 mt-1">
-              Pledge allegiance to a Guardian Order and claim +25 Gems &amp; +15 Ready Orichalcum daily while Guild Boss Raids prepare.
+              Pledge allegiance to a Guardian Order and claim +25 Gems &amp; +15 Ready Crystal daily while Guild Boss Raids prepare.
             </p>
           </div>
           <button
@@ -205,7 +205,7 @@ export const GuildScreen: React.FC<{
             onClick={handleClaimGuildSupply}
             className="lobby-infinite-cta px-4 py-2.5 rounded font-display text-xs sm:text-sm font-black text-[#2f1503] cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0"
           >
-            {dailyClaimed ? 'Daily Crate Claimed ✓' : 'Claim Daily Supply (+25G / +15 Ori)'}
+            {dailyClaimed ? 'Daily Crate Claimed ✓' : 'Claim Daily Supply (+25G / +15 Crystal)'}
           </button>
         </section>
 
@@ -836,8 +836,9 @@ export const LobbyModalOverlay: React.FC<{
   authToken?: string | null;
   onUpdateProfile: (next: PlayerProfile) => void;
   onClaimMail: (mailId: string) => void;
+  onNavigatePath?: (path: string) => void;
   onClose: () => void;
-}> = ({ modal, profile, authToken, onUpdateProfile, onClaimMail, onClose }) => {
+}> = ({ modal, profile, authToken, onUpdateProfile, onClaimMail, onNavigatePath, onClose }) => {
   const [settingsTab, setSettingsTab] = useState<'gameplay' | 'audio' | 'legal'>('gameplay');
   const [bpNotice, setBpNotice] = useState<string | null>(null);
   const [lbEntries, setLbEntries] = useState<LeaderboardEntry[]>([]);
@@ -1068,7 +1069,7 @@ export const LobbyModalOverlay: React.FC<{
                     >
                       {m.claimed
                         ? 'Reward Claimed'
-                        : `Claim +${m.rewardAmount} ${m.rewardType.toUpperCase()}`}
+                        : `Claim +${m.rewardAmount} ${m.rewardType === 'orichalcum' ? 'CRYSTAL' : m.rewardType.toUpperCase()}`}
                     </button>
                   )}
                 </div>
@@ -1419,13 +1420,34 @@ export const LobbyModalOverlay: React.FC<{
                   <p>
                     For payment verification, withdrawal inquiries (USDC on Base), or bug reports, contact support at{' '}
                     <a
-                      href="mailto:support@slimedefense.xyz"
+                      href="mailto:support@slimedefense.com"
                       className="text-amber-300 underline font-bold"
                     >
-                      support@slimedefense.xyz
+                      support@slimedefense.com
                     </a>
                     .
                   </p>
+                  <div className="pt-2 flex flex-wrap gap-2">
+                    {(['/terms', '/privacy', '/contact'] as const).map((path) => (
+                      <a
+                        key={path}
+                        href={path}
+                        onClick={(e) => {
+                          if (!onNavigatePath) return;
+                          e.preventDefault();
+                          onClose();
+                          onNavigatePath(path);
+                        }}
+                        className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-600 text-[11px] font-black text-amber-200 hover:brightness-120"
+                      >
+                        {path === '/terms'
+                          ? 'Full Terms'
+                          : path === '/privacy'
+                            ? 'Full Privacy Policy'
+                            : 'Contact Page'}
+                      </a>
+                    ))}
+                  </div>
                 </div>
               </div>
             )}

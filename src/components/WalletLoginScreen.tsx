@@ -24,13 +24,19 @@ const STAGE_LABEL: Record<WalletSignInStage, string> = {
 export const WalletLoginScreen: React.FC<{
   onAuthenticated: (result: { token: string; session: WalletSession; profile?: PlayerProfile }) => void;
   onOpenAdmin?: () => void;
-}> = ({ onAuthenticated, onOpenAdmin }) => {
+  onNavigatePath?: (path: string) => void;
+}> = ({ onAuthenticated, onOpenAdmin, onNavigatePath }) => {
   const [detectedWallets, setDetectedWallets] = useState<DetectedWalletOption[]>([]);
   const [discovering, setDiscovering] = useState(true);
   const [busyWalletId, setBusyWalletId] = useState<string | null>(null);
   const [stage, setStage] = useState<WalletSignInStage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [legalTab, setLegalTab] = useState<'terms' | 'privacy' | 'contact' | null>(null);
+
+  const handleLinkNav = (e: React.MouseEvent<HTMLAnchorElement>, path: string) => {
+    if (!onNavigatePath) return;
+    e.preventDefault();
+    onNavigatePath(path);
+  };
 
   const squadSlimes = STARTER_SLIME_IDS.slice(0, 3)
     .map((id) => SLIME_MAP[id])
@@ -101,12 +107,12 @@ export const WalletLoginScreen: React.FC<{
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#060a1e]/30 via-[#060a1e]/20 to-[#060a1e]/75"
       />
 
-      <div className="pixel-login-top" aria-hidden="true"><span>SLIME DEFENSE</span><span>THE GUARDIAN CHRONICLES</span></div>
+      <div className="pixel-login-top" aria-hidden="true"><span className="pixel-brand"><img src="/assets/icons/icon-192.png?v=crest" alt="" width="32" height="32" />SLIME DEFENSE</span><span>THE GUARDIAN CHRONICLES</span></div>
       <main className="pixel-login-layout relative z-10 w-full flex items-center text-center">
         <div className="pixel-login-hero">
         <span className="pixel-eyebrow">A TINY WORLD. A GRAND ADVENTURE.</span>
         {/* Crisp Game Logo */}
-        <h1 className="pixel-wordmark"><span>SLIME</span><span>DEFENSE</span></h1>
+        <h1 className="pixel-asset-title"><img src="/assets/logo.png" alt="Slime Defense" draggable={false} /></h1>
         <p className="pixel-login-tagline">Small heroes. Endless possibilities.</p>
 
         {/* Slimes standing directly in the scene (no box) */}
@@ -211,93 +217,55 @@ export const WalletLoginScreen: React.FC<{
               )}
             </div>
           )}
-          <p className="text-xs text-slate-400 pt-2">
-            Your wallet is your adventurer ID on <strong className="text-sky-300">Base</strong>.
+          <p className="text-[11px] text-slate-300 pt-2 leading-relaxed">
+            By connecting your wallet, you agree to our{' '}
+            <a
+              href="/terms"
+              onClick={(e) => handleLinkNav(e, '/terms')}
+              className="text-amber-300 underline font-bold hover:text-amber-200"
+            >
+              Terms of Service
+            </a>{' '}
+            and{' '}
+            <a
+              href="/privacy"
+              onClick={(e) => handleLinkNav(e, '/privacy')}
+              className="text-sky-300 underline font-bold hover:text-sky-200"
+            >
+              Privacy Policy
+            </a>
+            .
           </p>
         </section>
       </main>
       <footer className="pixel-login-footer flex-wrap gap-2">
-        <span>COLLECT · MERGE · DEFEND</span>
+        <span>COLLECT · MERGE · DEFEND · BASE</span>
         <span className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => setLegalTab('terms')}
+          <a
+            href="/terms"
+            onClick={(e) => handleLinkNav(e, '/terms')}
             className="underline hover:text-amber-300 cursor-pointer"
           >
             Terms
-          </button>
+          </a>
           <span>·</span>
-          <button
-            type="button"
-            onClick={() => setLegalTab('privacy')}
+          <a
+            href="/privacy"
+            onClick={(e) => handleLinkNav(e, '/privacy')}
             className="underline hover:text-amber-300 cursor-pointer"
           >
             Privacy
-          </button>
+          </a>
           <span>·</span>
-          <button
-            type="button"
-            onClick={() => setLegalTab('contact')}
+          <a
+            href="/contact"
+            onClick={(e) => handleLinkNav(e, '/contact')}
             className="underline hover:text-amber-300 cursor-pointer"
           >
             Contact
-          </button>
+          </a>
         </span>
       </footer>
-
-      {legalTab && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          onClick={(e) => {
-            if (e.target === e.currentTarget) setLegalTab(null);
-          }}
-          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
-        >
-          <div className="pixel-panel w-full max-w-md p-5 space-y-3 text-white shadow-2xl">
-            <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-bold text-amber-300">
-                {legalTab === 'terms'
-                  ? 'Terms of Service'
-                  : legalTab === 'privacy'
-                    ? 'Privacy Policy'
-                    : 'Contact & Support'}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setLegalTab(null)}
-                className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-black text-slate-200 hover:brightness-115 cursor-pointer"
-              >
-                Close
-              </button>
-            </div>
-            <div className="text-xs text-slate-300 leading-relaxed space-y-2">
-              {legalTab === 'terms' && (
-                <p>
-                  Slime Defense is a skill-based tower defense game on Base Mainnet. Automated bots, client tampering, or multi-account abuse are strictly prohibited and may result in reward clawback or account suspension.
-                </p>
-              )}
-              {legalTab === 'privacy' && (
-                <p>
-                  We store only your public EVM wallet address, chosen username, and gameplay progression. We never request your private keys or seed phrases, and we never sell player data.
-                </p>
-              )}
-              {legalTab === 'contact' && (
-                <p>
-                  For payment verification, USDC (Base) withdrawal support, or bug reports, contact us at{' '}
-                  <a
-                    href="mailto:support@slimedefense.xyz"
-                    className="text-amber-300 underline font-bold"
-                  >
-                    support@slimedefense.xyz
-                  </a>
-                  .
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 };
