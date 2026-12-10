@@ -171,7 +171,7 @@ test('direct ORI->USD withdrawal minimum ($1 = 5,000 Ori), Earner Pass gate, and
   assert.equal(okWd.grossUsd, 1);
   assert.equal(okWd.feeUsd, 0.05);
   assert.equal(okWd.netUsd, 0.95);
-  assert.equal(okWd.profile.orichalcumReady, 5_000);
+  assert.equal(okWd.profile.orichalcumReady, 5_100);
   assert.equal(okWd.profile.usdBalance, 0.95);
   assert.equal(okWd.request?.grossUsd, 1);
   assert.equal(okWd.request?.feeUsd, 0.05);
@@ -394,8 +394,13 @@ test('SlimePass gates x2 battle speed while Slime Range Ring remains free', () =
   assert.equal(legacyNoPass.settings.showRangeRing, false);
   assert.equal(getEffectiveBattleSpeed(legacyNoPass, 2), 1);
 
-  // Unlocking SlimePass enables x2 battle speed
+  // Unlocking SlimePass enables x2 battle speed and grants +100 Crystal & +100 Gems
   const withSlimePass = buyEarnerPass(base).profile;
+  assert.equal(base.orichalcumReady, 0);
+  assert.equal(base.gems, 0);
+  assert.equal(base.nickname, '');
+  assert.equal(withSlimePass.orichalcumReady, 100);
+  assert.equal(withSlimePass.gems, 100);
   const configuredWithPass = {
     ...withSlimePass,
     settings: { ...withSlimePass.settings, defaultBattleSpeed: 2 as const },

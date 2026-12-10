@@ -36,7 +36,7 @@ interface LobbyScreenProps {
   nowMs?: number;
   onStartBattle: () => void;
   onNavigate: (screen: GameScreen) => void;
-  onOpenModal: (modal: 'announcements' | 'mail' | 'settings') => void;
+  onOpenModal: (modal: 'announcements' | 'mail' | 'settings' | 'leaderboard') => void;
   compactMobileLayout?: boolean;
   promoPressingStart?: boolean;
 }
@@ -261,15 +261,15 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundFx.playClick();
               onNavigate('profile');
             }}
-            aria-label={`Open profile for ${profile.nickname}`}
+            aria-label={`Open profile for ${profile.nickname || 'New Tamer'}`}
             className="group lobby-hud-panel rounded-md flex items-center gap-2 px-2 py-1 sm:px-2.5 sm:py-1.5 mobile-landscape:py-1 min-w-0 max-w-[175px] sm:max-w-[235px] hover:brightness-115 active:translate-y-[2px] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
           >
             <div className="relative w-7 h-7 sm:w-9 sm:h-9 mobile-landscape:w-7 mobile-landscape:h-7 rounded bg-gradient-to-b from-emerald-500 to-emerald-700 border-2 border-[#060916] shadow-[inset_1px_1px_0_rgba(255,255,255,0.45)] flex items-center justify-center overflow-hidden shrink-0">
-              <SlimeSprite slime={avatarSlime} size={24} visualTier={1} />
+              <SlimeSprite slime={avatarSlime} size={24} visualTier={1} staticMode />
             </div>
             <div className="min-w-0 text-left leading-tight">
               <div className="text-[11px] sm:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(6,9,22,0.95)]">
-                {profile.nickname}
+                {profile.nickname || 'New Tamer'}
               </div>
               <div className="text-[9px] sm:text-[10px] font-black text-amber-300 tabular-nums">
                 Lv.{commanderLevel}
@@ -424,6 +424,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           </button>
 
           <div aria-hidden="true" className="w-px h-5 bg-white/20 mx-0.5 hidden sm:block" />
+
+          {/* Leaderboard Button */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playModalOpen();
+              onOpenModal('leaderboard');
+            }}
+            aria-label="Leaderboard"
+            title="Global Leaderboard"
+            className="lobby-icon-tile rounded-md w-8 h-8 sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8 flex items-center justify-center hover:brightness-120 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <Crown className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-300 stroke-[2.2]" />
+          </button>
 
           {/* Announcements Button */}
           <button

@@ -1,10 +1,11 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowUp,
   Bell,
   Check,
   Copy,
   Crosshair,
+  Crown,
   FastForward,
   Flame,
   Gauge,
@@ -22,7 +23,12 @@ import {
   Wallet,
   X,
 } from './PixelIcons';
-import { apiClaimGuildSupply, apiUpgradeSlime } from '../game/apiClient';
+import {
+  apiClaimGuildSupply,
+  apiFetchLeaderboard,
+  apiUpgradeSlime,
+  type LeaderboardEntry,
+} from '../game/apiClient';
 import {
   INITIAL_ANNOUNCEMENTS,
   OPERATOR_BUFF_MAX_LEVEL,
@@ -255,8 +261,6 @@ export const ProfileScreen: React.FC<{
   onDisconnectWallet: () => void;
   onBack: () => void;
 }> = ({ profile, authToken, walletSession, onUpdateProfile, onDisconnectWallet, onBack }) => {
-  const [nameDraft, setNameDraft] = useState(profile.nickname);
-  const [savedFlag, setSavedFlag] = useState(false);
   const [copiedAddr, setCopiedAddr] = useState(false);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
 
@@ -275,16 +279,6 @@ export const ProfileScreen: React.FC<{
 
   const ownedSlimes = SLIME_CATALOG.filter((s) => Boolean(profile.ownedSlimes[s.id]));
   const avatarDef = SLIME_MAP[profile.avatarSlimeId] ?? SLIME_MAP.ember_pup;
-
-  const handleSaveName = (e: React.FormEvent) => {
-    e.preventDefault();
-    const trimmed = nameDraft.trim().slice(0, 16);
-    if (!trimmed) return;
-    soundFx.playPop();
-    onUpdateProfile({ ...profile, nickname: trimmed });
-    setSavedFlag(true);
-    setTimeout(() => setSavedFlag(false), 1800);
-  };
 
   const handleUpgradeSlime = async (slimeId: string) => {
     const name = SLIME_MAP[slimeId]?.name ?? 'Slime';
@@ -337,30 +331,19 @@ export const ProfileScreen: React.FC<{
       <main className="max-w-4xl mx-auto safe-px pt-4 sm:pt-6 mobile-landscape:pt-3 space-y-4 sm:space-y-5">
         <section className="pixel-panel p-4 sm:p-5 flex flex-wrap items-center gap-4 sm:gap-5">
           <div className="w-24 h-24 rounded-3xl bg-sky-200 border-4 border-amber-300 flex items-center justify-center shrink-0">
-            <SlimeSprite slime={avatarDef} size={78} animate />
+            <SlimeSprite slime={avatarDef} size={78} staticMode />
           </div>
           <div className="flex-1 min-w-[220px]">
-            <form onSubmit={handleSaveName} className="flex flex-wrap items-center gap-2">
-              <label htmlFor="nickname-input" className="sr-only">
-                Player Nickname
-              </label>
-              <input
-                id="nickname-input"
-                type="text"
-                maxLength={16}
-                value={nameDraft}
-                onChange={(e) => setNameDraft(e.target.value)}
-                className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-600 text-base font-extrabold text-white focus:border-amber-300 focus:outline-none"
-              />
-              <button
-                type="submit"
-                className="btn-gloss-yellow px-4 py-2 rounded-xl text-xs font-black text-amber-950 cursor-pointer"
-              >
-                {savedFlag ? 'Saved!' : 'Save Name'}
-              </button>
-            </form>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-600 text-base font-extrabold text-white">
+                {profile.nickname || 'New Tamer'}
+              </span>
+              <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-400/40 text-[10px] font-black uppercase tracking-wider text-amber-300">
+                Locked · 1× Only
+              </span>
+            </div>
             <p className="text-xs text-slate-300 mt-2">
-              Choose any owned Guardian Slime below as your lobby avatar.
+              Username is permanent and cannot be changed. Choose any owned Guardian Slime below as your lobby avatar.
             </p>
           </div>
         </section>
@@ -848,14 +831,44 @@ export const SlimeUpgradeScreen: React.FC<{
 };
 
 export const LobbyModalOverlay: React.FC<{
-  modal: 'announcements' | 'mail' | 'settings';
+  modal: 'announcements' | 'mail' | 'settings' | 'leaderboard';
   profile: PlayerProfile;
+  authToken?: string | null;
   onUpdateProfile: (next: PlayerProfile) => void;
   onClaimMail: (mailId: string) => void;
   onClose: () => void;
-}> = ({ modal, profile, onUpdateProfile, onClaimMail, onClose }) => {
-  const [settingsTab, setSettingsTab] = useState<'gameplay' | 'audio'>('gameplay');
+}> = ({ modal, profile, authToken, onUpdateProfile, onClaimMail, onClose }) => {
+  const [settingsTab, setSettingsTab] = useState<'gameplay' | 'audio' | 'legal'>('gameplay');
   const [bpNotice, setBpNotice] = useState<string | null>(null);
+  const [lbEntries, setLbEntries] = useState<LeaderboardEntry[]>([]);
+  const [lbMyRank, setLbMyRank] = useState<number | null>(null);
+  const [lbTotal, setLbTotal] = useState<number>(0);
+  const [lbLoading, setLbLoading] = useState<boolean>(false);
+  const [lbError, setLbError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (modal !== 'leaderboard') return;
+    let cancelled = false;
+    setLbLoading(true);
+    setLbError(null);
+    void apiFetchLeaderboard(authToken)
+      .then((res) => {
+        if (cancelled) return;
+        setLbEntries(res.entries);
+        setLbMyRank(res.myRank);
+        setLbTotal(res.totalPlayers);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setLbError(err instanceof Error ? err.message : 'Unable to load leaderboard.');
+      })
+      .finally(() => {
+        if (!cancelled) setLbLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [modal, authToken]);
 
   const toggleSetting = (key: 'showDamageNumbers' | 'showRangeRing' | 'lowFxMode') => {
     setBpNotice(null);
@@ -886,8 +899,9 @@ export const LobbyModalOverlay: React.FC<{
             {modal === 'announcements' && <Bell className="w-5 h-5 text-amber-300" />}
             {modal === 'mail' && <Mail className="w-5 h-5 text-sky-300" />}
             {modal === 'settings' && <Settings className="w-5 h-5 text-purple-300" />}
+            {modal === 'leaderboard' && <Crown className="w-5 h-5 text-amber-300" />}
             <h2 className="font-display text-lg sm:text-xl font-bold text-white capitalize">
-              {modal}
+              {modal === 'leaderboard' ? 'Global Leaderboard' : modal}
             </h2>
           </div>
           <button
@@ -902,6 +916,105 @@ export const LobbyModalOverlay: React.FC<{
             <X className="w-4 h-4 sm:w-5 sm:h-5" />
           </button>
         </div>
+
+        {modal === 'leaderboard' && (
+          <div className="space-y-3">
+            <div className="rounded-2xl bg-slate-900/90 border border-amber-400/35 px-3.5 py-2.5 flex items-center justify-between text-xs">
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                  Infinity Bastion Rankings
+                </div>
+                <div className="text-slate-300 font-bold mt-0.5">
+                  {lbTotal > 0 ? `${lbTotal.toLocaleString()} Active Commanders` : 'Top Commanders'}
+                </div>
+              </div>
+              <div className="text-right">
+                <div className="text-[10px] font-black uppercase text-slate-400">Your Rank</div>
+                <div className="text-sm font-black text-emerald-300 tabular-nums">
+                  {lbMyRank ? `#${lbMyRank}` : `Rd ${profile.bestRound}`}
+                </div>
+              </div>
+            </div>
+
+            {lbLoading && (
+              <div className="rounded-2xl bg-slate-800/70 border border-slate-700 p-6 text-center text-xs font-bold text-slate-300">
+                Loading rankings...
+              </div>
+            )}
+
+            {lbError && !lbLoading && (
+              <div className="rounded-2xl bg-rose-950/50 border border-rose-500/40 p-4 text-center text-xs font-bold text-rose-200">
+                {lbError}
+              </div>
+            )}
+
+            {!lbLoading && !lbError && lbEntries.length === 0 && (
+              <div className="rounded-2xl bg-slate-800/70 border border-slate-700 p-6 text-center text-xs font-bold text-slate-400">
+                No commanders ranked yet. Enter Infinity Mode to claim #1!
+              </div>
+            )}
+
+            {!lbLoading && !lbError && lbEntries.length > 0 && (
+              <div className="space-y-2">
+                {lbEntries.map((entry) => {
+                  const slime = SLIME_MAP[entry.avatarSlimeId] ?? SLIME_MAP.ember_pup;
+                  const rankBadge =
+                    entry.rank === 1
+                      ? 'bg-amber-400 text-amber-950 border-amber-200'
+                      : entry.rank === 2
+                        ? 'bg-slate-200 text-slate-950 border-white'
+                        : entry.rank === 3
+                          ? 'bg-orange-400 text-orange-950 border-orange-200'
+                          : 'bg-slate-900 text-slate-300 border-slate-700';
+                  return (
+                    <div
+                      key={`${entry.rank}_${entry.walletShort}`}
+                      className={`rounded-2xl border p-2.5 flex items-center justify-between gap-2.5 ${
+                        entry.isSelf
+                          ? 'bg-emerald-950/45 border-emerald-400/60'
+                          : 'bg-slate-800/85 border-slate-700'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span
+                          className={`w-7 h-7 rounded-lg border text-xs font-black flex items-center justify-center shrink-0 tabular-nums ${rankBadge}`}
+                        >
+                          {entry.rank}
+                        </span>
+                        <div className="w-8 h-8 rounded-lg bg-slate-950 border border-slate-700 flex items-center justify-center shrink-0">
+                          <SlimeSprite slime={slime} size={24} staticMode />
+                        </div>
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-1.5">
+                            <span className="text-xs font-black text-white truncate">
+                              {entry.nickname}
+                            </span>
+                            {entry.isSelf && (
+                              <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[9px] font-black text-emerald-200">
+                                YOU
+                              </span>
+                            )}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">
+                            {entry.walletShort} · {entry.totalKills.toLocaleString()} Kills
+                          </div>
+                        </div>
+                      </div>
+                      <div className="text-right shrink-0">
+                        <div className="text-xs font-black text-amber-300 tabular-nums">
+                          Rd {entry.bestRound}
+                        </div>
+                        <div className="text-[10px] font-bold text-slate-400 tabular-nums">
+                          {entry.totalBattles} Runs
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
 
         {modal === 'announcements' && (
           <div className="space-y-3">
@@ -970,12 +1083,13 @@ export const LobbyModalOverlay: React.FC<{
             <div
               role="tablist"
               aria-label="Settings Categories"
-              className="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-700/80"
+              className="grid grid-cols-3 gap-1.5 p-1 rounded-2xl bg-slate-950/90 border border-slate-700/80"
             >
               {(
                 [
                   { id: 'gameplay', label: 'Gameplay' },
                   { id: 'audio', label: 'Audio & GFX' },
+                  { id: 'legal', label: 'Terms & Info' },
                 ] as const
               ).map((tab) => {
                 const active = settingsTab === tab.id;
@@ -1125,6 +1239,66 @@ export const LobbyModalOverlay: React.FC<{
 
             {settingsTab === 'audio' && (
               <div className="space-y-2.5">
+                {/* Lobby BGM Toggle */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextBgm = !(profile.settings.bgmEnabled ?? true);
+                    const curVol = profile.settings.bgmVolume ?? 65;
+                    soundFx.setBgmSettings(nextBgm, curVol);
+                    soundFx.playToggle(nextBgm);
+                    onUpdateProfile({
+                      ...profile,
+                      settings: { ...profile.settings, bgmEnabled: nextBgm },
+                    });
+                  }}
+                  className="w-full rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 flex items-center justify-between cursor-pointer"
+                >
+                  <div className="flex items-center gap-2.5">
+                    {(profile.settings.bgmEnabled ?? true) ? (
+                      <Volume2 className="w-5 h-5 text-sky-400" />
+                    ) : (
+                      <VolumeX className="w-5 h-5 text-slate-400" />
+                    )}
+                    <span className="text-sm font-extrabold">Lobby Music (BGM)</span>
+                  </div>
+                  <span
+                    className={`text-xs font-black ${
+                      (profile.settings.bgmEnabled ?? true) ? 'text-sky-300' : 'text-slate-400'
+                    }`}
+                  >
+                    {(profile.settings.bgmEnabled ?? true) ? 'ON' : 'OFF'}
+                  </span>
+                </button>
+
+                {/* Lobby BGM Volume Slider */}
+                <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-extrabold text-white">BGM Volume</span>
+                    <span className="text-xs font-black text-sky-300 tabular-nums">
+                      {profile.settings.bgmVolume ?? 65}%
+                    </span>
+                  </div>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={5}
+                    aria-label="BGM Volume"
+                    value={profile.settings.bgmVolume ?? 65}
+                    disabled={!(profile.settings.bgmEnabled ?? true)}
+                    onChange={(e) => {
+                      const nextVol = Number(e.target.value);
+                      soundFx.setBgmSettings(profile.settings.bgmEnabled ?? true, nextVol);
+                      onUpdateProfile({
+                        ...profile,
+                        settings: { ...profile.settings, bgmVolume: nextVol },
+                      });
+                    }}
+                    className="w-full accent-sky-400 cursor-pointer disabled:opacity-40"
+                  />
+                </div>
+
                 {/* Master SFX Toggle */}
                 <button
                   type="button"
@@ -1217,6 +1391,42 @@ export const LobbyModalOverlay: React.FC<{
                     {profile.settings.lowFxMode ? 'ON' : 'OFF'}
                   </span>
                 </button>
+              </div>
+            )}
+
+            {settingsTab === 'legal' && (
+              <div className="space-y-2.5 text-xs text-slate-300 leading-relaxed">
+                <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 space-y-1">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-amber-300">
+                    Terms of Service
+                  </div>
+                  <p>
+                    Slime Defense is a skill-based tower defense game on the Base network. Fair play is strictly enforced: automated bots, client tampering, or multi-account abuse may result in reward clawback or suspension.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 space-y-1">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-sky-300">
+                    Privacy Policy
+                  </div>
+                  <p>
+                    We only store your public EVM wallet address, chosen username, and gameplay progression. We never access your private keys or seed phrases, and we never sell player data.
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-slate-800/90 border border-slate-700 p-3.5 space-y-1">
+                  <div className="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                    Contact &amp; Support
+                  </div>
+                  <p>
+                    For payment verification, withdrawal inquiries (USDC on Base), or bug reports, contact support at{' '}
+                    <a
+                      href="mailto:support@slimedefense.xyz"
+                      className="text-amber-300 underline font-bold"
+                    >
+                      support@slimedefense.xyz
+                    </a>
+                    .
+                  </p>
+                </div>
               </div>
             )}
           </div>

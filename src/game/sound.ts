@@ -4,6 +4,12 @@ class SoundManager {
   private lastPlayedMs: Record<string, number> = {};
   public enabled = true;
   public volume = 0.85;
+  public bgmEnabled = true;
+  public bgmVolume = 0.65;
+
+  private bgmAudio: HTMLAudioElement | null = null;
+  private bgmShouldPlay = false;
+  private bgmUnlockAttached = false;
 
   private lastResumeAttemptMs = 0;
 
@@ -365,6 +371,73 @@ class SoundManager {
     notes.forEach((n, idx) => {
       this.playTone(n, n * 1.04, 0.1, 'sine', 0.048, idx * 38);
     });
+  }
+
+  // --- Lobby & Login BGM ---
+
+  private ensureBgmAudio(): HTMLAudioElement | null {
+    if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
+    if (!this.bgmAudio) {
+      const audio = new Audio('/audio/slime_defense_lobby.wav');
+      audio.loop = true;
+      audio.preload = 'auto';
+      audio.volume = this.bgmVolume;
+      this.bgmAudio = audio;
+    }
+    return this.bgmAudio;
+  }
+
+  private attachBgmAutoplayUnlock() {
+    if (typeof window === 'undefined' || this.bgmUnlockAttached) return;
+    this.bgmUnlockAttached = true;
+    const onFirstGesture = () => {
+      this.bgmUnlockAttached = false;
+      window.removeEventListener('pointerdown', onFirstGesture, true);
+      window.removeEventListener('keydown', onFirstGesture, true);
+      window.removeEventListener('touchstart', onFirstGesture, true);
+      if (this.bgmShouldPlay && this.bgmEnabled && this.bgmVolume > 0.001) {
+        const audio = this.ensureBgmAudio();
+        if (audio) {
+          audio.volume = this.bgmVolume;
+          void audio.play().catch(() => {});
+        }
+      }
+    };
+    window.addEventListener('pointerdown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('keydown', onFirstGesture, { once: true, capture: true });
+    window.addEventListener('touchstart', onFirstGesture, { once: true, capture: true });
+  }
+
+  setBgmSettings(enabled: boolean, volumePct: number) {
+    this.bgmEnabled = enabled;
+    this.bgmVolume = Math.max(0, Math.min(1, volumePct / 100));
+    if (this.bgmAudio) {
+      this.bgmAudio.volume = this.bgmVolume;
+    }
+    this.syncLobbyBgm(this.bgmShouldPlay);
+  }
+
+  syncLobbyBgm(shouldPlay: boolean) {
+    this.bgmShouldPlay = shouldPlay;
+    const audio = this.bgmAudio ?? (shouldPlay ? this.ensureBgmAudio() : null);
+    if (!audio) return;
+
+    if (!shouldPlay || !this.bgmEnabled || this.bgmVolume <= 0.001) {
+      if (!audio.paused) {
+        audio.pause();
+      }
+      return;
+    }
+
+    audio.volume = this.bgmVolume;
+    if (audio.paused) {
+      const p = audio.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          this.attachBgmAutoplayUnlock();
+        });
+      }
+    }
   }
 }
 

@@ -126,3 +126,42 @@ export function apiSubmitPayment(
     message: string;
   }>('/api/payments/submit', token, payload);
 }
+
+export function apiSetUsername(token: string, username: string) {
+  return postAuthed<{ ok: boolean; profile: PlayerProfile }>('/api/profile/username', token, {
+    username,
+  });
+}
+
+export interface LeaderboardEntry {
+  rank: number;
+  nickname: string;
+  walletShort: string;
+  avatarSlimeId: string;
+  bestRound: number;
+  totalKills: number;
+  totalBattles: number;
+  isSelf: boolean;
+}
+
+export async function apiFetchLeaderboard(token?: string | null): Promise<{
+  ok: boolean;
+  totalPlayers: number;
+  myRank: number | null;
+  entries: LeaderboardEntry[];
+}> {
+  const res = await fetch('/api/leaderboard', {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
+  const data = (await res.json()) as {
+    ok: boolean;
+    totalPlayers: number;
+    myRank: number | null;
+    entries: LeaderboardEntry[];
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to load leaderboard (${res.status})`);
+  }
+  return data;
+}

@@ -77,7 +77,7 @@ export const SubScreenHeader: React.FC<SubScreenHeaderProps> = ({
           <span>{profile.gems.toLocaleString()}</span>
         </div>
         <div
-          aria-label="Ready Orichalcum Balance"
+          aria-label="Ready Crystal Balance"
           className="lobby-resource-pill flex items-center gap-1.5 px-2.5 sm:px-3 h-8 sm:h-9 rounded-xl text-xs sm:text-sm font-black tabular-nums whitespace-nowrap"
         >
           <OrichalcumIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
@@ -223,19 +223,19 @@ export const ShopScreen: React.FC<{
         setFeedback(res.message);
       } catch (err) {
         soundFx.playError();
-        setFeedback(err instanceof Error ? err.message : 'Not enough Ready Orichalcum');
+        setFeedback(err instanceof Error ? err.message : 'Not enough Ready Crystal');
       }
       return;
     }
     const res = buyOperatorTicket(profile);
     if (!res.purchased) {
       soundFx.playError();
-      setFeedback(res.error ?? 'Not enough Ready Orichalcum');
+      setFeedback(res.error ?? 'Not enough Ready Crystal');
       return;
     }
     soundFx.playCoin();
     onUpdateProfile(res.profile);
-    setFeedback('Purchased +1 Infinity Ticket with Ready Orichalcum!');
+    setFeedback('Purchased +1 Infinity Ticket with Ready Crystal!');
   };
 
   return (
@@ -249,7 +249,7 @@ export const ShopScreen: React.FC<{
               Operator Buffs &amp; Tickets
             </h2>
             <p className="text-xs sm:text-sm text-slate-200 max-w-2xl mt-0.5 leading-relaxed">
-              Invest Ready Orichalcum into permanent buffs, refill Infinity Tickets, or spin the Lucky Slime Wheel to unlock new Guardians.
+              Invest Ready Crystal into permanent buffs, refill Infinity Tickets, or spin the Lucky Slime Wheel to unlock new Guardians.
             </p>
           </div>
           {onOpenGacha && (
@@ -338,7 +338,7 @@ export const ShopScreen: React.FC<{
             </div>
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-slate-950/80 border border-purple-400/35 text-xs font-black text-purple-200 tabular-nums shrink-0">
               <OrichalcumIcon className="w-3.5 h-3.5 shrink-0" />
-              <span>Ready: {profile.orichalcumReady.toLocaleString()} Ori</span>
+              <span>Ready: {profile.orichalcumReady.toLocaleString()} Crystal</span>
             </div>
           </div>
 
@@ -560,7 +560,7 @@ export const ExchangeScreen: React.FC<{
     }
     soundFx.playWin();
     onUpdateProfile(res.profile);
-    setStatusMsg(`SlimePass activated ($${EARNER_PASS_PRICE_USD.toFixed(2)})! Direct ORI → USDC (Base) withdrawal unlocked.`);
+    setStatusMsg(`SlimePass activated ($${EARNER_PASS_PRICE_USD.toFixed(2)})! +100 Crystal, +100 Gems & Crystal → USDC (Base) withdrawal unlocked.`);
   };
 
   const handleDirectWithdraw = async (e: React.FormEvent) => {
@@ -571,7 +571,7 @@ export const ExchangeScreen: React.FC<{
         soundFx.playWin();
         onUpdateProfile(res.profile);
         setStatusMsg(
-          `Converted ${parsedOri.toLocaleString()} Ready Ori → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday Base USDC batch.`,
+          `Converted ${parsedOri.toLocaleString()} Crystal → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday Base USDC batch.`,
         );
       } catch (err) {
         soundFx.playError();
@@ -632,8 +632,9 @@ export const ExchangeScreen: React.FC<{
             <p className="text-[11px] sm:text-xs text-slate-200 leading-snug sm:leading-relaxed">
               Pay <strong className="text-amber-300">{EARNER_PASS_PRICE_ETH} ETH</strong> (${EARNER_PASS_PRICE_USD.toFixed(2)}) on{' '}
               <strong className="text-sky-300">Base Mainnet</strong> to unlock{' '}
-              <strong className="text-white">ORI → USDC (Base)</strong> withdrawals and{' '}
-              <strong className="text-amber-300">×2 Battle Speed</strong>.
+              <strong className="text-white">Crystal → USDC (Base)</strong> withdrawals,{' '}
+              <strong className="text-amber-300">×2 Battle Speed</strong>, plus{' '}
+              <strong className="text-emerald-300">+100 Crystal &amp; +100 Gems</strong>!
             </p>
 
             <div className="pixel-inset px-3 py-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs">

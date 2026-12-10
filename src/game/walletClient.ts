@@ -255,7 +255,55 @@ export async function signInWithInjectedWallet(
   };
 }
 
+const SESSION_STORAGE_KEY = 'slime_defense_session_v1';
+
+export function savePersistedWalletSession(token: string, session: WalletSession): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify({ token, session }));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function loadPersistedWalletSession(): { token: string; session: WalletSession } | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { token?: unknown; session?: Partial<WalletSession> } | null;
+    if (
+      !parsed ||
+      typeof parsed.token !== 'string' ||
+      !parsed.token ||
+      !parsed.session ||
+      typeof parsed.session.address !== 'string' ||
+      typeof parsed.session.expiresAt !== 'number' ||
+      parsed.session.expiresAt <= Date.now()
+    ) {
+      window.localStorage.removeItem(SESSION_STORAGE_KEY);
+      return null;
+    }
+    return {
+      token: parsed.token,
+      session: parsed.session as WalletSession,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function clearPersistedWalletSession(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(SESSION_STORAGE_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 export async function logoutWalletSession(token: string | null): Promise<void> {
+  clearPersistedWalletSession();
   if (!token) return;
   try {
     await fetch('/api/auth/logout', {

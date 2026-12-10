@@ -779,11 +779,13 @@ function buyEarnerPass(profile) {
   if (profile.hasEarnerPass) {
     return { profile, purchased: false, error: "SlimePass already active" };
   }
+  const withCrystal = creditOrichalcum(profile, 100);
   return {
     purchased: true,
     profile: {
-      ...profile,
-      hasEarnerPass: true
+      ...withCrystal,
+      hasEarnerPass: true,
+      gems: (withCrystal.gems ?? 0) + 100
     }
   };
 }
@@ -1166,7 +1168,7 @@ var INITIAL_ANNOUNCEMENTS = [
     title: "Welcome to Slime Defense Season 1!",
     tag: "Event",
     date: "Nov 2026",
-    body: "Enter Infinity Mode to defend the Bastion, merge matching slimes up to 5\u2605, and earn Ready Orichalcum directly!"
+    body: "Enter Infinity Mode to defend the Bastion, merge matching slimes up to 5\u2605, and earn Ready Crystal directly!"
   },
   {
     id: "ann_2",
@@ -1177,12 +1179,33 @@ var INITIAL_ANNOUNCEMENTS = [
   },
   {
     id: "ann_3",
-    title: "Direct ORI \u2192 USD Withdrawal Live",
+    title: "Direct Crystal \u2192 USDC (Base) Withdrawal Live",
     tag: "Exchange",
     date: "Nov 2026",
-    body: "All earned Orichalcum is immediately Ready! Spend Ready Ori on permanent ATK/Gold buffs or convert and withdraw directly to USD with your SlimePass."
+    body: "All earned Crystal is immediately Ready! Spend Ready Crystal on permanent ATK/Gold buffs or convert and withdraw directly to USDC (Base) with your SlimePass."
   }
 ];
+function hasLockedUsername(nickname) {
+  const trimmed = typeof nickname === "string" ? nickname.trim() : "";
+  return trimmed.length > 0 && trimmed.toLowerCase() !== "slimetamer";
+}
+function validateUsername(raw) {
+  const cleaned = raw.trim().replace(/\s+/g, " ");
+  if (cleaned.length < 3 || cleaned.length > 16) {
+    return { ok: false, username: cleaned, error: "Username must be 3 to 16 characters." };
+  }
+  if (!/^[a-zA-Z0-9_ -]+$/.test(cleaned)) {
+    return {
+      ok: false,
+      username: cleaned,
+      error: "Use only letters, numbers, spaces, _ or -."
+    };
+  }
+  if (cleaned.toLowerCase() === "slimetamer") {
+    return { ok: false, username: cleaned, error: "Please choose a custom username." };
+  }
+  return { ok: true, username: cleaned };
+}
 
 // src/server/database.ts
 import { createClient } from "@supabase/supabase-js";
@@ -1199,6 +1222,8 @@ function createDefaultSettings() {
   return {
     sfxEnabled: true,
     sfxVolume: 85,
+    bgmEnabled: true,
+    bgmVolume: 65,
     showDamageNumbers: true,
     showRangeRing: true,
     defaultBattleSpeed: 1,
@@ -1211,21 +1236,21 @@ function createInitialProfile(nowMs = Date.now()) {
     STARTER_SLIME_IDS.map((id) => [id, { slimeId: id }])
   );
   return {
-    nickname: "SlimeTamer",
+    nickname: "",
     avatarSlimeId: STARTER_SLIME_IDS[0],
     accountCreatedAtMs: nowMs,
     tickets: 3,
     maxTickets: TICKET_MAX,
     lastTicketUpdateMs: nowMs,
-    orichalcum: 120,
-    orichalcumReady: 120,
+    orichalcum: 0,
+    orichalcumReady: 0,
     hasEarnerPass: false,
     usdBalance: 0,
     withdrawalRequests: [],
     operatorAtkLevel: 0,
     operatorGoldLevel: 0,
     arenaBattlesToday: 0,
-    gems: 450,
+    gems: 0,
     bestRound: 1,
     totalKills: 0,
     totalBattles: 0,
@@ -1452,6 +1477,8 @@ function migrateSavedProfile(rawInput, nowMs = Date.now()) {
     settings: {
       sfxEnabled: typeof rawSettings.sfxEnabled === "boolean" ? rawSettings.sfxEnabled : base.settings.sfxEnabled,
       sfxVolume: typeof rawSettings.sfxVolume === "number" && Number.isFinite(rawSettings.sfxVolume) ? Math.max(0, Math.min(100, Math.round(rawSettings.sfxVolume))) : base.settings.sfxVolume,
+      bgmEnabled: typeof rawSettings.bgmEnabled === "boolean" ? rawSettings.bgmEnabled : base.settings.bgmEnabled ?? true,
+      bgmVolume: typeof rawSettings.bgmVolume === "number" && Number.isFinite(rawSettings.bgmVolume) ? Math.max(0, Math.min(100, Math.round(rawSettings.bgmVolume))) : base.settings.bgmVolume ?? 65,
       showDamageNumbers: typeof rawSettings.showDamageNumbers === "boolean" ? rawSettings.showDamageNumbers : base.settings.showDamageNumbers,
       showRangeRing: typeof rawSettings.showRangeRing === "boolean" ? rawSettings.showRangeRing : base.settings.showRangeRing,
       defaultBattleSpeed: hasEarnerPass && rawSettings.defaultBattleSpeed === 2 ? 2 : 1,
@@ -2026,7 +2053,7 @@ function createDatabaseService(getSecretFingerprint) {
     existing.profile = {
       ...prev,
       walletAddress,
-      nickname: migrated.nickname || prev.nickname,
+      nickname: prev.nickname,
       avatarSlimeId: safeAvatarId,
       equippedDeckIds: finalDeck,
       guildId: migrated.guildId ?? prev.guildId,
@@ -2545,6 +2572,62 @@ function createDatabaseService(getSecretFingerprint) {
       } catch {
         return false;
       }
+    },
+    setPlayerUsernameOnce: async (walletAddress, desiredUsername) => {
+      const existing = getOrCreatePlayer(walletAddress);
+      if (existing.isBanned) {
+        return {
+          ok: false,
+          status: 403,
+          error: existing.banReason || "Account is suspended by administrator."
+        };
+      }
+      if (hasLockedUsername(existing.profile.nickname)) {
+        return {
+          ok: false,
+          status: 409,
+          error: "Username has already been set and cannot be changed."
+        };
+      }
+      const check = validateUsername(desiredUsername);
+      if (!check.ok) {
+        return { ok: false, status: 400, error: check.error };
+      }
+      const lowerDesired = check.username.toLowerCase();
+      const addrLower = existing.walletAddress.toLowerCase();
+      for (const p of Object.values(state.players)) {
+        if (p.walletAddress.toLowerCase() === addrLower) continue;
+        if ((p.profile.nickname ?? "").trim().toLowerCase() === lowerDesired) {
+          return {
+            ok: false,
+            status: 409,
+            error: "This username is already taken. Choose another."
+          };
+        }
+      }
+      if (supabaseClient) {
+        try {
+          const { data } = await supabaseClient.from("players").select("wallet_address").ilike("nickname", check.username).neq("wallet_address", existing.walletAddress).limit(1);
+          if (Array.isArray(data) && data.length > 0) {
+            return {
+              ok: false,
+              status: 409,
+              error: "This username is already taken. Choose another."
+            };
+          }
+        } catch {
+        }
+      }
+      const nowIso = (/* @__PURE__ */ new Date()).toISOString();
+      existing.profile = {
+        ...existing.profile,
+        nickname: check.username
+      };
+      existing.lastSeenAt = nowIso;
+      existing.updatedAt = nowIso;
+      saveToDisk();
+      await syncPlayerToSupabase(existing);
+      return { ok: true, profile: existing.profile };
     },
     isAdminWallet: (address) => {
       const treasuryWallet = (process.env.TREASURY_WALLET_ADDRESS?.trim() || TREASURY_WALLET_ADDRESS).toLowerCase();
@@ -3714,7 +3797,7 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       res.json({
         ok: true,
         profile: player.profile,
-        message: "SlimePass unlocked! ORI \u2192 USD withdrawals & \xD72 Battle Speed are now active."
+        message: "SlimePass unlocked! +100 Crystal, +100 Gems, Crystal \u2192 USDC (Base) withdrawals & \xD72 Battle Speed are now active."
       });
       return;
     }
@@ -3762,9 +3845,6 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const body = req.body ?? {};
-    if (body.profile && typeof body.profile === "object" && typeof body.profile.nickname === "string") {
-      body.profile.nickname = sanitizePlainText(body.profile.nickname, 16, auth.player.profile.nickname);
-    }
     const { record, blockedReason } = db.upsertPlayerProfileFromClient(
       auth.session.address,
       body.profile
@@ -3775,6 +3855,18 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     }
     await db.syncPlayerToSupabase(record);
     res.json({ profile: record.profile });
+  });
+  app2.post("/api/profile/username", gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
+    if (!auth) return;
+    const body = req.body ?? {};
+    const rawUsername = typeof body.username === "string" ? body.username : "";
+    const result = await db.setPlayerUsernameOnce(auth.session.address, rawUsername);
+    if (!result.ok || !result.profile) {
+      res.status(result.status ?? 400).json({ error: result.error ?? "Failed to set username." });
+      return;
+    }
+    res.json({ ok: true, profile: result.profile });
   });
   app2.post("/api/battle/start", gameplayWriteLimiter, async (req, res) => {
     const auth = await requireActivePlayer(req, res);
@@ -4448,6 +4540,37 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     if (st.clientLogs.length > 300) st.clientLogs = st.clientLogs.slice(0, 300);
     db.saveToDisk();
     res.json({ ok: true });
+  });
+  app2.get("/api/leaderboard", (req, res) => {
+    const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization : void 0;
+    const session = walletAuth.verifyBearerHeader(authHeader);
+    const callerAddr = session?.address?.toLowerCase() ?? null;
+    const allPlayers = Object.values(db.getState().players).filter((p) => !p.isBanned);
+    const sorted = [...allPlayers].sort((a, b) => {
+      const roundDiff = (b.profile.bestRound ?? 1) - (a.profile.bestRound ?? 1);
+      if (roundDiff !== 0) return roundDiff;
+      const killDiff = (b.profile.totalKills ?? 0) - (a.profile.totalKills ?? 0);
+      if (killDiff !== 0) return killDiff;
+      return (b.profile.totalBattles ?? 0) - (a.profile.totalBattles ?? 0);
+    });
+    const maskAddr = (addr) => addr.length >= 10 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+    const entries = sorted.slice(0, 50).map((p, idx) => ({
+      rank: idx + 1,
+      nickname: p.profile.nickname?.trim() || maskAddr(p.walletAddress),
+      walletShort: maskAddr(p.walletAddress),
+      avatarSlimeId: p.profile.avatarSlimeId,
+      bestRound: p.profile.bestRound ?? 1,
+      totalKills: p.profile.totalKills ?? 0,
+      totalBattles: p.profile.totalBattles ?? 0,
+      isSelf: callerAddr !== null && p.walletAddress.toLowerCase() === callerAddr
+    }));
+    const myIndex = callerAddr !== null ? sorted.findIndex((p) => p.walletAddress.toLowerCase() === callerAddr) : -1;
+    res.json({
+      ok: true,
+      totalPlayers: sorted.length,
+      myRank: myIndex >= 0 ? myIndex + 1 : null,
+      entries
+    });
   });
 }
 

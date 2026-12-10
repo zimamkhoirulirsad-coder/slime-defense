@@ -210,11 +210,13 @@ export function buyEarnerPass(profile: PlayerProfile): {
   if (profile.hasEarnerPass) {
     return { profile, purchased: false, error: 'SlimePass already active' };
   }
+  const withCrystal = creditOrichalcum(profile, 100);
   return {
     purchased: true,
     profile: {
-      ...profile,
+      ...withCrystal,
       hasEarnerPass: true,
+      gems: (withCrystal.gems ?? 0) + 100,
     },
   };
 }
@@ -818,7 +820,7 @@ export const INITIAL_ANNOUNCEMENTS: AnnouncementItem[] = [
     title: 'Welcome to Slime Defense Season 1!',
     tag: 'Event',
     date: 'Nov 2026',
-    body: 'Enter Infinity Mode to defend the Bastion, merge matching slimes up to 5★, and earn Ready Orichalcum directly!',
+    body: 'Enter Infinity Mode to defend the Bastion, merge matching slimes up to 5★, and earn Ready Crystal directly!',
   },
   {
     id: 'ann_2',
@@ -829,9 +831,36 @@ export const INITIAL_ANNOUNCEMENTS: AnnouncementItem[] = [
   },
   {
     id: 'ann_3',
-    title: 'Direct ORI → USD Withdrawal Live',
+    title: 'Direct Crystal → USDC (Base) Withdrawal Live',
     tag: 'Exchange',
     date: 'Nov 2026',
-    body: 'All earned Orichalcum is immediately Ready! Spend Ready Ori on permanent ATK/Gold buffs or convert and withdraw directly to USD with your SlimePass.',
+    body: 'All earned Crystal is immediately Ready! Spend Ready Crystal on permanent ATK/Gold buffs or convert and withdraw directly to USDC (Base) with your SlimePass.',
   },
 ];
+
+export function hasLockedUsername(nickname?: string | null): boolean {
+  const trimmed = typeof nickname === 'string' ? nickname.trim() : '';
+  return trimmed.length > 0 && trimmed.toLowerCase() !== 'slimetamer';
+}
+
+export function validateUsername(raw: string): {
+  ok: boolean;
+  username: string;
+  error?: string;
+} {
+  const cleaned = raw.trim().replace(/\s+/g, ' ');
+  if (cleaned.length < 3 || cleaned.length > 16) {
+    return { ok: false, username: cleaned, error: 'Username must be 3 to 16 characters.' };
+  }
+  if (!/^[a-zA-Z0-9_ -]+$/.test(cleaned)) {
+    return {
+      ok: false,
+      username: cleaned,
+      error: 'Use only letters, numbers, spaces, _ or -.',
+    };
+  }
+  if (cleaned.toLowerCase() === 'slimetamer') {
+    return { ok: false, username: cleaned, error: 'Please choose a custom username.' };
+  }
+  return { ok: true, username: cleaned };
+}

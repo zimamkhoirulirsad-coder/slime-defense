@@ -251,6 +251,8 @@ export interface WithdrawalRequest {
 export interface GameSettings {
   sfxEnabled: boolean;
   sfxVolume: number; // 0..100
+  bgmEnabled?: boolean;
+  bgmVolume?: number; // 0..100
   showDamageNumbers: boolean;
   showRangeRing: boolean;
   defaultBattleSpeed: 1 | 2; // x2 requires SlimePass

@@ -61,3 +61,28 @@ test('walletAuth supports session listing, single kick, revoke all, and secret r
   const fp2 = auth.rotateSigningSecret();
   assert.notEqual(fp1, fp2);
 });
+
+test('setPlayerUsernameOnce enforces one-time lock and case-insensitive uniqueness', async () => {
+  const db = createDatabaseService(() => 'test_fp_username');
+  const w1 = Wallet.createRandom().address;
+  const w2 = Wallet.createRandom().address;
+  const suffix = Math.floor(Math.random() * 100000);
+  const name1 = `Drg_${suffix}`;
+  const name2 = `Frs_${suffix}`;
+
+  const first = await db.setPlayerUsernameOnce(w1, name1);
+  assert.equal(first.ok, true);
+  assert.equal(first.profile?.nickname, name1);
+
+  const secondTry = await db.setPlayerUsernameOnce(w1, 'AnotherName');
+  assert.equal(secondTry.ok, false);
+  assert.equal(secondTry.status, 409);
+
+  const duplicate = await db.setPlayerUsernameOnce(w2, name1.toLowerCase());
+  assert.equal(duplicate.ok, false);
+  assert.equal(duplicate.status, 409);
+
+  const uniqueOther = await db.setPlayerUsernameOnce(w2, name2);
+  assert.equal(uniqueOther.ok, true);
+  assert.equal(uniqueOther.profile?.nickname, name2);
+});

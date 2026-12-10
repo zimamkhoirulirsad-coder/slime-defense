@@ -38,6 +38,8 @@ import {
   TREASURY_WALLET_ADDRESS,
   WITHDRAW_FEE_RATE,
   createDefaultQuests,
+  hasLockedUsername,
+  validateUsername,
 } from '../game/economy.ts';
 import { SLIME_CATALOG } from '../game/slimeCatalog.ts';
 import { createInitialProfile, migrateSavedProfile } from '../game/storage.ts';
@@ -741,7 +743,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     existing.profile = {
       ...prev,
       walletAddress,
-      nickname: migrated.nickname || prev.nickname,
+      nickname: prev.nickname,
       avatarSlimeId: safeAvatarId,
       equippedDeckIds: finalDeck,
       guildId: migrated.guildId ?? prev.guildId,
@@ -1304,6 +1306,74 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
       } catch {
         return false;
       }
+    },
+    setPlayerUsernameOnce: async (
+      walletAddress: string,
+      desiredUsername: string,
+    ): Promise<{ ok: boolean; status?: number; error?: string; profile?: PlayerProfile }> => {
+      const existing = getOrCreatePlayer(walletAddress);
+      if (existing.isBanned) {
+        return {
+          ok: false,
+          status: 403,
+          error: existing.banReason || 'Account is suspended by administrator.',
+        };
+      }
+      if (hasLockedUsername(existing.profile.nickname)) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'Username has already been set and cannot be changed.',
+        };
+      }
+      const check = validateUsername(desiredUsername);
+      if (!check.ok) {
+        return { ok: false, status: 400, error: check.error };
+      }
+
+      const lowerDesired = check.username.toLowerCase();
+      const addrLower = existing.walletAddress.toLowerCase();
+      for (const p of Object.values(state.players)) {
+        if (p.walletAddress.toLowerCase() === addrLower) continue;
+        if ((p.profile.nickname ?? '').trim().toLowerCase() === lowerDesired) {
+          return {
+            ok: false,
+            status: 409,
+            error: 'This username is already taken. Choose another.',
+          };
+        }
+      }
+
+      if (supabaseClient) {
+        try {
+          const { data } = await supabaseClient
+            .from('players')
+            .select('wallet_address')
+            .ilike('nickname', check.username)
+            .neq('wallet_address', existing.walletAddress)
+            .limit(1);
+          if (Array.isArray(data) && data.length > 0) {
+            return {
+              ok: false,
+              status: 409,
+              error: 'This username is already taken. Choose another.',
+            };
+          }
+        } catch {
+          // Ignore transient Supabase lookup error and fall back to local check
+        }
+      }
+
+      const nowIso = new Date().toISOString();
+      existing.profile = {
+        ...existing.profile,
+        nickname: check.username,
+      };
+      existing.lastSeenAt = nowIso;
+      existing.updatedAt = nowIso;
+      saveToDisk();
+      await syncPlayerToSupabase(existing);
+      return { ok: true, profile: existing.profile };
     },
     isAdminWallet: (address: string) => {
       const treasuryWallet = (

@@ -222,7 +222,7 @@ export function registerPlayerRoutes(
       res.json({
         ok: true,
         profile: player.profile,
-        message: 'SlimePass unlocked! ORI → USD withdrawals & ×2 Battle Speed are now active.',
+        message: 'SlimePass unlocked! +100 Crystal, +100 Gems, Crystal → USDC (Base) withdrawals & ×2 Battle Speed are now active.',
       });
       return;
     }
@@ -275,9 +275,6 @@ export function registerPlayerRoutes(
     const auth = await requireActivePlayer(req, res);
     if (!auth) return;
     const body = (req.body ?? {}) as { profile?: Record<string, unknown> };
-    if (body.profile && typeof body.profile === 'object' && typeof body.profile.nickname === 'string') {
-      body.profile.nickname = sanitizePlainText(body.profile.nickname, 16, auth.player.profile.nickname);
-    }
     const { record, blockedReason } = db.upsertPlayerProfileFromClient(
       auth.session.address,
       body.profile,
@@ -288,6 +285,20 @@ export function registerPlayerRoutes(
     }
     await db.syncPlayerToSupabase(record);
     res.json({ profile: record.profile });
+  });
+
+  // One-time immutable unique username setup
+  app.post('/api/profile/username', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res);
+    if (!auth) return;
+    const body = (req.body ?? {}) as { username?: unknown };
+    const rawUsername = typeof body.username === 'string' ? body.username : '';
+    const result = await db.setPlayerUsernameOnce(auth.session.address, rawUsername);
+    if (!result.ok || !result.profile) {
+      res.status(result.status ?? 400).json({ error: result.error ?? 'Failed to set username.' });
+      return;
+    }
+    res.json({ ok: true, profile: result.profile });
   });
 
   // Start Infinity Battle (server-authoritative ticket deduction)
@@ -1044,5 +1055,48 @@ export function registerPlayerRoutes(
     if (st.clientLogs.length > 300) st.clientLogs = st.clientLogs.slice(0, 300);
     db.saveToDisk();
     res.json({ ok: true });
+  });
+
+  // Public / Authenticated Global Leaderboard (Infinity Bastion Defense)
+  app.get('/api/leaderboard', (req, res) => {
+    const authHeader =
+      typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
+    const session = walletAuth.verifyBearerHeader(authHeader);
+    const callerAddr = session?.address?.toLowerCase() ?? null;
+
+    const allPlayers = Object.values(db.getState().players).filter((p) => !p.isBanned);
+    const sorted = [...allPlayers].sort((a, b) => {
+      const roundDiff = (b.profile.bestRound ?? 1) - (a.profile.bestRound ?? 1);
+      if (roundDiff !== 0) return roundDiff;
+      const killDiff = (b.profile.totalKills ?? 0) - (a.profile.totalKills ?? 0);
+      if (killDiff !== 0) return killDiff;
+      return (b.profile.totalBattles ?? 0) - (a.profile.totalBattles ?? 0);
+    });
+
+    const maskAddr = (addr: string) =>
+      addr.length >= 10 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+
+    const entries = sorted.slice(0, 50).map((p, idx) => ({
+      rank: idx + 1,
+      nickname: p.profile.nickname?.trim() || maskAddr(p.walletAddress),
+      walletShort: maskAddr(p.walletAddress),
+      avatarSlimeId: p.profile.avatarSlimeId,
+      bestRound: p.profile.bestRound ?? 1,
+      totalKills: p.profile.totalKills ?? 0,
+      totalBattles: p.profile.totalBattles ?? 0,
+      isSelf: callerAddr !== null && p.walletAddress.toLowerCase() === callerAddr,
+    }));
+
+    const myIndex =
+      callerAddr !== null
+        ? sorted.findIndex((p) => p.walletAddress.toLowerCase() === callerAddr)
+        : -1;
+
+    res.json({
+      ok: true,
+      totalPlayers: sorted.length,
+      myRank: myIndex >= 0 ? myIndex + 1 : null,
+      entries,
+    });
   });
 }

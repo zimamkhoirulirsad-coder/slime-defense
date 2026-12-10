@@ -29,6 +29,8 @@ export function createDefaultSettings(): PlayerProfile['settings'] {
   return {
     sfxEnabled: true,
     sfxVolume: 85,
+    bgmEnabled: true,
+    bgmVolume: 65,
     showDamageNumbers: true,
     showRangeRing: true,
     defaultBattleSpeed: 1,
@@ -43,21 +45,21 @@ export function createInitialProfile(nowMs: number = Date.now()): PlayerProfile 
   );
 
   return {
-    nickname: 'SlimeTamer',
+    nickname: '',
     avatarSlimeId: STARTER_SLIME_IDS[0],
     accountCreatedAtMs: nowMs,
     tickets: 3,
     maxTickets: TICKET_MAX,
     lastTicketUpdateMs: nowMs,
-    orichalcum: 120,
-    orichalcumReady: 120,
+    orichalcum: 0,
+    orichalcumReady: 0,
     hasEarnerPass: false,
     usdBalance: 0,
     withdrawalRequests: [],
     operatorAtkLevel: 0,
     operatorGoldLevel: 0,
     arenaBattlesToday: 0,
-    gems: 450,
+    gems: 0,
     bestRound: 1,
     totalKills: 0,
     totalBattles: 0,
@@ -413,6 +415,14 @@ export function migrateSavedProfile(
         typeof rawSettings.sfxVolume === 'number' && Number.isFinite(rawSettings.sfxVolume)
           ? Math.max(0, Math.min(100, Math.round(rawSettings.sfxVolume)))
           : base.settings.sfxVolume,
+      bgmEnabled:
+        typeof rawSettings.bgmEnabled === 'boolean'
+          ? rawSettings.bgmEnabled
+          : (base.settings.bgmEnabled ?? true),
+      bgmVolume:
+        typeof rawSettings.bgmVolume === 'number' && Number.isFinite(rawSettings.bgmVolume)
+          ? Math.max(0, Math.min(100, Math.round(rawSettings.bgmVolume)))
+          : (base.settings.bgmVolume ?? 65),
       showDamageNumbers:
         typeof rawSettings.showDamageNumbers === 'boolean'
           ? rawSettings.showDamageNumbers

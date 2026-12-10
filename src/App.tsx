@@ -5,19 +5,27 @@ import {
   apiClaimMail,
   apiClaimQuest,
   apiReportBattle,
+  apiSetUsername,
   apiStartBattle,
 } from './game/apiClient';
 import {
   applyRewardToProfile,
   creditOrichalcum,
+  hasLockedUsername,
   incrementQuestProgress,
   regenerateTickets,
+  validateUsername,
 } from './game/economy';
 import { soundFx } from './game/sound';
 import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storage';
 import { preloadCoreGameAssets } from './game/assetPreloader';
 import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
-import { logoutWalletSession } from './game/walletClient';
+import {
+  clearPersistedWalletSession,
+  loadPersistedWalletSession,
+  logoutWalletSession,
+  savePersistedWalletSession,
+} from './game/walletClient';
 
 const LobbyScreen = lazy(() =>
   import('./components/LobbyScreen').then((m) => ({ default: m.LobbyScreen })),
@@ -89,14 +97,17 @@ export default function App() {
     active: false,
     message: '',
   });
-  // Wallet auth token & session live strictly in React memory (never persisted to localStorage)
-  const [authToken, setAuthToken] = useState<string | null>(null);
-  const [walletSession, setWalletSession] = useState<WalletSession | null>(null);
+  const [persistedInit] = useState(() => loadPersistedWalletSession());
+  const [authToken, setAuthToken] = useState<string | null>(() => persistedInit?.token ?? null);
+  const [walletSession, setWalletSession] = useState<WalletSession | null>(
+    () => persistedInit?.session ?? null,
+  );
 
   const [profile, setProfile] = useState<PlayerProfile>(() => {
-    const loaded = loadProfile();
+    const loaded = loadProfile(Date.now(), persistedInit?.session.address);
     soundFx.enabled = loaded.settings.sfxEnabled;
     soundFx.volume = (loaded.settings.sfxVolume ?? 85) / 100;
+    soundFx.setBgmSettings(loaded.settings.bgmEnabled ?? true, loaded.settings.bgmVolume ?? 65);
     return loaded;
   });
 
@@ -106,19 +117,30 @@ export default function App() {
   const [screen, setScreen] = useState<GameScreen>(() =>
     shouldAutostart() ? 'battle' : 'lobby',
   );
-  const [lobbyModal, setLobbyModal] = useState<'announcements' | 'mail' | 'settings' | null>(
-    null,
-  );
+  const [lobbyModal, setLobbyModal] = useState<
+    'announcements' | 'mail' | 'settings' | 'leaderboard' | null
+  >(null);
   const [battleRunId, setBattleRunId] = useState(1);
+  const [usernameDraft, setUsernameDraft] = useState('');
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [savingUsername, setSavingUsername] = useState(false);
 
   const activeWalletAddr = walletSession?.address;
+  const needsUsernameSetup = Boolean(walletSession) && !hasLockedUsername(profile.nickname);
 
   // Auto-save profile scoped to connected wallet address whenever it changes
   useEffect(() => {
     saveProfile(profile, activeWalletAddr);
     soundFx.enabled = profile.settings.sfxEnabled;
     soundFx.volume = (profile.settings.sfxVolume ?? 85) / 100;
+    soundFx.setBgmSettings(profile.settings.bgmEnabled ?? true, profile.settings.bgmVolume ?? 65);
   }, [profile, activeWalletAddr]);
+
+  // Play lobby BGM on login screen and lobby screen only
+  useEffect(() => {
+    const shouldPlayLobbyBgm = !promoMode && (!walletSession || screen === 'lobby');
+    soundFx.syncLobbyBgm(shouldPlayLobbyBgm);
+  }, [promoMode, walletSession, screen]);
 
   // Sync ONLY client-editable preferences (nickname, avatar, deck, settings) when actually changed,
   // avoiding redundant Vercel serverless invocations on server-authoritative updates & ticket ticks.
@@ -237,6 +259,7 @@ export default function App() {
       const initialProfile = { ...loaded, walletAddress: session.address };
       setAuthToken(token);
       setWalletSession(session);
+      savePersistedWalletSession(token, session);
       setProfile(initialProfile);
       setScreen('lobby');
       setLobbyModal(null);
@@ -256,12 +279,43 @@ export default function App() {
 
   const handleDisconnectWallet = useCallback(() => {
     const currentToken = authToken;
+    clearPersistedWalletSession();
     setAuthToken(null);
     setWalletSession(null);
     setLobbyModal(null);
     setScreen('lobby');
     void logoutWalletSession(currentToken);
   }, [authToken]);
+
+  // Verify persisted session against server on mount and refresh authoritative profile
+  useEffect(() => {
+    if (!persistedInit) return;
+    let cancelled = false;
+    void fetch('/api/profile', {
+      headers: { Authorization: `Bearer ${persistedInit.token}` },
+    })
+      .then(async (res) => {
+        if (cancelled) return;
+        if (res.status === 401) {
+          clearPersistedWalletSession();
+          setAuthToken(null);
+          setWalletSession(null);
+          return;
+        }
+        if (res.ok) {
+          const data = (await res.json()) as { profile?: PlayerProfile };
+          if (data.profile && !cancelled) {
+            setProfile(data.profile);
+          }
+        }
+      })
+      .catch(() => {
+        // Keep local cached session & profile if offline
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [persistedInit]);
 
   const handleStartBattle = useCallback(() => {
     if (profile.tickets < 1) return;
@@ -297,7 +351,7 @@ export default function App() {
 
   // Allow Enter or Space on Lobby to launch INFINITE battle when signed in and no modal is open
   useEffect(() => {
-    if (!walletSession || screen !== 'lobby' || lobbyModal) return;
+    if (!walletSession || screen !== 'lobby' || lobbyModal || needsUsernameSetup) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         const tag = (e.target as HTMLElement | null)?.tagName;
@@ -576,10 +630,102 @@ export default function App() {
           <LobbyModalOverlay
             modal={lobbyModal}
             profile={profile}
+            authToken={authToken}
             onUpdateProfile={setProfile}
             onClaimMail={handleClaimMail}
             onClose={() => setLobbyModal(null)}
           />
+        )}
+
+        {needsUsernameSetup && (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="username-setup-title"
+            className="fixed inset-0 z-50 bg-slate-950/88 backdrop-blur-md flex items-center justify-center p-4"
+          >
+            <form
+              onSubmit={async (e) => {
+                e.preventDefault();
+                const check = validateUsername(usernameDraft);
+                if (!check.ok) {
+                  soundFx.playError();
+                  setUsernameError(check.error ?? 'Invalid username');
+                  return;
+                }
+                setUsernameError(null);
+                if (authToken) {
+                  setSavingUsername(true);
+                  try {
+                    const res = await apiSetUsername(authToken, check.username);
+                    soundFx.playWin();
+                    setProfile(res.profile);
+                    setUsernameDraft('');
+                  } catch (err) {
+                    soundFx.playError();
+                    setUsernameError(
+                      err instanceof Error ? err.message : 'Unable to save username.',
+                    );
+                  } finally {
+                    setSavingUsername(false);
+                  }
+                  return;
+                }
+                soundFx.playWin();
+                setProfile((prev) => ({ ...prev, nickname: check.username }));
+                setUsernameDraft('');
+              }}
+              className="pixel-panel-gold w-full max-w-md p-5 sm:p-6 space-y-4 shadow-2xl"
+            >
+              <div>
+                <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                  New Commander Registration
+                </div>
+                <h2
+                  id="username-setup-title"
+                  className="font-display text-lg sm:text-xl font-bold text-white mt-1"
+                >
+                  Create Your Username
+                </h2>
+                <p className="text-xs text-slate-300 mt-1.5 leading-relaxed">
+                  Choose a unique username (3–16 characters).{' '}
+                  <strong className="text-amber-300">
+                    You can only set this once and it cannot be changed later.
+                  </strong>
+                </p>
+              </div>
+
+              <div>
+                <label htmlFor="first-username-input" className="sr-only">
+                  Username
+                </label>
+                <input
+                  id="first-username-input"
+                  type="text"
+                  autoFocus
+                  maxLength={16}
+                  placeholder="Enter unique username..."
+                  value={usernameDraft}
+                  onChange={(e) => {
+                    setUsernameDraft(e.target.value);
+                    if (usernameError) setUsernameError(null);
+                  }}
+                  className="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border-2 border-slate-600 text-sm font-extrabold text-white focus:border-amber-300 focus:outline-none"
+                />
+                {usernameError && (
+                  <div className="mt-2 text-xs font-bold text-rose-300">{usernameError}</div>
+                )}
+              </div>
+
+              <button
+                type="submit"
+                disabled={savingUsername || usernameDraft.trim().length < 3}
+                className="btn-gloss-emerald w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white cursor-pointer disabled:opacity-55"
+              >
+                {savingUsername ? 'Checking & Locking Username...' : 'Confirm Username (1× Only)'}
+              </button>
+            </form>
+          </div>
         )}
       </>
     );

@@ -30,6 +30,7 @@ export const WalletLoginScreen: React.FC<{
   const [busyWalletId, setBusyWalletId] = useState<string | null>(null);
   const [stage, setStage] = useState<WalletSignInStage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [legalTab, setLegalTab] = useState<'terms' | 'privacy' | 'contact' | null>(null);
 
   const squadSlimes = STARTER_SLIME_IDS.slice(0, 3)
     .map((id) => SLIME_MAP[id])
@@ -210,10 +211,93 @@ export const WalletLoginScreen: React.FC<{
               )}
             </div>
           )}
-          <p className="text-xs text-slate-400 pt-2">Your wallet is your adventurer ID.</p>
+          <p className="text-xs text-slate-400 pt-2">
+            Your wallet is your adventurer ID on <strong className="text-sky-300">Base</strong>.
+          </p>
         </section>
       </main>
-      <footer className="pixel-login-footer"><span>COLLECT · MERGE · DEFEND</span><span>WELCOME TO THE KINGDOM</span></footer>
+      <footer className="pixel-login-footer flex-wrap gap-2">
+        <span>COLLECT · MERGE · DEFEND</span>
+        <span className="flex items-center gap-2.5">
+          <button
+            type="button"
+            onClick={() => setLegalTab('terms')}
+            className="underline hover:text-amber-300 cursor-pointer"
+          >
+            Terms
+          </button>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => setLegalTab('privacy')}
+            className="underline hover:text-amber-300 cursor-pointer"
+          >
+            Privacy
+          </button>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => setLegalTab('contact')}
+            className="underline hover:text-amber-300 cursor-pointer"
+          >
+            Contact
+          </button>
+        </span>
+      </footer>
+
+      {legalTab && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setLegalTab(null);
+          }}
+          className="fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4"
+        >
+          <div className="pixel-panel w-full max-w-md p-5 space-y-3 text-white shadow-2xl">
+            <div className="flex items-center justify-between">
+              <h2 className="font-display text-lg font-bold text-amber-300">
+                {legalTab === 'terms'
+                  ? 'Terms of Service'
+                  : legalTab === 'privacy'
+                    ? 'Privacy Policy'
+                    : 'Contact & Support'}
+              </h2>
+              <button
+                type="button"
+                onClick={() => setLegalTab(null)}
+                className="px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-xs font-black text-slate-200 hover:brightness-115 cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+            <div className="text-xs text-slate-300 leading-relaxed space-y-2">
+              {legalTab === 'terms' && (
+                <p>
+                  Slime Defense is a skill-based tower defense game on Base Mainnet. Automated bots, client tampering, or multi-account abuse are strictly prohibited and may result in reward clawback or account suspension.
+                </p>
+              )}
+              {legalTab === 'privacy' && (
+                <p>
+                  We store only your public EVM wallet address, chosen username, and gameplay progression. We never request your private keys or seed phrases, and we never sell player data.
+                </p>
+              )}
+              {legalTab === 'contact' && (
+                <p>
+                  For payment verification, USDC (Base) withdrawal support, or bug reports, contact us at{' '}
+                  <a
+                    href="mailto:support@slimedefense.xyz"
+                    className="text-amber-300 underline font-bold"
+                  >
+                    support@slimedefense.xyz
+                  </a>
+                  .
+                </p>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
