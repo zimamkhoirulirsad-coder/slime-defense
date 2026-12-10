@@ -1,4 +1,7 @@
-import arenaColosseumBgUrl from '../assets/images/arena_colosseum_bg_1795263335438.jpg';
+import battleMapUrl from '../assets/images/battle_map.png';
+import coinIconUrl from '../assets/images/icon_coin.png';
+import crystalIconUrl from '../assets/images/icon_crystal.png';
+import gemIconUrl from '../assets/images/icon_gem.png';
 import lobbyBgUrl from '../assets/images/lobby_background.png';
 import { SLIME_MAP, getSlimeSpriteSheetUrl } from './slimeCatalog';
 import type { PlayerProfile } from './types';
@@ -25,7 +28,10 @@ export function preloadCoreGameAssets(profile?: PlayerProfile): void {
     coreAssetsPreloaded = true;
     preloadImage('/assets/logo.png');
     preloadImage(lobbyBgUrl);
-    preloadImage(arenaColosseumBgUrl);
+    preloadImage(battleMapUrl);
+    preloadImage(coinIconUrl);
+    preloadImage(crystalIconUrl);
+    preloadImage(gemIconUrl);
   }
 
   if (profile) {

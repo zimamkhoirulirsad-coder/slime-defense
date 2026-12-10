@@ -10,7 +10,7 @@ import {
   ShieldCheck,
   Sparkles,
   Wallet,
-} from 'lucide-react';
+} from './PixelIcons';
 import { apiShopAction, apiSubmitPayment, apiWithdrawOri } from '../game/apiClient';
 import {
   EARNER_PASS_PRICE_ETH,
@@ -371,7 +371,7 @@ export const ShopScreen: React.FC<{
                 <span className="tabular-nums">
                   {profile.operatorAtkLevel >= OPERATOR_BUFF_MAX_LEVEL
                     ? 'MAX LEVEL'
-                    : `Upgrade · ${OPERATOR_BUFF_COST_ORI.toLocaleString()} Ori`}
+                    : `Upgrade · ${OPERATOR_BUFF_COST_ORI.toLocaleString()} Crystal`}
                 </span>
               </button>
             </div>
@@ -404,7 +404,7 @@ export const ShopScreen: React.FC<{
                 <span className="tabular-nums">
                   {profile.operatorGoldLevel >= OPERATOR_BUFF_MAX_LEVEL
                     ? 'MAX LEVEL'
-                    : `Upgrade · ${OPERATOR_BUFF_COST_ORI.toLocaleString()} Ori`}
+                    : `Upgrade · ${OPERATOR_BUFF_COST_ORI.toLocaleString()} Crystal`}
                 </span>
               </button>
             </div>
@@ -422,7 +422,7 @@ export const ShopScreen: React.FC<{
                   </span>
                 </div>
                 <p className="text-xs text-slate-300 mt-1">
-                  Exchange Ready Orichalcum for an instant battle entry pass.
+                  Exchange Ready Crystal for an instant battle entry pass.
                 </p>
               </div>
               <button
@@ -432,7 +432,7 @@ export const ShopScreen: React.FC<{
                 className="btn-gloss-purple w-full min-h-[42px] py-2.5 px-4 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-55 disabled:cursor-not-allowed"
               >
                 <OrichalcumIcon className="w-4 h-4 shrink-0" />
-                <span className="tabular-nums">Buy Ticket · {OPERATOR_TICKET_COST_ORI} Ori</span>
+                <span className="tabular-nums">Buy Ticket · {OPERATOR_TICKET_COST_ORI} Crystal</span>
               </button>
             </div>
           </div>
@@ -691,7 +691,7 @@ export const ExchangeScreen: React.FC<{
             }`}
           >
             <div className={`${compactMobileLayout ? 'text-[10px]' : 'text-xs'} font-bold uppercase tracking-wider text-purple-300`}>
-              Ready Orichalcum
+              Ready Crystal
             </div>
             <div
               className={`font-black text-white tabular-nums mt-0.5 flex items-center gap-1.5 ${
@@ -702,7 +702,7 @@ export const ExchangeScreen: React.FC<{
               <span>{profile.orichalcumReady.toLocaleString()}</span>
             </div>
             <p className={`${compactMobileLayout ? 'text-[10px] leading-tight' : 'text-[11px]'} text-slate-300 mt-0.5`}>
-              Instant · {ORI_PER_USD.toLocaleString()} Ori = $1
+              Instant · {ORI_PER_USD.toLocaleString()} Crystal = $1
             </p>
           </div>
 
@@ -737,13 +737,13 @@ export const ExchangeScreen: React.FC<{
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2.5">
             <div className="min-w-0">
               <div className="text-[11px] font-black uppercase tracking-wider text-sky-300">
-                Direct Orichalcum Income
+                Direct Crystal Income
               </div>
               <h2 className={`font-display font-bold text-white ${compactMobileLayout ? 'text-sm' : 'text-lg'}`}>
-                Instant ORI → USDC (Base) Withdrawal
+                Instant CRYSTAL → USDC (Base) Withdrawal
               </h2>
               <p className={`${compactMobileLayout ? 'text-[10px]' : 'text-xs'} text-slate-300 mt-0.5 leading-relaxed`}>
-                All Orichalcum earned from Battles, Arena, Roulette &amp; Quests converts directly to USDC on Base.
+                All Crystal earned from Battles, Roulette &amp; Quests converts directly to USDC on Base.
               </p>
               {profile.walletAddress && (
                 <p className="text-[11px] font-extrabold text-emerald-300 mt-1 font-mono">
@@ -777,18 +777,18 @@ export const ExchangeScreen: React.FC<{
             <div className="flex items-center gap-2">
               <ArrowLeftRight className="w-4 h-4 text-purple-300" />
               <h2 className={`font-display font-bold text-white ${compactMobileLayout ? 'text-base' : 'text-lg'}`}>
-                Withdraw ORI to USDC (Base)
+                Withdraw CRYSTAL to USDC (Base)
               </h2>
             </div>
             <span className="text-xs font-bold text-emerald-300 tabular-nums flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              <span>{ORI_PER_USD.toLocaleString()} Ori = 1 USDC · 5% Fee · Friday Batch</span>
+              <span>{ORI_PER_USD.toLocaleString()} Crystal = 1 USDC · 5% Fee · Friday Batch</span>
             </span>
           </div>
 
           <div>
             <label htmlFor="exchange-ori-input" className="block text-xs font-bold text-slate-300 mb-1">
-              Ready Orichalcum Amount (Min {MIN_EXCHANGE_ORI.toLocaleString()} Ori = ${MIN_WITHDRAW_USD})
+              Ready Crystal Amount (Min {MIN_EXCHANGE_ORI.toLocaleString()} Crystal = ${MIN_WITHDRAW_USD})
             </label>
             <input
               id="exchange-ori-input"
@@ -846,7 +846,7 @@ export const ExchangeScreen: React.FC<{
             </h2>
             {profile.withdrawalRequests.length === 0 ? (
               <p className="text-xs text-slate-400">
-                No withdrawal requests yet. Minimum ${MIN_EXCHANGE_USD} ({MIN_EXCHANGE_ORI.toLocaleString()} Ready Ori) required to exchange and withdraw.
+                No withdrawal requests yet. Minimum ${MIN_EXCHANGE_USD} ({MIN_EXCHANGE_ORI.toLocaleString()} Ready Crystal) required to exchange and withdraw.
               </p>
             ) : (
               <div className="space-y-2">

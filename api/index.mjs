@@ -48,8 +48,8 @@ var SLIME_CATALOG = [
     name: "Fire Slime",
     title: "Inferno Burn",
     element: "Fire",
-    rarity: "Rare",
-    ...RARITY_BASE_STATS.Rare,
+    rarity: "Common",
+    ...RARITY_BASE_STATS.Common,
     elementBonusPct: 0,
     projectileSpeed: 8.5,
     primaryColor: "#ef4444",
@@ -1156,17 +1156,6 @@ function createDefaultQuests() {
       progress: 0,
       rewardType: "orichalcum",
       rewardAmount: 45,
-      claimed: false
-    },
-    {
-      id: "q_arena",
-      title: "Colosseum Challenger",
-      description: "Complete 2 Ranked Arena battles",
-      type: "arena",
-      target: 2,
-      progress: 0,
-      rewardType: "tickets",
-      rewardAmount: 1,
       claimed: false
     }
   ];

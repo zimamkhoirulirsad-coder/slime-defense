@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '../../PixelIcons';
 import { getLeagueTier } from '../../../game/economy';
 import { SLIME_MAP } from '../../../game/slimeCatalog';
 import { downloadTextFile } from '../adminApi';

@@ -53,7 +53,6 @@ export type GameScreen =
   | 'battle'
   | 'shop'
   | 'exchange'
-  | 'arena'
   | 'roulette'
   | 'quests'
   | 'profile'

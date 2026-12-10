@@ -3,7 +3,6 @@ import {
   ELEMENT_META,
   SLIME_CATALOG,
   SLIME_MAP,
-  getSlimeGlowProfile,
   getSlimeSpriteSheetUrl,
 } from './slimeCatalog';
 import type { GridSlimeInstance, SlimeDefinition, SlimeStarLevel } from './types';
@@ -176,36 +175,12 @@ export function drawGuardianSlimeOnCanvas(
   elapsedSec: number,
   isDraggedSource: boolean,
 ): void {
-  const boxSize = Math.min(tileW, tileH) * 0.82;
-  const glowProfile = getSlimeGlowProfile(slimeDef, { starLevel: gs.starLevel });
+  const boxSize = Math.min(tileW, tileH) * 0.9;
   const elemColor = ELEMENT_META[slimeDef.element].color;
   const baseAlpha = isDraggedSource ? 0.35 : 1;
 
-  // Subtle 60fps elemental tier aura behind the guardian slime
-  const pulse =
-    0.5 +
-    0.5 *
-      Math.sin(
-        elapsedSec * ((Math.PI * 2) / glowProfile.durationSec) + gs.col * 0.7 + gs.row * 1.1,
-      );
-  const auraAlpha =
-    (glowProfile.haloOpacityMin +
-      (glowProfile.haloOpacityMax - glowProfile.haloOpacityMin) * pulse) *
-    0.38;
-  const auraR =
-    boxSize *
-    0.54 *
-    (glowProfile.haloScaleMin +
-      (glowProfile.haloScaleMax - glowProfile.haloScaleMin) * pulse);
-
-  ctx.save();
-  ctx.globalAlpha = baseAlpha * auraAlpha;
-  ctx.fillStyle = glowProfile.color;
-  ctx.beginPath();
-  ctx.arc(cx, cy + boxSize * 0.04, auraR, 0, Math.PI * 2);
-  ctx.fill();
-
   // Soft ground shadow ellipse
+  ctx.save();
   ctx.globalAlpha = baseAlpha * 0.36;
   ctx.fillStyle = '#020617';
   ctx.beginPath();
@@ -330,7 +305,7 @@ export function drawGuardianSlimeOnCanvas(
     const label = `${stackCount}/3`;
     const fontSize = Math.max(8, Math.round(boxSize * 0.17));
     const cacheKey = `${fontSize}:${label}`;
-    ctx.font = `900 ${fontSize}px Nunito, sans-serif`;
+    ctx.font = `700 ${fontSize}px 'Pixelify Sans', sans-serif`;
     let tw = stackPillWidthCache.get(cacheKey);
     if (tw === undefined) {
       tw = ctx.measureText(label).width;

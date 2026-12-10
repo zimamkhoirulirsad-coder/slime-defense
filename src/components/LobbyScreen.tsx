@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   ArrowLeftRight,
-  ArrowUpCircle,
   ChevronRight,
   Compass,
   Crown,
@@ -11,15 +10,21 @@ import {
   Megaphone,
   Settings,
   ShoppingBag,
+  Sparkles,
   Swords,
-} from 'lucide-react';
+} from './PixelIcons';
 import lobbyBgUrl from '../assets/images/lobby_background.png';
-import { INITIAL_ANNOUNCEMENTS, getNextTicketCountdownSeconds } from '../game/economy';
-import { SLIME_MAP } from '../game/slimeCatalog';
+import {
+  SLIME_UPGRADE_MAX_LEVEL,
+  getNextTicketCountdownSeconds,
+  getSlimeUpgradeCost,
+  isStarterSlime,
+} from '../game/economy';
+import { SLIME_CATALOG, SLIME_MAP } from '../game/slimeCatalog';
 import { soundFx } from '../game/sound';
 import type { GameScreen, PlayerProfile } from '../game/types';
-import { shortenWalletAddress } from '../game/walletClient';
 import {
+  CoinIcon,
   GemIcon,
   OrichalcumIcon,
   SlimeSprite,
@@ -70,18 +75,26 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   promoPressingStart = false,
 }) => {
   const [bouncedSlime, setBouncedSlime] = useState<string | null>(null);
+  const [showTicketPopover, setShowTicketPopover] = useState(false);
   const avatarSlime = SLIME_MAP[profile.avatarSlimeId] ?? SLIME_MAP.frost_blossom;
 
   const claimableQuests = profile.quests.filter((q) => !q.claimed && q.progress >= q.target).length;
-  const completedQuests = profile.quests.filter((q) => q.progress >= q.target).length;
   const unreadMail = profile.mail.filter((m) => !m.claimed).length;
-  const latestNews = INITIAL_ANNOUNCEMENTS[0];
+  const ownedCount = Object.keys(profile.ownedSlimes).length;
 
-  // Commander level & XP bar derived from real progression
+  const readyUpgrades = SLIME_CATALOG.filter((slime) => {
+    if (isStarterSlime(slime.id)) return false;
+    const ownedData = profile.ownedSlimes[slime.id];
+    if (!ownedData) return false;
+    const lv = Math.max(1, ownedData.level ?? 1);
+    if (lv >= SLIME_UPGRADE_MAX_LEVEL) return false;
+    const { duplicatesRequired, gemsCost } = getSlimeUpgradeCost(lv, slime.rarity);
+    return (ownedData.duplicates ?? 0) >= duplicatesRequired && profile.gems >= gemsCost;
+  }).length;
+
+  // Commander level derived from real progression
   const totalXp = profile.totalKills * 10 + profile.totalBattles * 60 + profile.bestRound * 120;
   const commanderLevel = Math.max(1, Math.floor(totalXp / 1000) + 1);
-  const currentLevelXp = totalXp % 1000;
-  const xpProgressPct = Math.min(100, Math.round((currentLevelXp / 1000) * 100));
 
   const heroSlime = SLIME_MAP.sunny_hero;
   const iceSlime = SLIME_MAP.frost_blossom;
@@ -90,22 +103,22 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
   const handleTapShowcaseSlime = (id: string) => {
     soundFx.playPop();
     setBouncedSlime(id);
-    setTimeout(() => setBouncedSlime((cur) => (cur === id ? null : cur)), 420);
+    setTimeout(() => setBouncedSlime((cur) => (cur === id ? null : cur)), 1350);
   };
 
   return (
     <div
-      className={`relative w-full overflow-hidden flex flex-col justify-between bg-[#0a1029] text-white select-none ${
+      className={`pixel-lobby relative w-full overflow-hidden flex flex-col justify-between bg-[#0a1029] text-white select-none ${
         compactMobileLayout ? 'h-full' : 'h-[100dvh]'
       }`}
     >
       {/* FULL-BLEED 1754x897 PIXEL-ART FORTRESS STAGE + PEDESTAL-ANCHORED SLIMES & LOGO */}
       <div
-        className="absolute inset-0 flex items-center justify-center overflow-hidden"
+        className="absolute inset-0 flex items-center justify-start sm:justify-center mobile-landscape:justify-center overflow-hidden"
         style={{ containerType: 'size' }}
       >
         <div
-          className="relative shrink-0"
+          className="relative shrink-0 -ml-[6%] sm:ml-0 mobile-landscape:ml-0"
           style={{
             width: 'max(100cqw, calc(100cqh * 1754 / 897))',
             aspectRatio: '1754 / 897',
@@ -119,13 +132,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           />
 
           {/* SLIME DEFENSE Emblem anchored in starry sky above pedestal */}
-          <img
-            src="/assets/logo.png"
-            alt="Slime Defense"
-            draggable={false}
-            style={{ left: '28.5%', top: '36.5%', width: '28.5%' }}
-            className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-10 h-auto object-contain drop-shadow-[0_10px_20px_rgba(5,9,26,0.9)]"
-          />
+          <div style={{ left: '29.6%', top: '34%', width: '32%' }} className="pixel-lobby-logo pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 z-10 text-center">
+            <span className="pixel-eyebrow">THE GUARDIAN CHRONICLES</span>
+            <h1 className="pixel-wordmark"><span>SLIME</span><span>DEFENSE</span></h1>
+          </div>
 
           {/* Warm golden aura on the grassy stone pedestal */}
           <span
@@ -146,12 +156,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             style={{ left: '20.2%', bottom: '24.6%', width: '6.8%', aspectRatio: '1 / 1' }}
             className="absolute -translate-x-1/2 z-10 flex items-center justify-center"
           >
+            {bouncedSlime === iceSlime.id && (
+              <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded bg-[#0c1b3a] border-2 border-sky-300 text-[9px] sm:text-[10px] font-black text-sky-200 shadow-[0_2px_0_#050814] animate-float-bubble z-20">
+                FREEZE!
+              </div>
+            )}
             <button
               type="button"
               onClick={() => handleTapShowcaseSlime(iceSlime.id)}
-              aria-label={iceSlime.name}
+              aria-label={`Tap ${iceSlime.name}`}
               className={`w-full h-full cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-sky-300 ${
-                bouncedSlime === iceSlime.id ? '-translate-y-3 scale-110' : 'hover:scale-105'
+                bouncedSlime === iceSlime.id ? '-translate-y-3 scale-115' : 'hover:scale-108 active:scale-95'
               }`}
             >
               <SlimeSprite
@@ -178,12 +193,20 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
                   'radial-gradient(circle, rgba(254,240,138,0.75) 0%, rgba(250,204,21,0.32) 48%, transparent 72%)',
               }}
             />
+            {bouncedSlime === heroSlime.id && (
+              <>
+                <span className="pointer-events-none absolute inset-0 rounded-full border-2 border-amber-300 motion-pulse-ring" />
+                <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded bg-[#2e1e04] border-2 border-amber-300 text-[9px] sm:text-[10px] font-black text-amber-200 shadow-[0_2px_0_#050814] animate-float-bubble z-20">
+                  CHAIN VOLT! ★5
+                </div>
+              </>
+            )}
             <button
               type="button"
               onClick={() => handleTapShowcaseSlime(heroSlime.id)}
-              aria-label={heroSlime.name}
+              aria-label={`Tap ${heroSlime.name}`}
               className={`relative w-full h-full cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-amber-300 ${
-                bouncedSlime === heroSlime.id ? '-translate-y-4 scale-110' : 'hover:scale-105'
+                bouncedSlime === heroSlime.id ? '-translate-y-4 scale-115' : 'hover:scale-108 active:scale-95'
               }`}
             >
               <SlimeSprite slime={heroSlime} size="100%" visualTier={5} glow animate />
@@ -195,12 +218,17 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             style={{ left: '38.6%', bottom: '24.6%', width: '6.6%', aspectRatio: '1 / 1' }}
             className="absolute -translate-x-1/2 z-10 flex items-center justify-center"
           >
+            {bouncedSlime === fireSlime.id && (
+              <div className="pointer-events-none absolute -top-7 left-1/2 -translate-x-1/2 whitespace-nowrap px-2 py-0.5 rounded bg-[#2d0a12] border-2 border-rose-300 text-[9px] sm:text-[10px] font-black text-rose-200 shadow-[0_2px_0_#050814] animate-float-bubble z-20">
+                BURN!
+              </div>
+            )}
             <button
               type="button"
               onClick={() => handleTapShowcaseSlime(fireSlime.id)}
-              aria-label={fireSlime.name}
+              aria-label={`Tap ${fireSlime.name}`}
               className={`w-full h-full cursor-pointer transition-transform focus-visible:outline-2 focus-visible:outline-rose-300 ${
-                bouncedSlime === fireSlime.id ? '-translate-y-3 scale-110' : 'hover:scale-105'
+                bouncedSlime === fireSlime.id ? '-translate-y-3 scale-115' : 'hover:scale-108 active:scale-95'
               }`}
             >
               <SlimeSprite
@@ -217,97 +245,199 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
 
         {/* Subtle top/bottom/right HUD contrast scrims (keeps left lantern & pedestal vibrant!) */}
         <div className="pointer-events-none absolute inset-x-0 top-0 h-20 bg-gradient-to-b from-[#060a1d]/55 to-transparent" />
-        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-[#050918]/55 to-transparent" />
-        <div className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-gradient-to-l from-[#060a1d]/35 to-transparent" />
+        <div className="pointer-events-none absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-[#050918]/65 to-transparent" />
+        <div className="pointer-events-none absolute inset-y-0 right-0 w-1/2 bg-gradient-to-l from-[#060a1d]/30 to-transparent" />
       </div>
 
       {/* ================================================================ */}
-      {/* TOP BAR HUD: Profile Card (Left) | Resources + Mail/Settings (Right) */}
+      {/* TOP BAR HUD: Pixel-Bevel Profile, Interactive Currencies & Tools */}
       {/* ================================================================ */}
-      <header className="relative z-20 w-full max-w-[1400px] mx-auto safe-px pt-2 sm:pt-3.5 mobile-landscape:pt-2 flex items-center justify-between gap-3">
-        {/* TOP-LEFT: Single Unified Profile Entry */}
-        <button
-          type="button"
-          onClick={() => {
-            soundFx.playClick();
-            onNavigate('profile');
-          }}
-          aria-label={`Open profile for ${profile.nickname}`}
-          className="group lobby-hud-panel rounded-xl flex items-center gap-2.5 px-2.5 py-1.5 sm:px-3 sm:py-2 mobile-landscape:py-1.5 min-w-0 w-[210px] sm:w-[270px] md:w-[300px] shrink-0 hover:brightness-110 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
-        >
-          <div className="relative w-9 h-9 sm:w-11 sm:h-11 mobile-landscape:w-9 mobile-landscape:h-9 rounded-lg bg-gradient-to-b from-sky-300 to-sky-400 border-2 border-amber-300/90 shadow-inner flex items-center justify-center overflow-hidden shrink-0">
-            <SlimeSprite slime={avatarSlime} size={32} visualTier={1} />
-          </div>
-          <div className="flex-1 min-w-0 text-left">
-            <div className="flex items-center justify-between gap-1">
-              <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(6,9,22,0.95)]">
+      <header className="relative z-20 w-full max-w-[1360px] mx-auto safe-px pt-2 sm:pt-3 mobile-landscape:pt-1.5 flex items-start justify-between gap-2 sm:gap-3">
+        {/* TOP-LEFT: Pixel Profile Card + 3 Compact Buff/Pass Tiles */}
+        <div className="flex flex-col items-start gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('profile');
+            }}
+            aria-label={`Open profile for ${profile.nickname}`}
+            className="group lobby-hud-panel rounded-md flex items-center gap-2 px-2 py-1 sm:px-2.5 sm:py-1.5 mobile-landscape:py-1 min-w-0 max-w-[175px] sm:max-w-[235px] hover:brightness-115 active:translate-y-[2px] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <div className="relative w-7 h-7 sm:w-9 sm:h-9 mobile-landscape:w-7 mobile-landscape:h-7 rounded bg-gradient-to-b from-emerald-500 to-emerald-700 border-2 border-[#060916] shadow-[inset_1px_1px_0_rgba(255,255,255,0.45)] flex items-center justify-center overflow-hidden shrink-0">
+              <SlimeSprite slime={avatarSlime} size={24} visualTier={1} />
+            </div>
+            <div className="min-w-0 text-left leading-tight">
+              <div className="text-[11px] sm:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(6,9,22,0.95)]">
                 {profile.nickname}
-              </span>
-              <span className="flex items-center gap-0.5 text-[10px] font-bold text-indigo-200/85 shrink-0">
-                {profile.walletAddress && (
-                  <span className="hidden md:inline tabular-nums">
-                    {shortenWalletAddress(profile.walletAddress)}
-                  </span>
-                )}
-                <ChevronRight className="w-3.5 h-3.5 text-amber-300/80 group-hover:translate-x-0.5 transition-transform" />
-              </span>
-            </div>
-            <div className="mt-1 flex items-center gap-1.5">
-              <span className="text-[10px] sm:text-[11px] mobile-landscape:text-[10px] font-black text-amber-300 whitespace-nowrap tabular-nums">
-                Lv. {commanderLevel}
-              </span>
-              <div className="flex-1 h-2 rounded-full bg-[#090e22] border border-indigo-400/30 overflow-hidden">
-                <div
-                  className="h-full rounded-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all"
-                  style={{ width: `${Math.max(10, xpProgressPct)}%` }}
-                />
               </div>
-              <span className="hidden sm:inline mobile-landscape:hidden text-[9px] font-extrabold text-slate-300 tabular-nums whitespace-nowrap">
-                {currentLevelXp}/1000
-              </span>
+              <div className="text-[9px] sm:text-[10px] font-black text-amber-300 tabular-nums">
+                Lv.{commanderLevel}
+              </div>
             </div>
-          </div>
-        </button>
+            <ChevronRight className="w-3.5 h-3.5 text-amber-300/80 group-hover:translate-x-0.5 transition-transform shrink-0 hidden sm:block" />
+          </button>
 
-        {/* TOP-RIGHT: Read-Only Currency Pills + Mail & Settings (No duplicate Shop/Profile buttons) */}
-        <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-          {/* Gems */}
-          <div
-            className="lobby-resource-pill rounded-xl h-9 sm:h-11 mobile-landscape:h-9 px-2.5 sm:px-3 flex items-center gap-1.5"
-            title="Gems Balance"
-          >
-            <GemIcon className="w-4 h-4 sm:w-4.5 sm:h-4.5 shrink-0" />
-            <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white tabular-nums whitespace-nowrap">
-              {profile.gems.toLocaleString()}
-            </span>
+          {/* 3 Compact Pixel Status Micro-Pills (ATK Buff / Gold Buff / Slime Pass) */}
+          <div className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onNavigate('shop');
+              }}
+              title={`Operator ATK Lv.${profile.operatorAtkLevel ?? 0}/5 (+${(profile.operatorAtkLevel ?? 0) * 5}% ATK) — Tap to upgrade`}
+              className={`h-5 px-1.5 rounded border-2 border-[#060916] shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),0_2px_0_#050814] flex items-center gap-1 cursor-pointer transition hover:brightness-120 active:translate-y-[1px] ${
+                (profile.operatorAtkLevel ?? 0) > 0
+                  ? 'bg-[#2a193d] text-rose-300'
+                  : 'bg-[#111936] text-slate-300'
+              }`}
+            >
+              <Swords className="w-2.5 h-2.5 shrink-0" />
+              <span className="text-[8px] font-black leading-none tabular-nums">
+                +{(profile.operatorAtkLevel ?? 0) * 5}%
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onNavigate('shop');
+              }}
+              title={`Operator Gold Lv.${profile.operatorGoldLevel ?? 0}/5 (+${(profile.operatorGoldLevel ?? 0) * 5}% Gold) — Tap to upgrade`}
+              className={`h-5 px-1.5 rounded border-2 border-[#060916] shadow-[inset_1px_1px_0_rgba(255,255,255,0.22),0_2px_0_#050814] flex items-center gap-1 cursor-pointer transition hover:brightness-120 active:translate-y-[1px] ${
+                (profile.operatorGoldLevel ?? 0) > 0
+                  ? 'bg-[#2e2412] text-amber-300'
+                  : 'bg-[#111936] text-slate-300'
+              }`}
+            >
+              <CoinIcon className="w-3 h-3 shrink-0" />
+              <span className="text-[8px] font-black leading-none tabular-nums">
+                +{(profile.operatorGoldLevel ?? 0) * 5}%
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                onNavigate('exchange');
+              }}
+              title={profile.hasEarnerPass ? 'Slime Pass Active (2x Speed & Cashout)' : 'Unlock Slime Pass in Exchange'}
+              className={`h-5 px-1.5 rounded border-2 border-[#060916] shadow-[inset_1px_1px_0_rgba(255,255,255,0.28),0_2px_0_#050814] flex items-center gap-1 cursor-pointer transition hover:brightness-120 active:translate-y-[1px] ${
+                profile.hasEarnerPass
+                  ? 'bg-[#6b460c] text-amber-200'
+                  : 'bg-[#111936] text-slate-300'
+              }`}
+            >
+              <Sparkles className="w-2.5 h-2.5 shrink-0" />
+              <span className="text-[8px] font-black leading-none">
+                {profile.hasEarnerPass ? '2X' : 'PASS'}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        {/* TOP-RIGHT: Interactive Currency Counters + Utility Icon Tiles */}
+        <div className="flex items-center gap-1 sm:gap-1.5 flex-wrap sm:flex-nowrap mobile-landscape:flex-nowrap justify-end">
+          {/* Tickets (tap for regen details) */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                soundFx.playClick();
+                setShowTicketPopover((prev) => !prev);
+              }}
+              className="lobby-resource-pill rounded-md h-8 sm:h-10 mobile-landscape:h-8 px-2 sm:px-3 flex items-center gap-1.5 hover:brightness-120 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+              title="Tap for ticket recharge timer"
+            >
+              <TicketIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+              <span className="text-[11px] sm:text-sm mobile-landscape:text-xs font-black text-white tabular-nums whitespace-nowrap">
+                {profile.tickets}/{profile.maxTickets}
+              </span>
+              {profile.tickets < profile.maxTickets && (
+                <span className="hidden md:inline px-1.5 py-0.5 rounded bg-cyan-400/15 border border-cyan-300/30 text-[9px] font-black text-cyan-200 tabular-nums leading-none">
+                  <TicketCountdownText profile={profile} externalNowMs={nowMs} />
+                </span>
+              )}
+            </button>
+
+            {showTicketPopover && (
+              <div className="pixel-panel absolute right-0 top-full mt-1.5 w-48 p-2.5 z-40 space-y-2 text-left">
+                <div className="flex items-center justify-between text-[10px] font-black text-amber-300">
+                  <span>ENTRY TICKETS</span>
+                  <span className="tabular-nums">
+                    {profile.tickets}/{profile.maxTickets}
+                  </span>
+                </div>
+                <div className="text-[10px] font-bold text-slate-300">
+                  {profile.tickets < profile.maxTickets ? (
+                    <TicketCountdownText profile={profile} externalNowMs={nowMs} prefix="Next +1 ticket: " />
+                  ) : (
+                    'Tickets Full · Ready for Infinite!'
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playClick();
+                    setShowTicketPopover(false);
+                    onNavigate('shop');
+                  }}
+                  className="btn-gloss-yellow w-full py-1 rounded text-[10px] font-black text-slate-950 cursor-pointer"
+                >
+                  Get Tickets in Shop
+                </button>
+              </div>
+            )}
           </div>
 
-          {/* Orichalcum */}
-          <div
-            className="lobby-resource-pill rounded-xl h-9 sm:h-11 mobile-landscape:h-9 px-2.5 sm:px-3 flex items-center gap-1.5"
-            title="Orichalcum Balance"
+          {/* Orichalcum (tap to open Exchange) */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('exchange');
+            }}
+            className="lobby-resource-pill rounded-md h-8 sm:h-10 mobile-landscape:h-8 px-2 sm:px-3 flex items-center gap-1.5 hover:brightness-120 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+            title="Exchange Crystal → USDC"
           >
-            <OrichalcumIcon className="w-4 h-4 sm:w-4.5 sm:h-4.5 shrink-0" />
-            <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white tabular-nums whitespace-nowrap">
+            <OrichalcumIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="text-[11px] sm:text-sm mobile-landscape:text-xs font-black text-white tabular-nums whitespace-nowrap">
               {profile.orichalcum.toLocaleString()}
             </span>
-          </div>
+          </button>
 
-          {/* Tickets */}
-          <div
-            className="lobby-resource-pill rounded-xl h-9 sm:h-11 mobile-landscape:h-9 px-2.5 sm:px-3 flex items-center gap-1.5"
-            title="Infinity Mode Entry Tickets"
+          {/* Gems (tap to open Slime Gacha) */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('roulette');
+            }}
+            className="lobby-resource-pill rounded-md h-8 sm:h-10 mobile-landscape:h-8 px-2 sm:px-3 flex items-center gap-1.5 hover:brightness-120 cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+            title="Spin Slime Gacha with Gems"
           >
-            <TicketIcon className="w-4 h-4 sm:w-4.5 sm:h-4.5 shrink-0" />
-            <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white tabular-nums whitespace-nowrap">
-              {profile.tickets}/{profile.maxTickets}
+            <GemIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
+            <span className="text-[11px] sm:text-sm mobile-landscape:text-xs font-black text-white tabular-nums whitespace-nowrap">
+              {profile.gems.toLocaleString()}
             </span>
-            <span className="px-1.5 py-0.5 rounded bg-cyan-400/15 border border-cyan-300/30 text-[9px] font-black text-cyan-200 tabular-nums leading-none">
-              <TicketCountdownText profile={profile} externalNowMs={nowMs} />
-            </span>
-          </div>
+          </button>
 
-          <div aria-hidden="true" className="w-px h-6 bg-white/15 mx-0.5 hidden sm:block" />
+          <div aria-hidden="true" className="w-px h-5 bg-white/20 mx-0.5 hidden sm:block" />
+
+          {/* Announcements Button */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playModalOpen();
+              onOpenModal('announcements');
+            }}
+            aria-label="Announcements"
+            title="Announcements & Events"
+            className="lobby-icon-tile rounded-md w-8 h-8 sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8 flex items-center justify-center hover:brightness-120 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+          >
+            <Megaphone className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-amber-300 stroke-[2.2]" />
+          </button>
 
           {/* Mail Modal Button */}
           <button
@@ -318,11 +448,11 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             }}
             aria-label="Mailbox"
             title="Mailbox"
-            className="lobby-icon-tile relative rounded-xl w-9 h-9 sm:w-11 sm:h-11 mobile-landscape:w-9 mobile-landscape:h-9 flex items-center justify-center hover:brightness-115 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="lobby-icon-tile relative rounded-md w-8 h-8 sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8 flex items-center justify-center hover:brightness-120 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
           >
-            <Mail className="w-4 h-4 sm:w-5 sm:h-5 mobile-landscape:w-4 mobile-landscape:h-4 text-slate-100 stroke-[2.2]" />
+            <Mail className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-slate-100 stroke-[2.2]" />
             {unreadMail > 0 && (
-              <span className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 border-2 border-[#090d1e] text-[10px] font-black text-white flex items-center justify-center shadow">
+              <span className="absolute -top-1.5 -right-1.5 min-w-[16px] h-[16px] px-1 rounded bg-rose-500 border-2 border-[#060916] text-[9px] font-black text-white flex items-center justify-center shadow">
                 {unreadMail}
               </span>
             )}
@@ -337,244 +467,198 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
             }}
             aria-label="Settings"
             title="Settings"
-            className="lobby-icon-tile rounded-xl w-9 h-9 sm:w-11 sm:h-11 mobile-landscape:w-9 mobile-landscape:h-9 flex items-center justify-center hover:brightness-115 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
+            className="lobby-icon-tile rounded-md w-8 h-8 sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8 flex items-center justify-center hover:brightness-120 transition cursor-pointer shrink-0 focus-visible:outline-2 focus-visible:outline-amber-300"
           >
-            <Settings className="w-4 h-4 sm:w-5 sm:h-5 mobile-landscape:w-4 mobile-landscape:h-4 text-slate-100 stroke-[2.2]" />
+            <Settings className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-slate-100 stroke-[2.2]" />
           </button>
         </div>
       </header>
 
       {/* ================================================================ */}
-      {/* CENTER STAGE: Right Action Panel (Left stage open for pedestal!) */}
+      {/* CENTER STAGE: Compact Pixel Mode Banners (Responsive All Sizes)  */}
       {/* ================================================================ */}
-      <main className="pointer-events-none relative z-20 flex-1 min-h-0 w-full max-w-[1400px] mx-auto safe-px py-1 sm:py-2 flex items-center justify-end">
-        {/* RIGHT STAGE: Clean Single-Purpose Action Deck (Zero Duplication) */}
+      <main className="pointer-events-none relative z-20 flex-1 min-h-0 w-full max-w-[1360px] mx-auto safe-px py-1.5 sm:py-2 flex items-end justify-center sm:items-center sm:justify-end mobile-landscape:items-center mobile-landscape:justify-end">
         <section
-          aria-label="Game Modes & Economy"
-          className="pointer-events-auto w-[48%] min-w-[270px] max-w-[480px] flex flex-col gap-2.5 sm:gap-3 mobile-landscape:gap-1.5"
+          aria-label="Game Modes"
+          className="pointer-events-auto w-full max-w-[310px] sm:w-[295px] md:w-[330px] mobile-landscape:w-[255px] flex flex-col gap-2 sm:gap-2.5 mobile-landscape:gap-2"
         >
-          {/* Row 1: Arena (Crimson) | Roulette (Purple) */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mobile-landscape:gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onNavigate('arena');
-              }}
-              className="group lobby-cmd-btn rounded-xl h-11 sm:h-14 mobile-landscape:h-10 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-110 transition"
-              style={{
-                background: 'linear-gradient(180deg, #e11d48 0%, #be123c 55%, #881337 100%)',
-              }}
-            >
-              <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <Swords className="w-4 h-4 sm:w-5 sm:h-5 text-amber-200 shrink-0 drop-shadow-[0_1.5px_0_rgba(15,23,42,0.85)]" />
-                <span className="text-left leading-tight min-w-0">
-                  <span className="block text-sm sm:text-base mobile-landscape:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(15,23,42,0.9)]">
-                    Arena
-                  </span>
-                  <span className="hidden sm:block mobile-landscape:hidden text-[10px] font-bold text-rose-100/85">
-                    Coming Soon
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-rose-100/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onNavigate('roulette');
-              }}
-              className="group lobby-cmd-btn relative rounded-xl h-11 sm:h-14 mobile-landscape:h-10 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-110 transition"
-              style={{
-                background: 'linear-gradient(180deg, #9333ea 0%, #7e22ce 55%, #581c87 100%)',
-              }}
-            >
-              <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <Compass className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0 drop-shadow-[0_1.5px_0_rgba(15,23,42,0.85)]" />
-                <span className="text-left leading-tight min-w-0">
-                  <span className="block text-sm sm:text-base mobile-landscape:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(15,23,42,0.9)]">
-                    Slime Gacha
-                  </span>
-                  <span className="hidden sm:block mobile-landscape:hidden text-[10px] font-bold text-purple-100/85">
-                    {profile.freeRouletteAvailable ? 'Free Spin Ready' : 'Unlock Guardians'}
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-purple-100/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-              {profile.freeRouletteAvailable && (
-                <span className="pointer-events-none absolute -top-2 right-2.5 px-1.5 py-0.5 rounded bg-gradient-to-b from-amber-300 to-amber-500 border border-[#451a03] text-[9px] font-black text-[#451a03] leading-none shadow">
-                  FREE
-                </span>
-              )}
-            </button>
-          </div>
-
-          {/* Row 2: Quests (Emerald) | Upgrade (Indigo) */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mobile-landscape:gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onNavigate('quests');
-              }}
-              className="group lobby-cmd-btn relative rounded-xl h-11 sm:h-14 mobile-landscape:h-10 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-110 transition"
-              style={{
-                background: 'linear-gradient(180deg, #22c55e 0%, #16a34a 55%, #15803d 100%)',
-              }}
-            >
-              <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <Gift className="w-4 h-4 sm:w-5 sm:h-5 text-amber-200 shrink-0 drop-shadow-[0_1.5px_0_rgba(15,23,42,0.85)]" />
-                <span className="text-left leading-tight min-w-0">
-                  <span className="block text-sm sm:text-base mobile-landscape:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(15,23,42,0.9)]">
-                    Quests
-                  </span>
-                  <span className="hidden sm:block mobile-landscape:hidden text-[10px] font-bold text-emerald-100/90 tabular-nums">
-                    {completedQuests}/{profile.quests.length} Completed
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-emerald-100/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-              {claimableQuests > 0 && (
-                <span className="pointer-events-none absolute -top-2 -right-1.5 min-w-[20px] h-[20px] px-1 rounded-full bg-rose-500 border-2 border-white text-[10px] font-black text-white flex items-center justify-center shadow">
-                  {claimableQuests}
-                </span>
-              )}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onNavigate('upgrade');
-              }}
-              className="group lobby-cmd-btn rounded-xl h-11 sm:h-14 mobile-landscape:h-10 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-110 transition"
-              style={{
-                background: 'linear-gradient(180deg, #3b4f7d 0%, #273659 55%, #1a243d 100%)',
-              }}
-            >
-              <span className="flex items-center gap-2 sm:gap-2.5 min-w-0">
-                <ArrowUpCircle className="w-4 h-4 sm:w-5 sm:h-5 text-amber-300 shrink-0 drop-shadow-[0_1.5px_0_rgba(15,23,42,0.85)]" />
-                <span className="text-left leading-tight min-w-0">
-                  <span className="block text-sm sm:text-base mobile-landscape:text-xs font-black text-white truncate drop-shadow-[0_1.5px_0_rgba(15,23,42,0.9)]">
-                    Upgrade
-                  </span>
-                  <span className="hidden sm:block mobile-landscape:hidden text-[10px] font-bold text-sky-100/85">
-                    Slimes &amp; Deck
-                  </span>
-                </span>
-              </span>
-              <ChevronRight className="w-4 h-4 text-sky-100/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
-          </div>
-
-          {/* Row 3: Primary Hero CTA — INFINITE DEFENSE */}
+          <div className="pixel-mode-heading"><span>CHOOSE YOUR ADVENTURE</span><small>THE KINGDOM NEEDS YOU</small></div>
+          {/* Banner 1: INFINITE (Primary Hero Banner) */}
           <button
             type="button"
             data-start="true"
             onClick={onStartBattle}
             disabled={profile.tickets < 1}
-            className={`lobby-infinite-cta rounded-xl w-full h-13 sm:h-16 mobile-landscape:h-11 px-3.5 sm:px-5 flex items-center justify-between gap-2 cursor-pointer transition-transform disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-white ${
+            className={`group lobby-infinite-cta rounded-lg h-12 sm:h-14 mobile-landscape:h-11 px-2 sm:px-3 flex items-center justify-between gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-white ${
               promoPressingStart
                 ? 'scale-95 translate-y-1 brightness-110 ring-4 ring-white/80'
-                : 'hover:brightness-105'
+                : 'hover:brightness-108'
             }`}
           >
-            <div className="flex items-center gap-2 sm:gap-3">
-              <InfinityIcon className="w-6 h-6 sm:w-8 sm:h-8 mobile-landscape:w-5 mobile-landscape:h-5 text-[#3b1704] stroke-[2.75] shrink-0" />
-              <span className="text-lg sm:text-2xl mobile-landscape:text-base font-black tracking-wide text-[#2f1503] whitespace-nowrap drop-shadow-[0_1px_0_rgba(255,255,255,0.55)]">
-                INFINITE PLAY
+            <div className="flex items-center gap-2 min-w-0">
+              {/* Crisp Pixel Bastion Socket */}
+              <span className="w-8 h-8 sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8 rounded-md bg-gradient-to-b from-[#293c74] to-[#111936] border-2 border-[#451a03] shadow-[inset_1px_1px_0_rgba(255,255,255,0.35),0_2px_0_#451a03] flex items-center justify-center shrink-0">
+                <InfinityIcon className="w-4.5 h-4.5 sm:w-5.5 sm:h-5.5 text-amber-300 stroke-[2.75]" />
+              </span>
+
+              <span className="text-sm sm:text-lg mobile-landscape:text-sm font-black tracking-wide text-[#2f1503] leading-none drop-shadow-[0_1px_0_rgba(255,255,255,0.65)] truncate">
+                INFINITE
               </span>
             </div>
 
-            <div className="flex items-center gap-2 px-2.5 py-1 sm:px-3 sm:py-1.5 mobile-landscape:py-0.5 rounded-lg bg-[#451a03]/90 border border-[#78350f] shadow-inner shrink-0">
-              <Crown className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-300 shrink-0" />
-              <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-amber-100 tabular-nums whitespace-nowrap">
-                Rd {profile.bestRound}
-              </span>
-              <span className="w-px h-3.5 bg-amber-500/35" />
-              <span className="inline-flex items-center gap-1 text-xs font-black text-amber-300 tabular-nums whitespace-nowrap">
-                <TicketIcon className="w-3.5 h-3.5" />
-                x1
-              </span>
+            <div className="flex items-center gap-1 shrink-0">
+              <div className="flex items-center gap-1 px-1.5 py-0.5 sm:px-2 sm:py-1 rounded bg-[#451a03]/92 border border-[#78350f] shadow-[inset_1px_1px_0_rgba(0,0,0,0.45)]">
+                <Crown className="w-3 h-3 text-amber-300 shrink-0" />
+                <span className="text-[10px] sm:text-[11px] font-black text-amber-100 tabular-nums whitespace-nowrap">
+                  Rd {profile.bestRound}
+                </span>
+                <span className="w-px h-2.5 bg-amber-500/35" />
+                <span className="inline-flex items-center gap-0.5 text-[10px] sm:text-[11px] font-black text-amber-300 tabular-nums">
+                  <TicketIcon className="w-3 h-3" />
+                  1
+                </span>
+              </div>
+              <ChevronRight className="w-3.5 h-3.5 text-[#451a03] group-hover:translate-x-0.5 transition-transform shrink-0" />
             </div>
           </button>
 
-          {/* Row 4: Economy Row — Shop | Exchange */}
-          <div className="grid grid-cols-2 gap-2 sm:gap-2.5 mobile-landscape:gap-1.5">
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onNavigate('shop');
-              }}
-              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
-              style={{
-                background: 'linear-gradient(180deg, #283354 0%, #1a223d 60%, #12182c 100%)',
-                borderColor: '#6b5626',
-              }}
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <ShoppingBag className="w-4 h-4 text-amber-300 shrink-0" />
-                <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white truncate">
-                  Shop
-                </span>
+          {/* Banner 2: SLIME GACHA (Secondary Mode Banner) */}
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('roulette');
+            }}
+            className="group lobby-cmd-btn rounded-lg h-12 sm:h-14 mobile-landscape:h-11 px-2 sm:px-3 flex items-center justify-between gap-2 cursor-pointer hover:brightness-112 focus-visible:outline-2 focus-visible:outline-amber-300"
+            style={{
+              background: 'linear-gradient(180deg, #9333ea 0%, #7e22ce 55%, #581c87 100%)',
+            }}
+          >
+            <div className="flex items-center gap-2 min-w-0">
+              {/* Crisp Pixel Gacha Socket (matches INFINITE socket geometry) */}
+              <span className="w-8 h-8 sm:w-10 sm:h-10 mobile-landscape:w-8 mobile-landscape:h-8 rounded-md bg-gradient-to-b from-[#452080] to-[#1e0c3d] border-2 border-[#2e1065] shadow-[inset_1px_1px_0_rgba(216,180,254,0.45),0_2px_0_#2e1065] flex items-center justify-center shrink-0">
+                <Compass className="w-4.5 h-4.5 sm:w-5.5 sm:h-5.5 text-amber-300 stroke-[2.5]" />
               </span>
-              <ChevronRight className="w-4 h-4 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
 
-            <button
-              type="button"
-              onClick={() => {
-                soundFx.playClick();
-                onNavigate('exchange');
-              }}
-              className="group lobby-cmd-btn rounded-xl h-10 sm:h-12 mobile-landscape:h-9 px-3 sm:px-4 flex items-center justify-between cursor-pointer hover:brightness-115 transition"
-              style={{
-                background: 'linear-gradient(180deg, #283354 0%, #1a223d 60%, #12182c 100%)',
-                borderColor: '#6b5626',
-              }}
-            >
-              <span className="flex items-center gap-2 min-w-0">
-                <ArrowLeftRight className="w-4 h-4 text-cyan-300 shrink-0" />
-                <span className="text-xs sm:text-sm mobile-landscape:text-xs font-black text-white truncate">
-                  Exchange
-                </span>
+              <span className="text-sm sm:text-lg mobile-landscape:text-sm font-black tracking-wide text-white leading-none drop-shadow-[0_1.5px_0_rgba(15,23,42,0.9)] truncate">
+                SLIME GACHA
               </span>
-              <ChevronRight className="w-4 h-4 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
-            </button>
-          </div>
+            </div>
+
+            <div className="flex items-center gap-1 shrink-0">
+              {profile.freeRouletteAvailable ? (
+                <span className="px-1.5 py-0.5 rounded bg-gradient-to-b from-amber-300 to-amber-500 border-2 border-[#451a03] text-[9px] sm:text-[10px] font-black text-[#451a03] shadow animate-pulse">
+                  FREE
+                </span>
+              ) : (
+                <span className="px-1.5 py-0.5 rounded bg-[#1e0b36]/90 border border-purple-300/35 text-[9px] sm:text-[10px] font-black text-purple-100 tabular-nums">
+                  {ownedCount}/{SLIME_CATALOG.length}
+                </span>
+              )}
+              <ChevronRight className="w-3.5 h-3.5 text-purple-100 group-hover:translate-x-0.5 transition-transform shrink-0" />
+            </div>
+          </button>
         </section>
       </main>
 
       {/* ================================================================ */}
-      {/* BOTTOM BAR: Single Clean Announcement Pill (No duplicate bottom-right dock!) */}
+      {/* BOTTOM DOCK: Upgrade Card (Left) | Pixel Gold Dock (Right)       */}
       {/* ================================================================ */}
-      <footer className="relative z-20 w-full max-w-[1400px] mx-auto safe-px pb-2 sm:pb-3.5 mobile-landscape:pb-1.5 flex items-center justify-between pointer-events-none">
+      <footer className="relative z-20 w-full max-w-[1360px] mx-auto safe-px pb-2 sm:pb-3 mobile-landscape:pb-1.5 flex flex-col-reverse sm:flex-row mobile-landscape:flex-row items-center sm:items-end justify-between gap-2">
+        {/* BOTTOM-LEFT: Slime Upgrade & Deck Card */}
         <button
           type="button"
           onClick={() => {
-            soundFx.playModalOpen();
-            onOpenModal('announcements');
+            soundFx.playClick();
+            onNavigate('upgrade');
           }}
-          className="group pointer-events-auto lobby-hud-panel rounded-xl px-3 py-1.5 sm:px-3.5 sm:py-2 mobile-landscape:py-1 flex items-center gap-2.5 text-left max-w-[290px] sm:max-w-[380px] hover:brightness-110 transition cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300"
+          className="group relative lobby-hud-panel rounded-md w-full max-w-[310px] sm:w-auto px-2 py-1 sm:px-2.5 sm:py-1.5 flex items-center justify-between sm:justify-start gap-2 border-2 border-amber-400/80 hover:brightness-115 active:translate-y-[2px] transition cursor-pointer focus-visible:outline-2 focus-visible:outline-amber-300 shrink-0"
         >
-          <Megaphone className="w-4 h-4 sm:w-5 sm:h-5 text-amber-400 shrink-0" />
-          <div className="min-w-0 flex-1 leading-tight">
-            <div className="text-[11px] sm:text-xs font-black text-white truncate">
-              {profile.tickets < 1
-                ? <TicketCountdownText profile={profile} externalNowMs={nowMs} prefix="Tickets regenerating (" suffix=")" />
-                : (latestNews?.title ?? 'Welcome to Slime Defense!')}
+          <div className="flex items-center gap-2">
+            <div className="flex items-center gap-1 shrink-0">
+              {(profile.equippedDeckIds ?? []).slice(0, 3).map((id) => {
+                const def = SLIME_MAP[id];
+                if (!def) return null;
+                return (
+                  <div
+                    key={id}
+                    className={`pixel-rarity-${def.rarity} w-6 h-6 sm:w-7 sm:h-7 rounded flex items-center justify-center`}
+                  >
+                    <SlimeSprite slime={def} size={18} staticMode />
+                  </div>
+                );
+              })}
             </div>
-            <div className="text-[9px] sm:text-[11px] mobile-landscape:hidden font-semibold text-slate-300 truncate">
-              {profile.tickets < 1
-                ? 'Complete Quests or visit Shop for extra tickets'
-                : 'Tap to read patch notes & events'}
+            <div className="text-left leading-tight flex items-center gap-1.5">
+              <span className="text-[11px] sm:text-xs font-black text-amber-300 tracking-wide whitespace-nowrap">
+                SLIME UPGRADE
+              </span>
+              {readyUpgrades > 0 && (
+                <span className="px-1.5 py-0.5 rounded bg-emerald-500 border border-[#060916] text-[8px] font-black text-slate-950 leading-none">
+                  {readyUpgrades} READY
+                </span>
+              )}
             </div>
           </div>
-          <ChevronRight className="w-3.5 h-3.5 text-slate-400 group-hover:translate-x-0.5 transition-transform shrink-0" />
+          <ChevronRight className="w-3.5 h-3.5 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
         </button>
+
+        {/* BOTTOM-RIGHT: Crisp Pixel Gold Dock (Quests | Shop | Exchange) */}
+        <nav
+          aria-label="Economy & Progression"
+          className="pixel-dock-gold rounded-md w-full max-w-[310px] sm:w-auto flex items-center justify-around sm:justify-center gap-1 px-2 sm:px-3 py-1"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('quests');
+            }}
+            className="pixel-dock-gold-item relative flex flex-col items-center justify-center min-w-[54px] sm:min-w-[64px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <Gift className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
+            <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
+              QUESTS
+            </span>
+            {claimableQuests > 0 && (
+              <span className="absolute -top-1.5 right-0.5 min-w-[15px] h-[15px] px-1 rounded bg-rose-500 border-2 border-[#451a03] text-[8px] font-black text-white flex items-center justify-center shadow">
+                {claimableQuests}
+              </span>
+            )}
+          </button>
+
+          <span aria-hidden="true" className="w-[2px] h-6 bg-[#6b3c0d]/45" />
+
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('shop');
+            }}
+            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[54px] sm:min-w-[64px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <ShoppingBag className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
+            <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
+              SHOP
+            </span>
+          </button>
+
+          <span aria-hidden="true" className="w-[2px] h-6 bg-[#6b3c0d]/45" />
+
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('exchange');
+            }}
+            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[54px] sm:min-w-[64px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <ArrowLeftRight className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
+            <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
+              EXCHANGE
+            </span>
+          </button>
+        </nav>
       </footer>
     </div>
   );

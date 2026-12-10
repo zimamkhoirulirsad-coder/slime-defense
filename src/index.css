@@ -5,7 +5,8 @@
 @layer base {
   :root {
     --font-display: 'Pixelify Sans', system-ui, sans-serif;
-    --font-body: 'Nunito', system-ui, sans-serif;
+    --font-body: 'Pixelify Sans', system-ui, sans-serif;
+    --font-sans: 'Pixelify Sans', system-ui, sans-serif;
   }
 
   body {
@@ -67,9 +68,7 @@
 }
 
 button[data-grid-row] {
-  box-shadow:
-    inset 2px 2px 0 rgba(255, 255, 255, 0.2),
-    inset -2px -2px 0 rgba(8, 4, 22, 0.78);
+  box-shadow: none;
 }
 
 /* Crisp pixel-art bevel buttons (same colors & palette, stepped pixel highlights) */
@@ -597,7 +596,7 @@ button[data-grid-row] {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom, 0px));
 }
 
-/* Aspect-locked 1.65:1 Battle Arena container (guarantees equal 4-sided monster lanes & zero clipping) */
+/* Aspect-locked 1.5:1 Battle Arena container (matches 1020x680 battle_map.png) */
 .arena-stage-wrap {
   width: 100%;
   display: flex;
@@ -606,7 +605,7 @@ button[data-grid-row] {
 }
 .arena-aspect-box {
   width: 100%;
-  aspect-ratio: 1.65 / 1;
+  aspect-ratio: 1.5 / 1;
 }
 @media (orientation: landscape) and (max-height: 600px) {
   .arena-stage-wrap:not([data-compact="true"]) {
@@ -615,9 +614,9 @@ button[data-grid-row] {
     container-type: size;
   }
   .arena-stage-wrap:not([data-compact="true"]) > .arena-aspect-box {
-    width: min(100cqw, calc(100cqh * 1.65));
+    width: min(100cqw, calc(100cqh * 1.5));
     height: auto;
-    aspect-ratio: 1.65 / 1;
+    aspect-ratio: 1.5 / 1;
   }
 }
 
@@ -705,68 +704,92 @@ button[data-grid-row] {
     0 0 14px rgba(250, 204, 21, 0.28);
 }
 
-/* Reference 16:9 Pixel-Art Lobby HUD Kit */
+/* Reference 16:9 Pixel-Art Lobby HUD Kit (Crisp 16-bit stepped bevels) */
 .lobby-hud-panel {
-  background: linear-gradient(180deg, rgba(26, 37, 72, 0.92) 0%, rgba(14, 20, 44, 0.95) 100%);
-  border: 2px solid #090d1e;
-  backdrop-filter: blur(6px);
+  background: linear-gradient(180deg, #253366 0%, #141d3f 55%, #0d132b 100%);
+  border: 2px solid #060916;
   box-shadow:
-    inset 0 1.5px 0 rgba(148, 174, 240, 0.32),
-    inset 0 -2px 0 rgba(6, 9, 22, 0.85),
-    0 4px 10px rgba(4, 7, 18, 0.55);
+    inset 2px 2px 0 rgba(165, 192, 255, 0.34),
+    inset -2px -2px 0 rgba(5, 8, 20, 0.9),
+    0 3px 0 #050814;
 }
 
 .lobby-icon-tile {
-  background: linear-gradient(180deg, rgba(44, 59, 104, 0.94) 0%, rgba(21, 30, 60, 0.96) 100%);
-  border: 2px solid #090d1e;
+  background: linear-gradient(180deg, #334680 0%, #1d2952 55%, #131b38 100%);
+  border: 2px solid #060916;
   box-shadow:
-    inset 0 1.5px 0 rgba(165, 188, 248, 0.36),
-    inset 0 -2px 0 rgba(7, 10, 24, 0.85),
-    0 3px 0 rgba(5, 8, 20, 0.8);
+    inset 2px 2px 0 rgba(186, 208, 255, 0.38),
+    inset -2px -2px 0 rgba(5, 8, 20, 0.9),
+    0 3px 0 #050814;
+  transition: transform 75ms ease, filter 120ms ease, box-shadow 75ms ease;
 }
 .lobby-icon-tile:active:not(:disabled) {
   transform: translateY(2px);
   box-shadow:
-    inset 0 1px 0 rgba(148, 174, 240, 0.25),
-    0 1px 0 rgba(5, 8, 20, 0.78);
+    inset 1px 1px 0 rgba(148, 174, 240, 0.25),
+    0 1px 0 #050814;
 }
 
 .lobby-resource-pill {
-  background: linear-gradient(180deg, rgba(20, 29, 60, 0.94) 0%, rgba(11, 17, 37, 0.96) 100%);
-  border: 2px solid #090d1e;
-  backdrop-filter: blur(4px);
+  background: linear-gradient(180deg, #1b2852 0%, #101836 58%, #0a1026 100%);
+  border: 2px solid #060916;
   box-shadow:
-    inset 0 1.5px 0 rgba(129, 155, 224, 0.26),
-    inset 0 -2px 0 rgba(5, 8, 20, 0.85),
-    0 3px 0 rgba(5, 8, 20, 0.72);
+    inset 2px 2px 0 rgba(148, 176, 244, 0.28),
+    inset -2px -2px 0 rgba(4, 7, 18, 0.92),
+    0 3px 0 #050814;
+  transition: transform 75ms ease, filter 120ms ease, box-shadow 75ms ease;
+}
+.lobby-resource-pill:active:not(:disabled) {
+  transform: translateY(2px);
+  box-shadow:
+    inset 1px 1px 0 rgba(148, 176, 244, 0.2),
+    0 1px 0 #050814;
 }
 
 .lobby-cmd-btn {
-  border: 2px solid #090d1e;
+  border: 2px solid #060916;
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.28),
-    inset 0 -3px 0 rgba(7, 10, 24, 0.45),
-    0 4px 0 rgba(6, 9, 22, 0.85);
+    inset 2px 2px 0 rgba(255, 255, 255, 0.34),
+    inset -2px -3px 0 rgba(6, 9, 22, 0.52),
+    0 4px 0 #050814;
+  transition: transform 75ms ease, filter 120ms ease, box-shadow 75ms ease;
 }
 .lobby-cmd-btn:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(3px);
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.2),
-    0 1px 0 rgba(6, 9, 22, 0.85);
+    inset 1px 1px 0 rgba(255, 255, 255, 0.22),
+    0 1px 0 #050814;
 }
 
 .lobby-infinite-cta {
-  background: linear-gradient(180deg, #ffe566 0%, #facc15 48%, #f59e0b 100%);
+  background: linear-gradient(180deg, #fef08a 0%, #fde047 18%, #facc15 55%, #eab308 88%, #ca8a04 100%);
   border: 2px solid #451a03;
   box-shadow:
-    inset 0 3px 0 rgba(255, 253, 224, 0.9),
-    inset 0 -3px 0 rgba(180, 83, 9, 0.72),
+    inset 2px 2px 0 rgba(255, 254, 240, 0.92),
+    inset -2px -3px 0 rgba(161, 98, 7, 0.78),
     0 4px 0 #451a03,
-    0 6px 20px rgba(250, 204, 21, 0.35);
+    0 6px 0 rgba(5, 8, 20, 0.72);
+  transition: transform 75ms ease, filter 120ms ease, box-shadow 75ms ease;
 }
 .lobby-infinite-cta:active:not(:disabled) {
-  transform: translateY(2px);
+  transform: translateY(3px);
   box-shadow:
-    inset 0 2px 0 rgba(255, 252, 220, 0.65),
+    inset 1px 1px 0 rgba(255, 252, 220, 0.65),
     0 1px 0 #451a03;
+}
+
+.pixel-dock-gold {
+  background: linear-gradient(180deg, #f8df9d 0%, #e5b25c 50%, #bd7d2b 100%);
+  border: 2px solid #451a03;
+  box-shadow:
+    inset 2px 2px 0 rgba(255, 251, 224, 0.85),
+    inset -2px -3px 0 rgba(120, 53, 15, 0.72),
+    0 4px 0 #050814;
+}
+
+.pixel-dock-gold-item {
+  transition: transform 75ms ease, background-color 120ms ease;
+}
+.pixel-dock-gold-item:active:not(:disabled) {
+  transform: translateY(2px);
 }

@@ -21,7 +21,7 @@ import {
   VolumeX,
   Wallet,
   X,
-} from 'lucide-react';
+} from './PixelIcons';
 import { apiClaimGuildSupply, apiUpgradeSlime } from '../game/apiClient';
 import {
   INITIAL_ANNOUNCEMENTS,
@@ -491,9 +491,9 @@ export const ProfileScreen: React.FC<{
               </div>
             </div>
             <div className="rounded-2xl bg-slate-950/75 border border-purple-400/30 p-3.5">
-              <div className="text-xs font-bold text-slate-400">Ready Orichalcum</div>
+              <div className="text-xs font-bold text-slate-400">Ready Crystal</div>
               <div className="font-display text-xl font-bold text-purple-200 mt-0.5">
-                {profile.orichalcumReady.toLocaleString()} Ori
+                {profile.orichalcumReady.toLocaleString()} Crystal
               </div>
               <div className="text-[11px] font-bold text-slate-400 mt-0.5">
                 Total WD: ${profile.usdBalance.toFixed(2)} USD
@@ -709,6 +709,11 @@ export const SlimeUpgradeScreen: React.FC<{
 
       <main className="max-w-5xl mx-auto safe-px pt-3.5 sm:pt-5 space-y-4">
         <FloatingToast message={upgradeNotice} onClose={() => setUpgradeNotice(null)} />
+
+        <div className="pixel-inset px-3 py-2 text-[11px] text-slate-300">
+          Gacha Guardians join your <strong className="text-amber-300">Infinity Mode</strong> summon pool with their{' '}
+          <strong className="text-white">base stats only</strong> — slime upgrades do not apply in Infinity Mode.
+        </div>
 
         {/* Filter Tabs */}
         <div className="flex flex-wrap items-center gap-2">

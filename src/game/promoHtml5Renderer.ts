@@ -1,4 +1,4 @@
-import lobbyMobileBgUrl from '../assets/images/lobby_pixel_bg_mobile_1795535416836.jpg';
+﻿import lobbyMobileBgUrl from '../assets/images/lobby_pixel_bg_mobile_1795535416836.jpg';
 import colosseumBgUrl from '../assets/images/arena_colosseum_bg_1795263335438.jpg';
 import {
   BATTLE_UPGRADE_MAX_LEVEL,
@@ -527,7 +527,7 @@ export function drawParticles(ctx: CanvasRenderingContext2D, particles: PromoPar
     if (p.kind === 'ori') {
       drawOrichalcumCrystal(ctx, p.x, p.y, p.size * 1.9);
     } else if (p.kind === 'dollar') {
-      ctx.font = `900 ${Math.round(p.size * 1.7)}px Nunito, system-ui, sans-serif`;
+      ctx.font = `900 ${Math.round(p.size * 1.7)}px 'Pixelify Sans', sans-serif`;
       ctx.textAlign = 'center';
       ctx.strokeStyle = '#064e3b';
       ctx.lineWidth = 3.5;
@@ -669,7 +669,7 @@ function renderLobbyIntro(
   const pillY = 48;
   drawGlossButton(ctx, 24, pillY, pillW, 42, 'yellow');
   ctx.fillStyle = '#451a03';
-  ctx.font = "900 17px Nunito, system-ui, sans-serif";
+  ctx.font = "900 17px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText('5/5 FULL', 24 + pillW * 0.56, pillY + 27);
 
@@ -722,7 +722,7 @@ function renderLobbyIntro(
 
   ctx.save();
   ctx.fillStyle = '#451a03';
-  ctx.font = "900 32px Nunito, system-ui, sans-serif";
+  ctx.font = "900 32px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText('INFINITE', ctaX + 126, ctaY + 48 + (pressing ? 3 : 0));
 
@@ -731,7 +731,7 @@ function renderLobbyIntro(
   ctx.roundRect(ctaX + 216, ctaY + 20 + (pressing ? 3 : 0), 86, 34, 17);
   ctx.fill();
   ctx.fillStyle = '#fde047';
-  ctx.font = "900 18px Nunito, system-ui, sans-serif";
+  ctx.font = "900 18px 'Pixelify Sans', sans-serif";
   ctx.fillText('x1', ctaX + 259, ctaY + 43 + (pressing ? 3 : 0));
   ctx.restore();
 
@@ -745,7 +745,7 @@ function renderLobbyIntro(
     const bx = 30 + idx * 246;
     drawPixelPanel(ctx, bx, 858, 234, 54, 'rgba(15, 23, 42, 0.72)', n.col, 12, 0);
     ctx.fillStyle = '#ffffff';
-    ctx.font = "900 15px Nunito, system-ui, sans-serif";
+    ctx.font = "900 15px 'Pixelify Sans', sans-serif";
     ctx.textAlign = 'center';
     ctx.fillText(n.label, bx + 117, 891);
   });
@@ -800,23 +800,23 @@ function renderBattleShowcase(
   waveGrad.addColorStop(1, isBossRound ? '#b45309' : '#7e22ce');
   drawPixelPanel(ctx, 12, 8, 222, 38, waveGrad, isBossRound ? '#fcd34d' : 'rgba(165, 180, 252, 0.45)', 10, 0);
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 14px Nunito, system-ui, sans-serif";
+  ctx.font = "900 14px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText(`ROUND ${round}${isBossRound ? ' BOSS' : ''}`, 22, 24);
   ctx.fillStyle = 'rgba(224, 231, 255, 0.9)';
-  ctx.font = "800 10px Nunito, system-ui, sans-serif";
+  ctx.font = "800 10px 'Pixelify Sans', sans-serif";
   ctx.fillText(`${remainingTotal} Left · ${isBossRound ? 'Boss Wave' : `Boss Rd ${Math.ceil(round / 10) * 10}`}`, 22, 38);
 
   drawPixelPanel(ctx, 174, 13, 52, 28, 'rgba(2, 6, 23, 0.72)', 'transparent', 8, 0);
   ctx.fillStyle = '#fde047';
-  ctx.font = "900 13px Nunito, system-ui, sans-serif";
+  ctx.font = "900 13px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText(`0:${String(timerSec).padStart(2, '0')}`, 200, 32);
 
   drawPixelPanel(ctx, 242, 10, 68, 34, 'rgba(15, 23, 42, 0.9)', 'rgba(251, 113, 133, 0.4)', 9, 0);
   drawHeartIcon(ctx, 260, 27, 15);
   ctx.fillStyle = '#fecdd3';
-  ctx.font = "900 13px Nunito, system-ui, sans-serif";
+  ctx.font = "900 13px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText(`x${battle?.hearts ?? 10}`, 274, 32);
 
@@ -829,7 +829,7 @@ function renderBattleShowcase(
   drawPixelPanel(ctx, 200, 50, 96, 34, 'rgba(15, 23, 42, 0.9)', 'rgba(192, 132, 252, 0.45)', 9, 0);
   drawOrichalcumCrystal(ctx, 218, 67, 16);
   ctx.fillStyle = '#f3e8ff';
-  ctx.font = "900 13px Nunito, system-ui, sans-serif";
+  ctx.font = "900 13px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText((battle?.orichalcumEarned ?? 0).toLocaleString(), 234, 72);
 
@@ -842,7 +842,7 @@ function renderBattleShowcase(
   drawGlossButton(ctx, 418, 50, 54, 34, spd === 2 ? 'yellow' : 'emerald');
   ctx.fillStyle = spd === 2 ? '#451a03' : '#ffffff';
   ctx.textAlign = 'center';
-  ctx.font = "900 13px Nunito, system-ui, sans-serif";
+  ctx.font = "900 13px 'Pixelify Sans', sans-serif";
   ctx.fillText(`x${spd}`, 445, 72);
 
   drawPixelPanel(ctx, 480, 50, 44, 34, '#4f46e5', 'rgba(199, 210, 254, 0.45)', 9, 0);
@@ -871,7 +871,7 @@ function renderBattleShowcase(
 
   ctx.save();
   ctx.fillStyle = 'rgba(199, 210, 254, 0.55)';
-  ctx.font = "900 12px Nunito, system-ui, sans-serif";
+  ctx.font = "900 12px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText('›  ›  ›', w * 0.5, arenaY + 16);
   ctx.fillText('‹  ‹  ‹', w * 0.5, arenaY + arenaH - 6);
@@ -979,7 +979,7 @@ function renderBattleShowcase(
       ctx.fill();
       ctx.stroke();
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 9px Nunito, system-ui, sans-serif";
+      ctx.font = "900 9px 'Pixelify Sans', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText(`${gs.stackCount}/3`, bx, by + 3);
       ctx.restore();
@@ -1104,7 +1104,7 @@ function renderBattleShowcase(
     const rp = toArenaPx(bub.x, bub.y);
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.font = "900 12px Nunito, system-ui, sans-serif";
+    ctx.font = "900 12px 'Pixelify Sans', sans-serif";
     ctx.strokeStyle = '#0f172a';
     ctx.lineWidth = 3.2;
     ctx.strokeText(bub.text, clamp01(rp.x / w) * w, Math.max(arenaY + 20, rp.y));
@@ -1118,7 +1118,7 @@ function renderBattleShowcase(
   const summonPress = Boolean(director?.pointerTarget.kind === 'battle-summon' && director.pressing);
   drawGlossButton(ctx, 12, barY, 332, 54, 'blue', summonPress);
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 19px Nunito, system-ui, sans-serif";
+  ctx.font = "900 19px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText('SUMMON', 124, barY + 34 + (summonPress ? 3 : 0));
 
@@ -1128,12 +1128,12 @@ function renderBattleShowcase(
   ctx.fill();
   drawCoinIcon(ctx, 212, barY + 27 + (summonPress ? 3 : 0), 8);
   ctx.fillStyle = '#fde047';
-  ctx.font = "900 15px Nunito, system-ui, sans-serif";
+  ctx.font = "900 15px 'Pixelify Sans', sans-serif";
   ctx.fillText('100', 244, barY + 33 + (summonPress ? 3 : 0));
 
   drawGlossButton(ctx, 354, barY, 174, 54, 'rose');
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 14px Nunito, system-ui, sans-serif";
+  ctx.font = "900 14px 'Pixelify Sans', sans-serif";
   ctx.fillText('SELL (DRAG)', 441, barY + 32);
 
   // === BOTTOM 3-TAB DOCK: Guardian | Forge | Mine (x/5) ===
@@ -1161,7 +1161,7 @@ function renderBattleShowcase(
       0,
     );
     ctx.fillStyle = active ? '#ffffff' : 'rgba(199, 210, 254, 0.75)';
-    ctx.font = "900 13px Nunito, system-ui, sans-serif";
+    ctx.font = "900 13px 'Pixelify Sans', sans-serif";
     ctx.textAlign = 'center';
     ctx.fillText(tb.label, tx + (tabW - 6) * 0.5, tabY + 23);
   });
@@ -1173,12 +1173,12 @@ function renderBattleShowcase(
 
   if (mobileTab === 'forge') {
     ctx.fillStyle = '#fde047';
-    ctx.font = "900 16px Nunito, system-ui, sans-serif";
+    ctx.font = "900 16px 'Pixelify Sans', sans-serif";
     ctx.textAlign = 'left';
     ctx.fillText('Citadel Forge', 28, cardY + 32);
     ctx.fillStyle = '#c7d2fe';
     ctx.textAlign = 'right';
-    ctx.font = "900 12px Nunito, system-ui, sans-serif";
+    ctx.font = "900 12px 'Pixelify Sans', sans-serif";
     ctx.fillText(`Max Lv.${BATTLE_UPGRADE_MAX_LEVEL}`, w - 28, cardY + 32);
 
     const ups = [
@@ -1190,11 +1190,11 @@ function renderBattleShowcase(
       const ux = 24 + idx * 166;
       drawPixelPanel(ctx, ux, cardY + 52, 158, 224, up.bg, up.br, 10, 0);
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 15px Nunito, system-ui, sans-serif";
+      ctx.font = "900 15px 'Pixelify Sans', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText(up.label, ux + 79, cardY + 128);
       ctx.fillStyle = '#6ee7b7';
-      ctx.font = "900 14px Nunito, system-ui, sans-serif";
+      ctx.font = "900 14px 'Pixelify Sans', sans-serif";
       ctx.fillText(`Lv.${getBattleUpgradePurchasedLevel(up.lv)}`, ux + 79, cardY + 168);
       ctx.fillStyle = '#fde047';
       const cost = getBattleUpgradeCost(up.lv);
@@ -1202,7 +1202,7 @@ function renderBattleShowcase(
     });
   } else if (mobileTab === 'mine') {
     ctx.fillStyle = '#e0e7ff';
-    ctx.font = "900 16px Nunito, system-ui, sans-serif";
+    ctx.font = "900 16px 'Pixelify Sans', sans-serif";
     ctx.textAlign = 'left';
     ctx.fillText('Crystal Gold Mine', 28, cardY + 32);
 
@@ -1223,7 +1223,7 @@ function renderBattleShowcase(
       );
       if (!slot.unlocked) {
         ctx.fillStyle = '#fde68a';
-        ctx.font = "900 13px Nunito, system-ui, sans-serif";
+        ctx.font = "900 13px 'Pixelify Sans', sans-serif";
         ctx.textAlign = 'center';
         ctx.fillText(`${slot.unlockCost}G`, bx + bayW * 0.5, bayY + 86);
       } else if (slot.assignedSlimeId) {
@@ -1245,7 +1245,7 @@ function renderBattleShowcase(
         ctx.fillRect(bx + 11, bayY + 123, (bayW - 22) * clamp01(slot.progress), 8);
       } else {
         ctx.fillStyle = '#c7d2fe';
-        ctx.font = "800 12px Nunito, system-ui, sans-serif";
+        ctx.font = "800 12px 'Pixelify Sans', sans-serif";
         ctx.textAlign = 'center';
         ctx.fillText('+Mine', bx + bayW * 0.5, bayY + 80);
       }
@@ -1253,7 +1253,7 @@ function renderBattleShowcase(
   } else {
     // Selected Guardian Inspector Card matching BattleScreen.tsx!
     ctx.fillStyle = '#a5b4fc';
-    ctx.font = "900 12px Nunito, system-ui, sans-serif";
+    ctx.font = "900 12px 'Pixelify Sans', sans-serif";
     ctx.textAlign = 'left';
     ctx.fillText('SELECTED GUARDIAN', 28, cardY + 28);
 
@@ -1275,11 +1275,11 @@ function renderBattleShowcase(
       });
 
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 20px Nunito, system-ui, sans-serif";
+      ctx.font = "900 20px 'Pixelify Sans', sans-serif";
       ctx.textAlign = 'left';
       ctx.fillText(selDef.name, 118, cardY + 74);
       ctx.fillStyle = '#fde047';
-      ctx.font = "800 14px Nunito, system-ui, sans-serif";
+      ctx.font = "800 14px 'Pixelify Sans', sans-serif";
       ctx.fillText(`${selDef.element} · ${sel.starLevel}★ Tier`, 118, cardY + 100);
 
       drawPixelPanel(ctx, 28, cardY + 136, w - 56, 72, '#140b2e', 'rgba(99, 102, 241, 0.25)', 10, 0);
@@ -1292,18 +1292,18 @@ function renderBattleShowcase(
       cols.forEach((st, idx) => {
         const sx = 28 + ((w - 56) / 4) * (idx + 0.5);
         ctx.fillStyle = '#a5b4fc';
-        ctx.font = "800 11px Nunito, system-ui, sans-serif";
+        ctx.font = "800 11px 'Pixelify Sans', sans-serif";
         ctx.textAlign = 'center';
         ctx.fillText(st.k, sx, cardY + 158);
         ctx.fillStyle = st.c;
-        ctx.font = "900 18px Nunito, system-ui, sans-serif";
+        ctx.font = "900 18px 'Pixelify Sans', sans-serif";
         ctx.fillText(st.v, sx, cardY + 188);
       });
 
       const fx = getEffectiveSlimeEffect(selDef, sel.starLevel);
       drawPixelPanel(ctx, 28, cardY + 222, w - 56, 56, '#140b2e', 'rgba(251, 113, 133, 0.4)', 10, 0);
       ctx.fillStyle = '#fde047';
-      ctx.font = "900 13px Nunito, system-ui, sans-serif";
+      ctx.font = "900 13px 'Pixelify Sans', sans-serif";
       ctx.textAlign = 'left';
       ctx.fillText(
         sel.starLevel >= 5
@@ -1358,7 +1358,7 @@ function renderP2EVaultShowcase(
   // Header matching SubScreenHeader
   drawPixelPanel(ctx, 0, 0, w, 64, 'rgba(2, 6, 23, 0.85)', 'rgba(168, 85, 247, 0.35)', 0, 0);
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 18px Nunito, system-ui, sans-serif";
+  ctx.font = "900 18px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText('Operator Exchange', 24, 39);
 
@@ -1372,51 +1372,51 @@ function renderP2EVaultShowcase(
     const cx = 14 + idx * (cw + 10);
     drawPixelPanel(ctx, cx, 84, cw, 110, 'rgba(30, 41, 59, 0.9)', cd.col, 14, 4);
     ctx.fillStyle = cd.col;
-    ctx.font = "900 11px Nunito, system-ui, sans-serif";
+    ctx.font = "900 11px 'Pixelify Sans', sans-serif";
     ctx.textAlign = 'left';
     ctx.fillText(cd.label, cx + 14, 110);
     ctx.fillStyle = '#ffffff';
-    ctx.font = "900 26px Nunito, system-ui, sans-serif";
+    ctx.font = "900 26px 'Pixelify Sans', sans-serif";
     ctx.fillText(cd.val, cx + 14, 152);
   });
 
   // Direct Income & Earner Pass Card
   drawPixelPanel(ctx, 14, 214, w - 28, 165, 'rgba(30, 41, 59, 0.9)', '#475569', 16, 4);
   ctx.fillStyle = '#38bdf8';
-  ctx.font = "900 12px Nunito, system-ui, sans-serif";
+  ctx.font = "900 12px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText('DIRECT ORICHALCUM INCOME', 30, 244);
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 18px Nunito, system-ui, sans-serif";
+  ctx.font = "900 18px 'Pixelify Sans', sans-serif";
   ctx.fillText('Instant Exchange Ready — No Vault Lock', 30, 274);
 
   drawGlossButton(ctx, 30, 298, 200, 38, hasPass ? 'emerald' : 'rose');
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 13px Nunito, system-ui, sans-serif";
+  ctx.font = "900 13px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText(hasPass ? 'SlimePass: ACTIVE' : 'Unlock SlimePass ($1)', 130, 322);
 
   // Unified Direct Withdraw Card
   drawPixelPanel(ctx, 14, 400, w - 28, 224, 'rgba(30, 41, 59, 0.9)', 'rgba(192, 132, 252, 0.45)', 16, 4);
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 18px Nunito, system-ui, sans-serif";
+  ctx.font = "900 18px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText('Withdraw ORI to USD', 30, 434);
   ctx.fillStyle = '#34d399';
   ctx.textAlign = 'right';
-  ctx.font = "800 12px Nunito, system-ui, sans-serif";
+  ctx.font = "800 12px 'Pixelify Sans', sans-serif";
   ctx.fillText(`${ORI_PER_USD.toLocaleString()} Ori = $1 · 5% Fee`, w - 30, 434);
 
   drawPixelPanel(ctx, 30, 464, w - 60, 48, '#020617', '#475569', 10, 0);
   ctx.fillStyle = '#ffffff';
   ctx.textAlign = 'left';
-  ctx.font = "900 18px Nunito, system-ui, sans-serif";
+  ctx.font = "900 18px 'Pixelify Sans', sans-serif";
   ctx.fillText(String(MIN_EXCHANGE_ORI), 46, 495);
 
   const pressEx = director?.pointerTarget.kind === 'exchange-submit' && director.pressing;
   drawGlossButton(ctx, 30, 540, w - 60, 56, 'emerald', pressEx);
   ctx.fillStyle = '#ffffff';
-  ctx.font = "900 17px Nunito, system-ui, sans-serif";
+  ctx.font = "900 17px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText(hasPass ? 'Withdraw $4.75 USD (Friday)' : 'Locked — Buy $1 SlimePass', w * 0.5, 574 + (pressEx ? 3 : 0));
 
@@ -1460,11 +1460,11 @@ function renderHeroEndCard(
   drawPixelPanel(ctx, (w - 248) * 0.5, 224, 248, 56, 'rgba(6, 78, 59, 0.88)', '#6ee7b7', 8, 4);
   drawOrichalcumCrystal(ctx, w * 0.5 - 78, 252, 26);
   ctx.fillStyle = '#a7f3d0';
-  ctx.font = "900 22px Nunito, system-ui, sans-serif";
+  ctx.font = "900 22px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText('⇄', w * 0.5 - 38, 260);
   ctx.fillStyle = '#6ee7b7';
-  ctx.font = "900 32px Nunito, system-ui, sans-serif";
+  ctx.font = "900 32px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'left';
   ctx.fillText('$50.00', w * 0.5 - 14, 263);
 

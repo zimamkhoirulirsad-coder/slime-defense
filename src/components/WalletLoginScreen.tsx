@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { Loader2, Wallet } from 'lucide-react';
+import { Loader2, Wallet } from './PixelIcons';
 import lobbyBgUrl from '../assets/images/lobby_background.png';
 import { STARTER_SLIME_IDS } from '../game/economy';
 import { SLIME_MAP } from '../game/slimeCatalog';
@@ -88,7 +88,7 @@ export const WalletLoginScreen: React.FC<{
   };
 
   return (
-    <div className="relative min-h-[100dvh] w-full bg-[#090e2b] text-white flex flex-col items-center justify-center p-4 mobile-landscape:p-3 overflow-y-auto overflow-x-hidden">
+    <div className="pixel-login relative min-h-[100dvh] w-full bg-[#090e2b] text-white flex flex-col items-center justify-center p-4 mobile-landscape:p-3 overflow-y-auto overflow-x-hidden">
       {/* Full-bleed Pixel Castle Backdrop */}
       <div
         aria-hidden="true"
@@ -100,15 +100,13 @@ export const WalletLoginScreen: React.FC<{
         className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#060a1e]/30 via-[#060a1e]/20 to-[#060a1e]/75"
       />
 
-      <main className="relative z-10 w-full max-w-md flex flex-col items-center text-center">
+      <div className="pixel-login-top" aria-hidden="true"><span>SLIME DEFENSE</span><span>THE GUARDIAN CHRONICLES</span></div>
+      <main className="pixel-login-layout relative z-10 w-full flex items-center text-center">
+        <div className="pixel-login-hero">
+        <span className="pixel-eyebrow">A TINY WORLD. A GRAND ADVENTURE.</span>
         {/* Crisp Game Logo */}
-        <img
-          src="/assets/logo.png"
-          alt="Slime Defense"
-          draggable={false}
-          className="w-[min(74vw,320px)] mobile-landscape:w-[min(36vw,250px)] h-auto object-contain drop-shadow-[0_6px_0_rgba(6,10,30,0.92)]"
-          style={{ imageRendering: 'pixelated' }}
-        />
+        <h1 className="pixel-wordmark"><span>SLIME</span><span>DEFENSE</span></h1>
+        <p className="pixel-login-tagline">Small heroes. Endless possibilities.</p>
 
         {/* Slimes standing directly in the scene (no box) */}
         <div className="mt-1 mobile-landscape:mt-0.5 flex items-end justify-center gap-3 sm:gap-4">
@@ -126,12 +124,17 @@ export const WalletLoginScreen: React.FC<{
             </div>
           ))}
         </div>
+        </div>
 
         {/* Clean Title-Screen Actions */}
         <section
           aria-label="Web3 Wallet Login"
-          className="mt-4 mobile-landscape:mt-3 w-full max-w-[320px] space-y-2.5"
+          className="pixel-login-card pixel-panel w-full space-y-3"
         >
+          <span className="pixel-eyebrow">YOUR ADVENTURE AWAITS</span>
+          <h2 className="text-2xl font-bold text-amber-100">Welcome, Guardian!</h2>
+          <p className="text-sm text-slate-300 leading-relaxed">Gather your slimes. Defend your kingdom.<br />Connect your wallet to enter the world.</p>
+          <div className="pixel-login-divider" aria-hidden="true">◆</div>
           <FloatingToast message={errorMsg} tone="error" onClose={() => setErrorMsg(null)} />
 
           {stage && (
@@ -207,8 +210,10 @@ export const WalletLoginScreen: React.FC<{
               )}
             </div>
           )}
+          <p className="text-xs text-slate-400 pt-2">Your wallet is your adventurer ID.</p>
         </section>
       </main>
+      <footer className="pixel-login-footer"><span>COLLECT · MERGE · DEFEND</span><span>WELCOME TO THE KINGDOM</span></footer>
     </div>
   );
 };

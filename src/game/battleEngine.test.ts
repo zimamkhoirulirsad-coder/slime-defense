@@ -525,8 +525,8 @@ test('operator ATK & Gold buffs apply to battle stats and gold rewards', () => {
     1,
     s0.operatorAtkBonusPct,
   );
-  assert.equal(statsNoBuff.atk, 14);
-  assert.equal(statsWithBuff.atk, 17);
+  assert.equal(statsNoBuff.atk, 10);
+  assert.equal(statsWithBuff.atk, 12);
 
   // Clearing round 1 with +20% Gold bonus pays 20% more round clear Gold
   const noBuffClear = getRoundStatsSummary(1, 1, 0).clearBonusGold;
@@ -589,7 +589,7 @@ test('arena grid is 8x4 (32 tiles) and shooting range matches slime catalog rang
   const empty = getEmptyTiles(createInitialBattleState());
   assert.equal(empty.length, 32);
 
-  assert.equal(getEffectiveSlimeRange(SLIME_MAP.ember_pup, 1), 2.3);
+  assert.equal(getEffectiveSlimeRange(SLIME_MAP.ember_pup, 1), 2.2);
   assert.equal(getEffectiveSlimeRange(SLIME_MAP.sunny_hero, 1), 2.5);
 
   const farEnemy = spawnEnemyForRound(1, 99, false, () => 0.5);

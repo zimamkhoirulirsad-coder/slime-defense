@@ -809,17 +809,6 @@ export function createDefaultQuests(): QuestItem[] {
       rewardAmount: 45,
       claimed: false,
     },
-    {
-      id: 'q_arena',
-      title: 'Colosseum Challenger',
-      description: 'Complete 2 Ranked Arena battles',
-      type: 'arena',
-      target: 2,
-      progress: 0,
-      rewardType: 'tickets',
-      rewardAmount: 1,
-      claimed: false,
-    },
   ];
 }
 

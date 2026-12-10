@@ -31,9 +31,6 @@ const ShopScreen = lazy(() =>
 const ExchangeScreen = lazy(() =>
   import('./components/ShopExchangeMarket').then((m) => ({ default: m.ExchangeScreen })),
 );
-const ArenaScreen = lazy(() =>
-  import('./components/ArenaAndRoulette').then((m) => ({ default: m.ArenaScreen })),
-);
 const RouletteScreen = lazy(() =>
   import('./components/ArenaAndRoulette').then((m) => ({ default: m.RouletteScreen })),
 );
@@ -534,16 +531,6 @@ export default function App() {
             authToken={authToken}
             onUpdateProfile={setProfile}
             onBack={() => setScreen('lobby')}
-          />
-        )}
-
-        {screen === 'arena' && (
-          <ArenaScreen
-            profile={profile}
-            authToken={authToken}
-            onUpdateProfile={setProfile}
-            onBack={() => setScreen('lobby')}
-            onNavigate={setScreen}
           />
         )}
 

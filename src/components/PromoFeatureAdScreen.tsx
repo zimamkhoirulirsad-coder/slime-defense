@@ -16,7 +16,7 @@ import {
   VolumeX,
   X,
   Zap,
-} from 'lucide-react';
+} from './PixelIcons';
 import colosseumBgUrl from '../assets/images/arena_colosseum_bg_1795263335438.jpg';
 import lobbyMobileBgUrl from '../assets/images/lobby_pixel_bg_mobile_1795535416836.jpg';
 import {
@@ -220,7 +220,7 @@ function stepOverlayParticles(
       ctx.lineWidth = 1.4;
       ctx.stroke();
     } else if (p.kind === 'dollar') {
-      ctx.font = `900 ${Math.round(p.size * 1.45)}px Nunito, sans-serif`;
+      ctx.font = `900 ${Math.round(p.size * 1.45)}px 'Pixelify Sans', sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#052e16';

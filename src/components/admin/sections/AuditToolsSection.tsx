@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download } from 'lucide-react';
+import { Download } from '../../PixelIcons';
 import { downloadTextFile, toCsv } from '../adminApi';
 import {
   AdminCard,

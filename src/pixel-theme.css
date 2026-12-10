@@ -1,0 +1,135 @@
+/* Slime Defense: shared 16-bit UI for every game screen. */
+:root { --pixel-ink: #070e21; --pixel-edge: #7389b5; --pixel-gold: #ffd56b; }
+html { background: #080e22; color-scheme: dark; }
+#root { min-height: 100dvh; isolation: isolate; }
+#root :is(button, a, input, select, textarea) { -webkit-tap-highlight-color: transparent; }
+#root :is(button, a):focus-visible { outline: 3px solid #fff1a3; outline-offset: 4px; }
+#root :is(button, input, select, textarea, [class*="rounded"]) { border-radius: 0 !important; }
+#root :is(input, select, textarea) { border: 2px solid #596d98; box-shadow: inset 3px 3px #070d20; padding: 8px 12px; }
+#root input { user-select: text; }
+#root :is(img, canvas, svg) { image-rendering: pixelated; }
+#root [class*="backdrop-blur"] { backdrop-filter: none; }
+#root [class*="blur-"] { filter: none; }
+#root button { transition-duration: 90ms; transition-timing-function: steps(2, end); }
+#root button:disabled { cursor: not-allowed; filter: saturate(.45); }
+#root button[class*="bg-"]:not([data-grid-row]):not([class*="btn-gloss"]):not(.lobby-infinite-cta) {
+  box-shadow: inset 2px 2px #ffffff40, inset -2px -2px #0005, 0 3px #070e21;
+}
+#root [class*="bg-gradient-to-"]:not(.pointer-events-none) {
+  background-image: linear-gradient(180deg, var(--tw-gradient-from) 0 50%, var(--tw-gradient-to) 50% 100%);
+}
+#root button:not(:disabled):active { translate: 0 2px; }
+@media (hover: hover) {
+  #root button:not(:disabled):hover { filter: brightness(1.15); }
+}
+#root .pixel-screen-shell {
+  background-color: #10182e;
+  background-image: linear-gradient(90deg, #1a2440 2px, transparent 2px), linear-gradient(#1a2440 2px, transparent 2px);
+  background-size: 48px 24px;
+}
+#root .pixel-screen-shell > header {
+  background: #18233e;
+  border-bottom: 4px solid #070e21;
+  box-shadow: inset 0 -2px #7284a5, 0 4px #0006;
+}
+#root :is(.pixel-panel, .pixel-panel-gold, .lobby-hud-panel) {
+  background: repeating-linear-gradient(0deg, #202e4c 0 3px, #22314f 3px 6px);
+  border: 3px solid #080e20;
+  border-radius: 0;
+  box-shadow: inset 3px 3px #7389ae, inset -3px -3px #11192e, 0 4px #080e20, 0 0 0 1px #667a9a;
+}
+#root .pixel-panel-gold { border-color: #4b331d; box-shadow: inset 3px 3px #d6ad60, inset -3px -3px #37291c, 0 4px #070e21; }
+#root [role="dialog"] > div[class*="border"] {
+  background-color: #202e4c;
+  border: 3px solid #080e20;
+  box-shadow: inset 3px 3px #7389ae, inset -3px -3px #11192e, 0 4px #080e20, 0 0 0 1px #667a9a;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+#root :is(.pixel-inset, .lobby-resource-pill) {
+  background: #101a30;
+  border: 2px solid #060d1d;
+  box-shadow: inset 2px 2px #050b18, inset -2px -2px #43577d, 0 2px #060d1d;
+}
+#root :is(.lobby-icon-tile, .lobby-cmd-btn, [class*="btn-gloss-"]) {
+  --button-top: #536d9d;
+  --button-base: #354e7a;
+  background: linear-gradient(var(--button-top) 0 48%, var(--button-base) 48% 100%);
+  border: 2px solid #070e21;
+  box-shadow: inset 2px 2px #ffffff65, inset -2px -3px #0006, 0 4px #070e21;
+}
+#root .btn-gloss-yellow, #root .lobby-infinite-cta {
+  background: linear-gradient(#ffdf77 0 48%, #edb946 48% 100%);
+  border: 3px solid #38251b;
+  box-shadow: inset 3px 3px #fff0b5, inset -3px -3px #b67b2e, 0 5px #38251b, 0 0 0 1px #ffd56b;
+}
+#root .btn-gloss-purple { --button-top: #9869cb; --button-base: #704ba6; }
+#root .btn-gloss-blue { --button-top: #6193cc; --button-base: #3d65a4; }
+#root .btn-gloss-emerald { --button-top: #68b480; --button-base: #3f895d; }
+#root .btn-gloss-rose { --button-top: #d2788a; --button-base: #a64b68; }
+#root .btn-gloss-cyan { --button-top: #60acb8; --button-base: #387f93; }
+#root .btn-gloss-slate { --button-top: #66748e; --button-base: #44536d; }
+#root [class*="pixel-rarity-"] { border-radius: 0; background-image: none; }
+#root .pixel-rarity-Common { background-color: #34445c; }
+#root .pixel-rarity-Rare { background-color: #205f8c; }
+#root .pixel-rarity-Epic { background-color: #66438d; }
+#root .pixel-rarity-Legendary { background-color: #946122; }
+#root .pixel-dock-gold { background: #dfbb76; border: 3px solid #39291d; box-shadow: inset 3px 3px #fff0bb, inset -3px -3px #a5783b, 0 4px #090e20; }
+#root .pixel-dock-gold-item { min-height: 44px; }
+#root .pixel-tag { border-radius: 0; }
+#root .pixel-login { padding: 72px 5vw; }
+#root .pixel-login-layout { max-width: 1120px; justify-content: space-between; gap: 64px; }
+.pixel-login-hero { flex: 1; display: flex; flex-direction: column; align-items: center; }
+.pixel-eyebrow { font-size: 11px; color: #ffe2a1; letter-spacing: .2em; font-weight: 700; }
+.pixel-wordmark { font-family: 'Pixelify Sans', monospace; font-weight: 700; font-size: clamp(64px, 8vw, 112px); line-height: .82; letter-spacing: -.055em; margin: 26px 0 18px; text-shadow: 4px 0 #263047, -4px 0 #263047, 0 -4px #263047, 0 4px #263047, 6px 7px #080e20; }
+.pixel-wordmark span { display: block; color: #d5efac; }
+.pixel-wordmark span + span { color: #ffd875; }
+.pixel-login-tagline { color: #e0e7ef; font-size: 17px; text-shadow: 2px 2px #080e20; margin-bottom: 16px; }
+#root .pixel-login-card { width: 360px; flex-shrink: 0; padding: 30px 24px; position: relative; }
+.pixel-login-card::before, .pixel-login-card::after { content: ''; position: absolute; width: 6px; height: 6px; background: #ffdd86; top: 8px; box-shadow: 0 0 0 2px #090f23; }
+.pixel-login-card::before { left: 8px; }
+.pixel-login-card::after { right: 8px; }
+.pixel-login-divider { display: flex; align-items: center; gap: 10px; color: #dfbb76; font-size: 10px; padding: 4px 0; }
+.pixel-login-divider::before, .pixel-login-divider::after { content: ''; height: 2px; flex: 1; background: #546584; }
+.pixel-login-top, .pixel-login-footer { position: absolute; left: max(24px, env(safe-area-inset-left)); right: max(24px, env(safe-area-inset-right)); display: flex; justify-content: space-between; z-index: 1; color: #e2d5b8; font-size: 11px; letter-spacing: .15em; text-shadow: 2px 2px #080e20; }
+.pixel-login-top { top: 24px; padding-bottom: 12px; border-bottom: 2px solid #d6be7a40; }
+.pixel-login-footer { bottom: 20px; }
+.pixel-lobby-logo .pixel-wordmark { font-size: clamp(48px, 7vw, 110px); margin-top: 14px; }
+.pixel-mode-heading { padding: 10px 2px; text-shadow: 2px 2px #080e20; }
+.pixel-mode-heading span { color: #ffdc87; font-weight: 700; font-size: 17px; }
+.pixel-mode-heading small { display: block; color: #c7d7df; font-size: 10px; letter-spacing: .15em; margin-top: 3px; }
+#root .pixel-lobby [aria-label="Game Modes"] { padding: 16px; background: #101b32ed; border: 3px solid #080e20; box-shadow: inset 2px 2px #6e7d9d, inset -2px -2px #293a59, 0 4px #080e20; max-width: 370px; width: 350px; }
+#root .pixel-lobby [data-start] { min-height: 64px; }
+#root .pixel-lobby .lobby-cmd-btn { background: linear-gradient(#8960b9 0 48%, #654491 48% 100%) !important; }
+#root .pixel-login-card button { min-height: 44px; }
+#root .pixel-login-card a { display: flex; min-height: 36px; align-items: center; justify-content: center; }
+* { scrollbar-width: thin; scrollbar-color: #9eaecc #10192e; }
+@media (max-width: 700px) and (orientation: portrait) {
+  #root .pixel-login-layout { flex-direction: column; gap: 32px; }
+  #root .pixel-login-card { width: min(100%, 360px); }
+  .pixel-login-top span:last-child, .pixel-login-footer span:last-child { display: none; }
+}
+@media (orientation: landscape) and (max-height: 600px) {
+  #root .pixel-login { padding: 40px max(24px, env(safe-area-inset-right)) 30px max(24px, env(safe-area-inset-left)); }
+  #root .pixel-login-layout { gap: 24px; max-width: 920px; }
+  #root .pixel-login-card { width: 320px; padding: 12px 20px; }
+  #root .pixel-login-card h2 { font-size: 21px; }
+  #root .pixel-login-card p { font-size: 12px; }
+  #root .pixel-login-card > * + * { margin-top: 6px; }
+  .pixel-wordmark { font-size: clamp(48px, 11vh, 70px); margin: 12px 0; }
+  .pixel-login-tagline { font-size: 12px; margin-bottom: 4px; }
+  .pixel-eyebrow { font-size: 9px; letter-spacing: .12em; }
+  .pixel-login-top { top: 10px; padding-bottom: 6px; font-size: 9px; }
+  .pixel-login-footer { bottom: 8px; font-size: 9px; }
+  #root .pixel-lobby [aria-label="Game Modes"] { width: 290px; padding: 10px; gap: 8px; }
+  #root .pixel-lobby [data-start] { min-height: 44px; }
+  .pixel-mode-heading { padding: 2px; }
+  .pixel-mode-heading span { font-size: 13px; }
+  .pixel-mode-heading small { font-size: 9px; }
+  .pixel-lobby-logo .pixel-wordmark { font-size: 54px; margin: 10px 0; }
+  #root .pixel-screen-shell > main { padding-top: 12px; padding-bottom: max(16px, env(safe-area-inset-bottom)); }
+  #root .pixel-dock-gold-item { min-height: 36px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root *, #root *::before, #root *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition: none !important; scroll-behavior: auto !important; }
+}

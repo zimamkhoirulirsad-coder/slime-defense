@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Download, Play, RotateCcw, Volume2, VolumeX, X } from 'lucide-react';
+import { Download, Play, RotateCcw, Volume2, VolumeX, X } from './PixelIcons';
 import lobbyMobileBgUrl from '../assets/images/lobby_pixel_bg_mobile_1795535416836.jpg';
 import {
   PROMO_MOBILE_H,
@@ -208,7 +208,7 @@ function stepAndDrawOverlayParticles(
       ctx.lineWidth = 1.4;
       ctx.stroke();
     } else if (p.kind === 'dollar') {
-      ctx.font = `900 ${Math.round(p.size * 1.45)}px Nunito, sans-serif`;
+      ctx.font = `900 ${Math.round(p.size * 1.45)}px 'Pixelify Sans', sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.strokeStyle = '#052e16';

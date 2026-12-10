@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Copy, Download, Upload } from 'lucide-react';
+import { Copy, Download, Upload } from '../../PixelIcons';
 import { downloadTextFile, fetchSqlSchema } from '../adminApi';
 import {
   AdminCard,

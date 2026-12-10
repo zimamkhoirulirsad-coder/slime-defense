@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { X } from 'lucide-react';
+import { X } from './PixelIcons';
 
 export const FloatingToast: React.FC<{
   message: string | null;

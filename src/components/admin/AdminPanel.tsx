@@ -1,16 +1,26 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Activity,
   ArrowLeft,
   CheckCircle2,
+  Coins,
   Database,
+  Gift,
+  LayoutDashboard,
+  Lock,
   LogOut,
+  Mail,
   RefreshCw,
   Search,
   Shield,
   SlidersHorizontal,
+  Sparkles,
+  Swords,
+  Users,
   Wallet,
+  Wrench,
   X,
-} from 'lucide-react';
+} from '../PixelIcons';
 import type { AdminBootstrapPayload } from '../../game/adminTypes';
 import { discoverInjectedWallets, signInWithInjectedWallet } from '../../game/walletClient';
 import {
@@ -32,6 +42,19 @@ import { PlayersSection } from './sections/PlayersSection';
 import { QuestsPromoSection } from './sections/QuestsPromoSection';
 import { SecuritySection } from './sections/SecuritySection';
 import { SlimesSection } from './sections/SlimesSection';
+
+const TAB_ICON: Record<AdminTabId, React.ComponentType<{ className?: string }>> = {
+  overview: LayoutDashboard,
+  players: Users,
+  slimes: Sparkles,
+  economy: Coins,
+  battle: Swords,
+  quests: Gift,
+  liveops: Mail,
+  security: Lock,
+  database: Database,
+  audit: Wrench,
+};
 
 export const AdminPanel: React.FC<{
   walletToken?: string | null;
@@ -247,18 +270,23 @@ export const AdminPanel: React.FC<{
     : null;
 
   return (
-    <div className={`min-h-screen bg-[#070b1d] text-white flex flex-col lg:flex-row ${compact ? 'text-[11px]' : ''}`}>
-      {/* Sidebar */}
-      <aside className="lg:w-64 bg-slate-950 border-b lg:border-b-0 lg:border-r border-slate-800 p-4 flex flex-col gap-3 shrink-0">
-        <div className="flex items-center justify-between">
-          <div>
-            <div className="font-display text-base font-black text-white">SLIME ADMIN</div>
-            <div className="text-[10px] font-bold text-indigo-300">100 Features · Supabase Ready</div>
+    <div className={`min-h-screen bg-[#060a17] text-slate-100 font-sans flex flex-col lg:flex-row ${compact ? 'text-xs' : ''}`}>
+      {/* Clean Sidebar */}
+      <aside className="lg:w-64 bg-slate-950/95 border-b lg:border-b-0 lg:border-r border-slate-800/80 p-3.5 sm:p-4 flex flex-col gap-3 shrink-0">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="w-8 h-8 rounded-xl bg-indigo-600/25 border border-indigo-400/40 flex items-center justify-center shrink-0">
+              <Shield className="w-4 h-4 text-indigo-300" />
+            </div>
+            <div className="min-w-0">
+              <div className="text-sm font-bold text-white truncate">Slime Admin</div>
+              <div className="text-[11px] text-slate-400 truncate">Operations Console</div>
+            </div>
           </div>
           <button
             type="button"
             onClick={onExitAdmin}
-            className="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 text-[11px] font-bold text-slate-300 hover:text-white cursor-pointer"
+            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer shrink-0"
           >
             ← Game
           </button>
@@ -267,58 +295,63 @@ export const AdminPanel: React.FC<{
         <button
           type="button"
           onClick={() => setCmdOpen(true)}
-          className="w-full rounded-xl bg-slate-900 border border-slate-800 hover:border-indigo-500/60 px-3 py-2 flex items-center justify-between text-xs text-slate-400 cursor-pointer"
+          className="w-full rounded-xl bg-slate-900/90 border border-slate-800 hover:border-indigo-500/60 px-3 py-2 flex items-center justify-between text-xs text-slate-400 cursor-pointer transition"
         >
           <span className="flex items-center gap-2">
-            <Search className="w-3.5 h-3.5" />
-            <span>Search 100 features...</span>
+            <Search className="w-3.5 h-3.5 text-slate-400" />
+            <span>Quick jump...</span>
           </span>
-          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] text-slate-300">Ctrl+K</kbd>
+          <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300">Ctrl+K</kbd>
         </button>
 
         <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
           {ADMIN_TABS.map((t) => {
             const active = activeTab === t.id;
+            const Icon = TAB_ICON[t.id] ?? Activity;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center justify-between gap-2 px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap transition cursor-pointer ${
+                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
                   active
-                    ? 'bg-indigo-600 text-white shadow'
-                    : 'text-slate-300 hover:bg-slate-900'
+                    ? 'bg-indigo-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-slate-900 hover:text-white'
                 }`}
               >
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
                 <span className="truncate">{t.label}</span>
-                <span className={`text-[10px] font-mono ${active ? 'text-indigo-100' : 'text-slate-500'}`}>
-                  {t.range}
-                </span>
               </button>
             );
           })}
         </nav>
 
-        <div className="mt-auto hidden lg:block space-y-2 pt-3 border-t border-slate-800">
-          <div className="rounded-xl bg-slate-900 border border-slate-800 p-2.5 text-[11px] space-y-1">
-            <div className="flex items-center gap-1.5 font-black">
-              <Database className="w-3.5 h-3.5 text-emerald-400" />
-              <span>
-                {data?.supabaseStatus.connected ? 'Supabase Connected' : 'Local JSON Fallback'}
+        <div className="mt-auto hidden lg:block space-y-2.5 pt-3 border-t border-slate-800/80">
+          <div className="rounded-xl bg-slate-900/80 border border-slate-800 p-3 text-xs space-y-1">
+            <div className="flex items-center gap-2 font-semibold">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  data?.supabaseStatus.connected ? 'bg-emerald-400' : 'bg-amber-400'
+                }`}
+              />
+              <span className="text-slate-200">
+                {data?.supabaseStatus.connected ? 'Supabase Online' : 'Local Fallback'}
               </span>
             </div>
-            <div className="text-[10px] text-slate-400 truncate">
-              {data?.supabaseStatus.urlMasked ?? 'Configure .env to enable Postgres'}
-            </div>
+            {data?.supabaseStatus.urlMasked && (
+              <div className="text-[11px] text-slate-400 truncate font-mono">
+                {data.supabaseStatus.urlMasked}
+              </div>
+            )}
           </div>
 
           <div className="flex gap-2">
             <button
               type="button"
               onClick={() => setCompact((v) => !v)}
-              className="flex-1 py-1.5 rounded-lg bg-slate-900 border border-slate-800 text-[11px] font-bold text-slate-300 flex items-center justify-center gap-1 cursor-pointer"
+              className="flex-1 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <SlidersHorizontal className="w-3 h-3" />
+              <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>{compact ? 'Normal' : 'Compact'}</span>
             </button>
             <button
@@ -328,9 +361,9 @@ export const AdminPanel: React.FC<{
                 setToken(null);
                 setData(null);
               }}
-              className="flex-1 py-1.5 rounded-lg bg-rose-950/60 border border-rose-500/40 text-[11px] font-bold text-rose-200 flex items-center justify-center gap-1 cursor-pointer"
+              className="flex-1 py-1.5 rounded-lg bg-rose-950/60 hover:bg-rose-900/60 border border-rose-500/40 text-xs font-semibold text-rose-200 flex items-center justify-center gap-1.5 cursor-pointer"
             >
-              <LogOut className="w-3 h-3" />
+              <LogOut className="w-3.5 h-3.5" />
               <span>Logout</span>
             </button>
           </div>
@@ -338,45 +371,69 @@ export const AdminPanel: React.FC<{
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 p-4 sm:p-6 space-y-4 overflow-y-auto">
-        <header className="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
-          <div>
-            <h1 className="font-display text-xl font-black text-white">
-              {ADMIN_TABS.find((t) => t.id === activeTab)?.label}
-            </h1>
-            <p className="text-xs text-slate-400">
-              {ADMIN_TABS.find((t) => t.id === activeTab)?.range} · Slime Defense Operations Console
-            </p>
-          </div>
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => void refresh()}
-              className="px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700 text-xs font-bold text-slate-200 flex items-center gap-1.5 cursor-pointer"
-            >
-              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-              <span>Refresh</span>
-            </button>
-          </div>
-        </header>
+      <main className="flex-1 min-w-0 overflow-y-auto">
+        <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-5">
+          <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+                {ADMIN_TABS.find((t) => t.id === activeTab)?.label}
+              </h1>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Slime Defense LiveOps &amp; Player Management
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <span
+                className={`lg:hidden inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold ${
+                  data?.supabaseStatus.connected
+                    ? 'bg-emerald-950/50 border-emerald-500/40 text-emerald-200'
+                    : 'bg-amber-950/50 border-amber-500/40 text-amber-200'
+                }`}
+              >
+                <Database className="w-3.5 h-3.5" />
+                <span>{data?.supabaseStatus.connected ? 'Supabase' : 'Local'}</span>
+              </span>
+              <button
+                type="button"
+                disabled={loading}
+                onClick={() => void refresh()}
+                className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-200 flex items-center gap-1.5 cursor-pointer"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+                <span>Refresh</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void adminLogout(token);
+                  setToken(null);
+                  setData(null);
+                }}
+                className="lg:hidden px-3 py-1.5 rounded-xl bg-rose-950/60 border border-rose-500/40 text-xs font-semibold text-rose-200 flex items-center gap-1.5 cursor-pointer"
+              >
+                <LogOut className="w-3.5 h-3.5" />
+                <span>Logout</span>
+              </button>
+            </div>
+          </header>
 
-        {!sectionProps ? (
-          <div className="py-20 text-center text-sm text-slate-400">Loading admin console...</div>
-        ) : (
-          <>
-            {activeTab === 'overview' && <OverviewSection {...sectionProps} />}
-            {activeTab === 'players' && <PlayersSection {...sectionProps} />}
-            {activeTab === 'slimes' && <SlimesSection {...sectionProps} />}
-            {activeTab === 'economy' && <EconomySection {...sectionProps} />}
-            {activeTab === 'battle' && <BattleArenaSection {...sectionProps} />}
-            {activeTab === 'quests' && <QuestsPromoSection {...sectionProps} />}
-            {activeTab === 'liveops' && <LiveOpsMailSection {...sectionProps} />}
-            {activeTab === 'security' && <SecuritySection {...sectionProps} />}
-            {activeTab === 'database' && <DatabaseSection {...sectionProps} />}
-            {activeTab === 'audit' && <AuditToolsSection {...sectionProps} />}
-          </>
-        )}
+          {!sectionProps ? (
+            <div className="py-20 text-center text-sm text-slate-400">Loading admin console...</div>
+          ) : (
+            <>
+              {activeTab === 'overview' && <OverviewSection {...sectionProps} />}
+              {activeTab === 'players' && <PlayersSection {...sectionProps} />}
+              {activeTab === 'slimes' && <SlimesSection {...sectionProps} />}
+              {activeTab === 'economy' && <EconomySection {...sectionProps} />}
+              {activeTab === 'battle' && <BattleArenaSection {...sectionProps} />}
+              {activeTab === 'quests' && <QuestsPromoSection {...sectionProps} />}
+              {activeTab === 'liveops' && <LiveOpsMailSection {...sectionProps} />}
+              {activeTab === 'security' && <SecuritySection {...sectionProps} />}
+              {activeTab === 'database' && <DatabaseSection {...sectionProps} />}
+              {activeTab === 'audit' && <AuditToolsSection {...sectionProps} />}
+            </>
+          )}
+        </div>
       </main>
 
       {/* Toast */}

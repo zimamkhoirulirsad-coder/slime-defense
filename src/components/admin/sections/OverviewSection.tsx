@@ -1,5 +1,5 @@
 import React, { useMemo } from 'react';
-import { Download, RefreshCw } from 'lucide-react';
+import { Download, RefreshCw } from '../../PixelIcons';
 import { downloadTextFile } from '../adminApi';
 import { AdminCard, type AdminSectionProps, KpiBox, btnPrimary, btnSecondary } from '../AdminUi';
 

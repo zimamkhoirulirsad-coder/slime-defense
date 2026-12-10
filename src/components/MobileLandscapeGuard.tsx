@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { RotateCw, Smartphone } from 'lucide-react';
+import { RotateCw, Smartphone } from './PixelIcons';
 
 function checkMobilePortrait(): boolean {
   if (typeof window === 'undefined') return false;

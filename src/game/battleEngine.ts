@@ -221,6 +221,9 @@ export function computeHitDamage(params: {
  * 4) Left edge:   (-0.62, -0.62)-> (-0.62, 4.62)
  */
 export function getPerimeterPosition(rawDist: number): { x: number; y: number } {
+  if (rawDist < 0) {
+    return { x: TRACK_MIN_X + rawDist, y: TRACK_MAX_Y };
+  }
   const d = ((rawDist % PERIMETER_LENGTH) + PERIMETER_LENGTH) % PERIMETER_LENGTH;
   if (d < TRACK_WIDTH) {
     return { x: TRACK_MIN_X + d, y: TRACK_MAX_Y };
@@ -1049,7 +1052,7 @@ export function spawnEnemyForRound(
   const baseHp = getRoundBaseEnemyHp(round);
   const goldScale = getRoundGoldScale(round);
   const heavyArmor = Math.min(0.32, 0.22 + Math.floor(round / 10) * 0.02);
-  const initialDist = 0.2;
+  const initialDist = -1.6;
   const pos = getPerimeterPosition(initialDist);
   const elemIdx = Math.min(
     ENEMY_ELEMENTS.length - 1,

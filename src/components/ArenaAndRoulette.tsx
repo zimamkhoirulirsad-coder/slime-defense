@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Award, Check, Clock, Dices, Lock, Shield, Sparkles, Swords } from 'lucide-react';
+import { Award, Check, Clock, Dices, Lock, Shield, Sparkles, Swords } from './PixelIcons';
 import arenaColosseumBgUrl from '../assets/images/arena_colosseum_bg_1795263335438.jpg';
 import { apiSpinSlimeGacha } from '../game/apiClient';
 import {
@@ -350,7 +350,7 @@ export const RouletteScreen: React.FC<{
                   Guardian Slime Wheel
                 </h2>
                 <p className="text-[11px] text-slate-300">
-                  Exclusive Slime Gacha! All 17 non-starter Guardians unlock here (duplicates upgrade slimes for Arena).
+                  Exclusive Slime Gacha! Unlock all 17 non-starter Guardians to summon in Infinity Mode (base stats only).
                 </p>
               </div>
             </div>
@@ -518,7 +518,7 @@ export const RouletteScreen: React.FC<{
                   </div>
                   {revealResult.isDuplicate ? (
                     <div className="text-xs font-black text-emerald-300 flex items-center gap-2 mt-0.5 tabular-nums">
-                      <span>+1 Duplicate Shard gained! (Total: {revealResult.newDuplicateCount} — upgrade in Profile for Arena)</span>
+                      <span>+1 Duplicate Shard gained! (Total: {revealResult.newDuplicateCount} — Infinity Mode uses base stats)</span>
                     </div>
                   ) : (
                     <div className="text-xs text-slate-200 mt-0.5">
@@ -578,7 +578,7 @@ export const RouletteScreen: React.FC<{
               {activeTier.name} Prize Pool ({tierPool.length} Guardians)
             </h3>
             <span className="text-[11px] font-bold text-slate-300">
-              Duplicates stack shards to upgrade non-starter Guardians for Arena!
+              Unlocked Guardians join your Infinity Mode summon pool with their base stats!
             </span>
           </div>
 

@@ -1,4 +1,7 @@
 import React, { memo, useId } from 'react';
+import coinIconUrl from '../assets/images/icon_coin.png';
+import crystalIconUrl from '../assets/images/icon_crystal.png';
+import gemIconUrl from '../assets/images/icon_gem.png';
 import { ENEMY_ARCHETYPE_MAP } from '../game/battleEngine';
 import { ENEMY_SPRITE_META, getEnemySpriteSheetUrl } from '../game/enemySprites';
 import { getSlimeGlowProfile, getSlimeSpriteSheetUrl } from '../game/slimeCatalog';
@@ -8,51 +11,57 @@ import { renderUniqueSlimeArtwork } from './slimeArtwork';
 export const TicketIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
     <path
-      d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5V7z"
+      d="M3 5h18v5h-3v4h3v5H3v-5h3v-4H3z"
       fill="#fbbf24"
       stroke="#78350f"
       strokeWidth="1.8"
     />
     <path d="M9 6v12" stroke="#92400e" strokeWidth="1.5" strokeDasharray="2 2" />
-    <circle cx="14.5" cy="12" r="2.2" fill="#fef3c7" />
+    <path d="M12 10h4v4h-4z" fill="#fef3c7" />
   </svg>
+);
+
+export const CoinIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
+  <img
+    src={coinIconUrl}
+    alt=""
+    aria-hidden="true"
+    draggable={false}
+    className={`${className} object-contain [image-rendering:pixelated]`}
+  />
 );
 
 export const OrichalcumIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
-  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-    <polygon
-      points="12,2 19,7.5 17,18.5 12,22 7,18.5 5,7.5"
-      fill="#a855f7"
-      stroke="#3b0764"
-      strokeWidth="1.8"
-    />
-    <polygon points="12,2 19,7.5 12,11 5,7.5" fill="#e9d5ff" opacity="0.7" />
-    <polygon points="12,11 19,7.5 17,18.5 12,22" fill="#7e22ce" opacity="0.75" />
-  </svg>
+  <img
+    src={crystalIconUrl}
+    alt=""
+    aria-hidden="true"
+    draggable={false}
+    className={`${className} object-contain [image-rendering:pixelated]`}
+  />
 );
 
+export const CrystalIcon = OrichalcumIcon;
+
 export const GemIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
-  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
-    <polygon
-      points="6,4 18,4 22,9.5 12,21 2,9.5"
-      fill="#38bdf8"
-      stroke="#0c4a6e"
-      strokeWidth="1.8"
-    />
-    <polygon points="6,4 18,4 15,9.5 9,9.5" fill="#bae6fd" />
-    <polygon points="9,9.5 15,9.5 12,21" fill="#0284c7" opacity="0.65" />
-  </svg>
+  <img
+    src={gemIconUrl}
+    alt=""
+    aria-hidden="true"
+    draggable={false}
+    className={`${className} object-contain [image-rendering:pixelated]`}
+  />
 );
 
 export const HeartIcon: React.FC<{ className?: string }> = ({ className = 'w-5 h-5' }) => (
   <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
     <path
-      d="M12 20.5s-7.5-4.7-9.4-9.2C1.2 8 3.2 4.5 6.8 4.5c2.1 0 3.9 1.1 5.2 2.8 1.3-1.7 3.1-2.8 5.2-2.8 3.6 0 5.6 3.5 4.2 6.8-1.9 4.5-9.4 9.2-9.4 9.2z"
+      d="M3 5h6v3h6V5h6v9h-3v3h-3v3H9v-3H6v-3H3z"
       fill="#fb7185"
       stroke="#881337"
       strokeWidth="1.8"
     />
-    <ellipse cx="7.5" cy="8.5" rx="1.6" ry="1" transform="rotate(-25 7.5 8.5)" fill="#ffe4e6" />
+    <path d="M5 7h3v3H5z" fill="#ffe4e6" />
   </svg>
 );
 

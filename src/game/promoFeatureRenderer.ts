@@ -1,4 +1,4 @@
-import {
+﻿import {
   BATTLE_UPGRADE_MAX_LEVEL,
   GRID_COLS,
   GRID_ROWS,
@@ -96,12 +96,12 @@ function drawChapterHeader(
 
   // Index chip
   ctx.fillStyle = chapter.accentHex;
-  ctx.font = "900 14px Nunito, system-ui, sans-serif";
+  ctx.font = "900 14px 'Pixelify Sans', sans-serif";
   ctx.textAlign = 'center';
   ctx.fillText(`FEATURE ${chapter.indexLabel} / 07`, 0, -28);
 
   // Kinetic Title
-  ctx.font = "900 30px Nunito, system-ui, sans-serif";
+  ctx.font = "900 30px 'Pixelify Sans', sans-serif";
   ctx.strokeStyle = '#050214';
   ctx.lineWidth = 6;
   ctx.strokeText(chapter.title, 0, 6);
@@ -110,7 +110,7 @@ function drawChapterHeader(
 
   // Subtitle
   ctx.fillStyle = '#cbd5e1';
-  ctx.font = "800 14px Nunito, system-ui, sans-serif";
+  ctx.font = "800 14px 'Pixelify Sans', sans-serif";
   ctx.fillText(chapter.subtitle, 0, 32);
   ctx.restore();
 }
@@ -147,10 +147,10 @@ export function renderPromoFeatureFrame(
     drawPixelPanel(ctx, 70, 625, w - 140, 110, 'rgba(15, 23, 42, 0.92)', '#facc15', 10, 5);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
-    ctx.font = "900 22px Nunito, system-ui, sans-serif";
+    ctx.font = "900 22px 'Pixelify Sans', sans-serif";
     ctx.fillText('7 COMPLETE FEATURES', w * 0.5, 672);
     ctx.fillStyle = '#e2e8f0';
-    ctx.font = "800 14px Nunito, system-ui, sans-serif";
+    ctx.font = "800 14px 'Pixelify Sans', sans-serif";
     ctx.fillText('100% OFFLINE · GUARDIANS · MINE · ARENA · USD', w * 0.5, 706);
   } else if (chapter.id === 'roster') {
     drawChapterHeader(ctx, w, state);
@@ -174,23 +174,23 @@ export function renderPromoFeatureFrame(
       const def = SLIME_MAP[item.id];
       ctx.textAlign = 'center';
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 16px Nunito, system-ui, sans-serif";
+      ctx.font = "900 16px 'Pixelify Sans', sans-serif";
       ctx.fillText(def.name, cx + cw * 0.5, cy + 138);
       ctx.fillStyle = item.color;
-      ctx.font = "800 12px Nunito, system-ui, sans-serif";
+      ctx.font = "800 12px 'Pixelify Sans', sans-serif";
       ctx.fillText(`${def.element} · ${def.rarity} · CRIT ${def.critChance}%`, cx + cw * 0.5, cy + 162);
     });
 
     drawPixelPanel(ctx, 28, 610, w - 56, 170, 'rgba(15, 23, 42, 0.94)', '#38bdf8', 10, 5);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
-    ctx.font = "900 17px Nunito, system-ui, sans-serif";
+    ctx.font = "900 17px 'Pixelify Sans', sans-serif";
     ctx.fillText('ELEMENT ADVANTAGE TRIANGLE', w * 0.5, 650);
     ctx.fillStyle = '#ffffff';
-    ctx.font = "800 16px Nunito, system-ui, sans-serif";
+    ctx.font = "800 16px 'Pixelify Sans', sans-serif";
     ctx.fillText('Fire > Nature > Lightning > Ice > Fire', w * 0.5, 692);
     ctx.fillStyle = '#4ade80';
-    ctx.font = "900 20px Nunito, system-ui, sans-serif";
+    ctx.font = "900 20px 'Pixelify Sans', sans-serif";
     ctx.fillText('ADV HIT ×1.2 DMG · CRIT UP TO 200%', w * 0.5, 740);
   } else if (chapter.id === 'merge') {
     drawChapterHeader(ctx, w, state);
@@ -213,7 +213,7 @@ export function renderPromoFeatureFrame(
     );
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
-    ctx.font = "900 32px Nunito, system-ui, sans-serif";
+    ctx.font = "900 32px 'Pixelify Sans', sans-serif";
     ctx.fillText(`${state.mergeShowcaseStar}★ · ×${state.mergeShowcaseMult} ATK`, w * 0.5, 480);
 
     // Bottom multiplier ladder
@@ -235,10 +235,10 @@ export function renderPromoFeatureFrame(
       );
       ctx.textAlign = 'center';
       ctx.fillStyle = active ? '#fde047' : '#94a3b8';
-      ctx.font = "900 18px Nunito, system-ui, sans-serif";
+      ctx.font = "900 18px 'Pixelify Sans', sans-serif";
       ctx.fillText(`${st}★`, bx + bw * 0.5, 614);
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 16px Nunito, system-ui, sans-serif";
+      ctx.font = "900 16px 'Pixelify Sans', sans-serif";
       ctx.fillText(`×${STAR_ATK_MULT[st]}`, bx + bw * 0.5, 650);
     });
   } else if (chapter.id === 'battle') {
@@ -317,13 +317,13 @@ export function renderPromoFeatureFrame(
     drawPixelPanel(ctx, 24, 585, w - 48, 195, 'rgba(15, 23, 42, 0.94)', '#38bdf8', 10, 5);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
-    ctx.font = "900 20px Nunito, system-ui, sans-serif";
+    ctx.font = "900 20px 'Pixelify Sans', sans-serif";
     ctx.fillText(`ROUND ${state.battle.round} BOSS · FORGE LV.${BATTLE_UPGRADE_MAX_LEVEL} CAP`, w * 0.5, 636);
     ctx.fillStyle = '#ffffff';
-    ctx.font = "800 16px Nunito, system-ui, sans-serif";
+    ctx.font = "800 16px 'Pixelify Sans', sans-serif";
     ctx.fillText(`ATK Lv.${state.battle.upgrades.atkLevel} · SPD Lv.${state.battle.upgrades.spdLevel} · GOLD Lv.${state.battle.upgrades.goldLevel}`, w * 0.5, 682);
     ctx.fillStyle = '#4ade80';
-    ctx.font = "900 16px Nunito, system-ui, sans-serif";
+    ctx.font = "900 16px 'Pixelify Sans', sans-serif";
     ctx.fillText('TIME-UP HEART DAMAGE (-1 NORMAL / -3 BOSS)', w * 0.5, 728);
   } else if (chapter.id === 'mine') {
     drawChapterHeader(ctx, w, state);
@@ -343,10 +343,10 @@ export function renderPromoFeatureFrame(
       );
       ctx.textAlign = 'left';
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 18px Nunito, system-ui, sans-serif";
+      ctx.font = "900 18px 'Pixelify Sans', sans-serif";
       ctx.fillText(`MINE BAY #${i + 1}`, 62, by + 40);
       ctx.fillStyle = slot?.unlocked ? '#fde047' : '#94a3b8';
-      ctx.font = "800 14px Nunito, system-ui, sans-serif";
+      ctx.font = "800 14px 'Pixelify Sans', sans-serif";
       const stats = MINE_STATS_BY_STAR[(Math.min(5, i + 1) as 1 | 2 | 3 | 4 | 5)];
       ctx.fillText(
         slot?.assignedSlimeId
@@ -372,13 +372,13 @@ export function renderPromoFeatureFrame(
     drawPixelPanel(ctx, 32, 180, w - 64, 155, 'rgba(69, 10, 26, 0.86)', '#fb7185', 10, 5);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#fde047';
-    ctx.font = "900 19px Nunito, system-ui, sans-serif";
+    ctx.font = "900 19px 'Pixelify Sans', sans-serif";
     ctx.fillText(`RANKED ARENA · ${ARENA_DAILY_LIMIT} BATTLES / DAY`, w * 0.5, 224);
     ctx.fillStyle = '#ffffff';
-    ctx.font = "800 15px Nunito, system-ui, sans-serif";
+    ctx.font = "800 15px 'Pixelify Sans', sans-serif";
     ctx.fillText(`Dynamic ±20% Squad Bots · Master Win +${ARENA_ORICHALCUM_BY_TIER.Master} Ori`, w * 0.5, 262);
     ctx.fillStyle = '#fb7185';
-    ctx.font = "800 14px Nunito, system-ui, sans-serif";
+    ctx.font = "800 14px 'Pixelify Sans', sans-serif";
     ctx.fillText('Bronze → Silver → Gold → Platinum → Diamond → Master', w * 0.5, 298);
 
     // Animated Spinning Roulette Wheel
@@ -404,7 +404,7 @@ export function renderPromoFeatureFrame(
       ctx.save();
       ctx.rotate(a0 + sliceAng * 0.5);
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 13px Nunito, system-ui, sans-serif";
+      ctx.font = "900 13px 'Pixelify Sans', sans-serif";
       ctx.textAlign = 'center';
       ctx.fillText(sl.label.replace('Orichalcum', 'Ori'), wheelR * 0.62, 5);
       ctx.restore();
@@ -427,7 +427,7 @@ export function renderPromoFeatureFrame(
     drawPixelPanel(ctx, 84, 735, w - 168, 66, 'rgba(15, 23, 42, 0.92)', '#c084fc', 10, 4);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#e9d5ff';
-    ctx.font = "900 19px Nunito, system-ui, sans-serif";
+    ctx.font = "900 19px 'Pixelify Sans', sans-serif";
     const rouletteMsg =
       state.rouletteWonSliceIndex !== null
         ? `WON ${ROULETTE_SLICES[state.rouletteWonSliceIndex].label.toUpperCase()}!`
@@ -462,10 +462,10 @@ export function renderPromoFeatureFrame(
       drawPixelPanel(ctx, 32, cy, w - 64, 126, 'rgba(15, 23, 42, 0.92)', it.color, 10, 5);
       ctx.textAlign = 'left';
       ctx.fillStyle = it.color;
-      ctx.font = "900 18px Nunito, system-ui, sans-serif";
+      ctx.font = "900 18px 'Pixelify Sans', sans-serif";
       ctx.fillText(it.title, 56, cy + 48);
       ctx.fillStyle = '#e2e8f0';
-      ctx.font = "800 14px Nunito, system-ui, sans-serif";
+      ctx.font = "800 14px 'Pixelify Sans', sans-serif";
       ctx.fillText(it.desc, 56, cy + 84);
     });
   } else if (chapter.id === 'exchange') {
@@ -491,10 +491,10 @@ export function renderPromoFeatureFrame(
       );
       ctx.textAlign = 'left';
       ctx.fillStyle = st.active ? '#86efac' : '#94a3b8';
-      ctx.font = "900 16px Nunito, system-ui, sans-serif";
+      ctx.font = "900 16px 'Pixelify Sans', sans-serif";
       ctx.fillText(st.label, 62, cy + 46);
       ctx.fillStyle = '#ffffff';
-      ctx.font = "900 20px Nunito, system-ui, sans-serif";
+      ctx.font = "900 20px 'Pixelify Sans', sans-serif";
       ctx.fillText(st.val, 62, cy + 84);
     });
   } else {
@@ -519,12 +519,12 @@ export function renderPromoFeatureFrame(
     drawOrichalcumCrystal(ctx, 148, 606, 36);
     ctx.textAlign = 'center';
     ctx.fillStyle = '#4ade80';
-    ctx.font = "900 36px Nunito, system-ui, sans-serif";
+    ctx.font = "900 36px 'Pixelify Sans', sans-serif";
     ctx.fillText(`$${state.profile.usdBalance.toFixed(2)}`, w * 0.55, 619);
 
     drawGlossButton(ctx, 110, 720, w - 220, 74, 'yellow');
     ctx.fillStyle = '#451a03';
-    ctx.font = "900 28px Nunito, system-ui, sans-serif";
+    ctx.font = "900 28px 'Pixelify Sans', sans-serif";
     ctx.fillText('INFINITE', w * 0.5, 767);
   }
 
