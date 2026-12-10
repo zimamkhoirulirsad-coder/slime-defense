@@ -160,11 +160,11 @@ export default function App() {
     soundFx.setBgmSettings(profile.settings.bgmEnabled ?? true, profile.settings.bgmVolume ?? 65);
   }, [profile, activeWalletAddr]);
 
-  // Play lobby BGM on login screen and lobby screen only
+  // Play BGM on all pages except during battle (and admin/promo modes)
   useEffect(() => {
-    const shouldPlayLobbyBgm = !promoMode && (!walletSession || screen === 'lobby');
-    soundFx.syncLobbyBgm(shouldPlayLobbyBgm);
-  }, [promoMode, walletSession, screen]);
+    const shouldPlayLobbyBgm = !promoMode && !adminRoute && screen !== 'battle';
+    soundFx.syncLobbyBgm(shouldPlayLobbyBgm, screen === 'roulette' ? 'gacha' : 'lobby');
+  }, [promoMode, adminRoute, screen]);
 
   // Sync ONLY client-editable preferences (nickname, avatar, deck, settings) when actually changed,
   // avoiding redundant Vercel serverless invocations on server-authoritative updates & ticket ticks.
@@ -767,7 +767,7 @@ export default function App() {
                 disabled={savingUsername || usernameDraft.trim().length < 3}
                 className="btn-gloss-emerald w-full py-2.5 px-4 rounded-xl text-xs sm:text-sm font-black text-white cursor-pointer disabled:opacity-55"
               >
-                {savingUsername ? 'Checking & Locking Username...' : 'Confirm Username (1× Only)'}
+                {savingUsername ? 'Checking & Locking Username...' : 'Confirm Username'}
               </button>
             </form>
           </div>

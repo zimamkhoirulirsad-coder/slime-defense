@@ -9,6 +9,7 @@ class SoundManager {
 
   private bgmAudio: HTMLAudioElement | null = null;
   private bgmShouldPlay = false;
+  private bgmTrack: 'lobby' | 'gacha' = 'lobby';
   private bgmUnlockAttached = false;
 
   private lastResumeAttemptMs = 0;
@@ -282,6 +283,28 @@ class SoundManager {
     });
   }
 
+  playGachaStart() {
+    this.playTone(294, 440, 0.13, 'triangle', 0.08);
+    this.playTone(587, 880, 0.17, 'sine', 0.06, 75);
+  }
+
+  playGachaTick(slot: number) {
+    const pitch = slot % 2 ? 1040 : 930;
+    this.playTone(pitch, pitch * 0.6, 0.027, 'triangle', 0.056);
+  }
+
+  playGachaReveal(rarity: string, duplicate: boolean) {
+    const melody = duplicate ? [740, 587] :
+      rarity === 'Legendary' ? [587, 740, 880, 1175, 1480, 1760] :
+      rarity === 'Epic' ? [587, 740, 880, 1175, 1480] :
+      rarity === 'Rare' ? [587, 740, 880, 1175] : [587, 740, 880];
+    melody.forEach((pitch, i) => {
+      const length = i === melody.length - 1 ? 0.38 : 0.14;
+      this.playTone(pitch, pitch, length, 'triangle', 0.08, i * 85);
+      this.playTone(pitch * 2, pitch * 2, length * 0.6, 'sine', 0.023, i * 85 + 15);
+    });
+  }
+
   playWin() {
     const notes = [523, 659, 784, 1046];
     notes.forEach((n, idx) => {
@@ -378,7 +401,7 @@ class SoundManager {
   private ensureBgmAudio(): HTMLAudioElement | null {
     if (typeof window === 'undefined' || typeof Audio === 'undefined') return null;
     if (!this.bgmAudio) {
-      const audio = new Audio('/audio/slime_defense_lobby.wav');
+      const audio = new Audio(this.bgmTrack === 'gacha' ? '/audio/guardian-carousel.wav' : '/audio/slime_defense_lobby.wav');
       audio.loop = true;
       audio.preload = 'auto';
       audio.volume = this.bgmVolume;
@@ -417,7 +440,12 @@ class SoundManager {
     this.syncLobbyBgm(this.bgmShouldPlay);
   }
 
-  syncLobbyBgm(shouldPlay: boolean) {
+  syncLobbyBgm(shouldPlay: boolean, track = this.bgmTrack) {
+    if (track !== this.bgmTrack) {
+      this.bgmAudio?.pause();
+      this.bgmAudio = null;
+      this.bgmTrack = track;
+    }
     this.bgmShouldPlay = shouldPlay;
     const audio = this.bgmAudio ?? (shouldPlay ? this.ensureBgmAudio() : null);
     if (!audio) return;

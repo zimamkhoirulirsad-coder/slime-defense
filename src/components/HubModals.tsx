@@ -339,7 +339,7 @@ export const ProfileScreen: React.FC<{
                 {profile.nickname || 'New Tamer'}
               </span>
               <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-400/40 text-[10px] font-black uppercase tracking-wider text-amber-300">
-                Locked · 1× Only
+                Locked
               </span>
             </div>
             <p className="text-xs text-slate-300 mt-2">

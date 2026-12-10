@@ -259,7 +259,7 @@ export const RouletteScreen: React.FC<{
     setReelCards(generated);
     setReelOffsetPx(0);
     setSpinning(true);
-    soundFx.playPop();
+    soundFx.playGachaStart();
 
     const viewportW = viewportRef.current?.clientWidth ?? 560;
     const winnerCenterX = REEL_WINNER_INDEX * REEL_PITCH + REEL_CARD_WIDTH * 0.5;
@@ -283,7 +283,7 @@ export const RouletteScreen: React.FC<{
               const slot = Math.floor(centerOnStrip / REEL_PITCH);
               if (slot !== lastTickSlot && slot >= 0) {
                 lastTickSlot = slot;
-                soundFx.playClick();
+                soundFx.playGachaTick(slot);
               }
             }
           }
@@ -305,11 +305,7 @@ export const RouletteScreen: React.FC<{
         cancelAnimationFrame(tickRafRef.current);
         tickRafRef.current = null;
       }
-      if (isDuplicate) {
-        soundFx.playCoin();
-      } else {
-        soundFx.playWin();
-      }
+      soundFx.playGachaReveal(wonSlime.rarity, isDuplicate);
       onUpdateProfile(outcomeProfile);
       setRevealResult({
         slime: wonSlime,
@@ -486,62 +482,6 @@ export const RouletteScreen: React.FC<{
             </div>
           )}
 
-          {/* Winner / Duplicate Token Reveal Banner */}
-          {revealResult && (
-            <div className="pixel-panel border-amber-300 p-3 sm:p-4 flex flex-wrap items-center justify-between gap-3 bg-gradient-to-r from-amber-950/55 via-indigo-950/80 to-purple-950/60">
-              <div className="flex items-center gap-3 min-w-0">
-                <div
-                  className={`pixel-rarity-${revealResult.slime.rarity} w-14 h-14 rounded flex items-center justify-center shrink-0`}
-                >
-                  <SlimeSprite slime={revealResult.slime} size={46} glow animate />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span
-                      className={`pixel-tag px-2 py-0.5 text-[10px] font-black ${
-                        revealResult.isDuplicate
-                          ? 'bg-sky-400 text-slate-950'
-                          : 'bg-amber-300 text-slate-950'
-                      }`}
-                    >
-                      {revealResult.isDuplicate ? 'DUPLICATE SHARD BOUNTY' : 'NEW GUARDIAN UNLOCKED!'}
-                    </span>
-                    <span className={`pixel-tag px-1.5 py-0.5 text-[10px] font-black ${RARITY_META[revealResult.slime.rarity].badgeBg}`}>
-                      {revealResult.slime.rarity}
-                    </span>
-                    <span className={`text-xs font-extrabold ${ELEMENT_META[revealResult.slime.element].textClass}`}>
-                      {revealResult.slime.element}
-                    </span>
-                  </div>
-                  <div className="font-display text-lg font-bold text-white mt-0.5 truncate">
-                    {revealResult.slime.name} — {revealResult.slime.title}
-                  </div>
-                  {revealResult.isDuplicate ? (
-                    <div className="text-xs font-black text-emerald-300 flex items-center gap-2 mt-0.5 tabular-nums">
-                      <span>+1 Duplicate Shard gained! (Total: {revealResult.newDuplicateCount} — Infinity Mode uses base stats)</span>
-                    </div>
-                  ) : (
-                    <div className="text-xs text-slate-200 mt-0.5">
-                      ATK {revealResult.slime.baseAtk} · SPD {revealResult.slime.baseSpd} · RNG{' '}
-                      {revealResult.slime.rangeTiles.toFixed(1)} · CRIT {revealResult.slime.critChance}%
-                    </div>
-                  )}
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => handleEquipRevealed(revealResult.slime)}
-                className="lobby-cmd-btn px-3.5 py-2 rounded bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white flex items-center gap-1.5 cursor-pointer shrink-0"
-              >
-                <Shield className="w-4 h-4" />
-                <span>
-                  {profile.avatarSlimeId === revealResult.slime.id ? 'Equipped ✓' : 'Equip & Set Avatar'}
-                </span>
-              </button>
-            </div>
-          )}
-
           {/* Spin Action Buttons */}
           <div className="flex flex-wrap items-center justify-center gap-2.5">
             {activeTier.allowsFreeDaily && profile.freeRouletteAvailable && (
@@ -615,6 +555,155 @@ export const RouletteScreen: React.FC<{
           </div>
         </section>
       </main>
+
+      {/* Animated Gacha Reward Popup */}
+      {revealResult && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gacha-reward-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) {
+              soundFx.playModalClose();
+              setRevealResult(null);
+            }
+          }}
+          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-4 animate-gacha-fade"
+        >
+          <div className="pixel-panel-gold relative w-full max-w-md p-5 sm:p-6 text-center space-y-4 overflow-hidden shadow-2xl animate-gacha-pop">
+            {/* Rotating Sunburst Aura */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-24 left-1/2 -translate-x-1/2 w-80 h-80 rounded-full opacity-35 animate-gacha-rays"
+              style={{
+                background:
+                  revealResult.slime.rarity === 'Legendary'
+                    ? 'conic-gradient(from 0deg, rgba(251,191,36,0.65) 0deg 20deg, transparent 20deg 45deg, rgba(251,191,36,0.5) 45deg 65deg, transparent 65deg 90deg, rgba(251,191,36,0.65) 90deg 110deg, transparent 110deg 135deg, rgba(251,191,36,0.5) 135deg 155deg, transparent 155deg 180deg, rgba(251,191,36,0.65) 180deg 200deg, transparent 200deg 225deg, rgba(251,191,36,0.5) 225deg 245deg, transparent 245deg 270deg, rgba(251,191,36,0.65) 270deg 290deg, transparent 290deg 315deg, rgba(251,191,36,0.5) 315deg 335deg, transparent 335deg 360deg)'
+                    : revealResult.slime.rarity === 'Epic'
+                      ? 'conic-gradient(from 0deg, rgba(192,132,252,0.6) 0deg 20deg, transparent 20deg 45deg, rgba(192,132,252,0.45) 45deg 65deg, transparent 65deg 90deg, rgba(192,132,252,0.6) 90deg 110deg, transparent 110deg 135deg, rgba(192,132,252,0.45) 135deg 155deg, transparent 155deg 180deg, rgba(192,132,252,0.6) 180deg 200deg, transparent 200deg 225deg, rgba(192,132,252,0.45) 225deg 245deg, transparent 245deg 270deg, rgba(192,132,252,0.6) 270deg 290deg, transparent 290deg 315deg, rgba(192,132,252,0.45) 315deg 335deg, transparent 335deg 360deg)'
+                      : 'conic-gradient(from 0deg, rgba(56,189,248,0.55) 0deg 20deg, transparent 20deg 45deg, rgba(56,189,248,0.4) 45deg 65deg, transparent 65deg 90deg, rgba(56,189,248,0.55) 90deg 110deg, transparent 110deg 135deg, rgba(56,189,248,0.4) 135deg 155deg, transparent 155deg 180deg, rgba(56,189,248,0.55) 180deg 200deg, transparent 200deg 225deg, rgba(56,189,248,0.4) 225deg 245deg, transparent 245deg 270deg, rgba(56,189,248,0.55) 270deg 290deg, transparent 290deg 315deg, rgba(56,189,248,0.4) 315deg 335deg, transparent 335deg 360deg)',
+              }}
+            />
+
+            {/* Floating Sparkles */}
+            <Sparkles
+              aria-hidden="true"
+              className="pointer-events-none absolute top-4 left-6 w-5 h-5 text-amber-300 animate-gacha-sparkle"
+            />
+            <Sparkles
+              aria-hidden="true"
+              className="pointer-events-none absolute top-6 right-7 w-4 h-4 text-sky-300 animate-gacha-sparkle"
+              style={{ animationDelay: '0.45s' }}
+            />
+            <Sparkles
+              aria-hidden="true"
+              className="pointer-events-none absolute bottom-24 left-8 w-4 h-4 text-emerald-300 animate-gacha-sparkle"
+              style={{ animationDelay: '0.85s' }}
+            />
+
+            {/* Top Badges */}
+            <div className="relative z-10 flex items-center justify-center gap-2 flex-wrap">
+              <span
+                className={`pixel-tag px-2.5 py-0.5 text-[10px] font-black uppercase ${
+                  revealResult.isDuplicate
+                    ? 'bg-sky-400 text-slate-950'
+                    : 'bg-amber-300 text-slate-950'
+                }`}
+              >
+                {revealResult.isDuplicate ? 'Duplicate Shard' : 'New Guardian Unlocked!'}
+              </span>
+              <span
+                className={`pixel-tag px-2 py-0.5 text-[10px] font-black uppercase ${
+                  RARITY_META[revealResult.slime.rarity].badgeBg
+                }`}
+              >
+                {revealResult.slime.rarity}
+              </span>
+            </div>
+
+            {/* Center Slime Showcase */}
+            <div className="relative z-10 flex flex-col items-center">
+              <div
+                className={`pixel-rarity-${revealResult.slime.rarity} w-28 h-28 rounded-2xl border-2 border-amber-300/80 flex items-center justify-center shadow-[0_0_28px_rgba(251,191,36,0.35)]`}
+              >
+                <SlimeSprite slime={revealResult.slime} size={88} glow animate />
+              </div>
+              <h2
+                id="gacha-reward-title"
+                className="font-display text-xl sm:text-2xl font-bold text-white mt-3"
+              >
+                {revealResult.slime.name}
+              </h2>
+              <div className="text-xs font-bold text-slate-300">
+                {revealResult.slime.title} ·{' '}
+                <span className={ELEMENT_META[revealResult.slime.element].textClass}>
+                  {revealResult.slime.element}
+                </span>
+              </div>
+            </div>
+
+            {/* Stats or Duplicate Bounty */}
+            {revealResult.isDuplicate ? (
+              <div className="relative z-10 pixel-inset px-3.5 py-2.5 text-xs font-black text-emerald-300 tabular-nums">
+                +1 Duplicate Shard gained! (Total: {revealResult.newDuplicateCount})
+              </div>
+            ) : (
+              <div className="relative z-10 grid grid-cols-4 gap-1.5 pixel-inset p-2.5 text-center">
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">ATK</div>
+                  <div className="text-xs font-black text-rose-300 tabular-nums">
+                    {revealResult.slime.baseAtk}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">SPD</div>
+                  <div className="text-xs font-black text-sky-300 tabular-nums">
+                    {revealResult.slime.baseSpd}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">RNG</div>
+                  <div className="text-xs font-black text-emerald-300 tabular-nums">
+                    {revealResult.slime.rangeTiles.toFixed(1)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">CRIT</div>
+                  <div className="text-xs font-black text-amber-300 tabular-nums">
+                    {revealResult.slime.critChance}%
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Action Buttons */}
+            <div className="relative z-10 grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleEquipRevealed(revealResult.slime)}
+                className="btn-gloss-emerald py-2.5 px-3 rounded-xl text-xs font-black text-white flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                <Shield className="w-4 h-4" />
+                <span>
+                  {profile.avatarSlimeId === revealResult.slime.id
+                    ? 'Equipped ✓'
+                    : 'Equip & Set Avatar'}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  soundFx.playModalClose();
+                  setRevealResult(null);
+                }}
+                className="btn-gloss-yellow py-2.5 px-3 rounded-xl text-xs font-black text-amber-950 cursor-pointer"
+              >
+                Awesome!
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
