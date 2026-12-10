@@ -11,6 +11,31 @@ class SoundManager {
   private bgmShouldPlay = false;
   private bgmTrack: 'lobby' | 'gacha' = 'lobby';
   private bgmUnlockAttached = false;
+  private sfxAudioCache = new Map<string, HTMLAudioElement>();
+
+  private playAudioClip(url: string, volumeScale = 1, fallback?: () => void) {
+    if (!this.enabled || typeof window === 'undefined' || typeof Audio === 'undefined') return;
+    const vol = Math.max(0, Math.min(1, this.volume * volumeScale));
+    if (vol <= 0.001) return;
+    try {
+      let base = this.sfxAudioCache.get(url);
+      if (!base) {
+        base = new Audio(url);
+        base.preload = 'auto';
+        this.sfxAudioCache.set(url, base);
+      }
+      const clip = base.cloneNode(true) as HTMLAudioElement;
+      clip.volume = vol;
+      const p = clip.play();
+      if (p && typeof p.catch === 'function') {
+        p.catch(() => {
+          fallback?.();
+        });
+      }
+    } catch {
+      fallback?.();
+    }
+  }
 
   private lastResumeAttemptMs = 0;
 
@@ -284,24 +309,35 @@ class SoundManager {
   }
 
   playGachaStart() {
-    this.playTone(294, 440, 0.13, 'triangle', 0.08);
-    this.playTone(587, 880, 0.17, 'sine', 0.06, 75);
+    this.playAudioClip('/audio/gacha_spin_3250ms.wav', 0.9, () => {
+      this.playTone(294, 440, 0.13, 'triangle', 0.08);
+      this.playTone(587, 880, 0.17, 'sine', 0.06, 75);
+    });
   }
 
   playGachaTick(slot: number) {
-    const pitch = slot % 2 ? 1040 : 930;
-    this.playTone(pitch, pitch * 0.6, 0.027, 'triangle', 0.056);
+    this.playAudioClip('/audio/gacha_tick.wav', 0.75, () => {
+      const pitch = slot % 2 ? 1040 : 930;
+      this.playTone(pitch, pitch * 0.6, 0.027, 'triangle', 0.056);
+    });
   }
 
   playGachaReveal(rarity: string, duplicate: boolean) {
-    const melody = duplicate ? [740, 587] :
-      rarity === 'Legendary' ? [587, 740, 880, 1175, 1480, 1760] :
-      rarity === 'Epic' ? [587, 740, 880, 1175, 1480] :
-      rarity === 'Rare' ? [587, 740, 880, 1175] : [587, 740, 880];
-    melody.forEach((pitch, i) => {
-      const length = i === melody.length - 1 ? 0.38 : 0.14;
-      this.playTone(pitch, pitch, length, 'triangle', 0.08, i * 85);
-      this.playTone(pitch * 2, pitch * 2, length * 0.6, 'sine', 0.023, i * 85 + 15);
+    const key = duplicate
+      ? 'duplicate'
+      : rarity === 'Legendary' || rarity === 'Epic' || rarity === 'Rare'
+        ? rarity.toLowerCase()
+        : 'common';
+    this.playAudioClip(`/audio/reward_${key}.wav`, 1, () => {
+      const melody = duplicate ? [740, 587] :
+        rarity === 'Legendary' ? [587, 740, 880, 1175, 1480, 1760] :
+        rarity === 'Epic' ? [587, 740, 880, 1175, 1480] :
+        rarity === 'Rare' ? [587, 740, 880, 1175] : [587, 740, 880];
+      melody.forEach((pitch, i) => {
+        const length = i === melody.length - 1 ? 0.38 : 0.14;
+        this.playTone(pitch, pitch, length, 'triangle', 0.08, i * 85);
+        this.playTone(pitch * 2, pitch * 2, length * 0.6, 'sine', 0.023, i * 85 + 15);
+      });
     });
   }
 
