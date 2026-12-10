@@ -4864,14 +4864,15 @@ function createWalletAuthService(options) {
       ...createSessionRecord({
         address,
         chainId: challengeChainId,
-        providerName
+        providerName,
+        mode: params.mode === "walletconnect" ? "walletconnect" : "injected"
       })
     };
   };
   const createSessionRecord = (params) => {
     const ts = now();
     pruneExpired(ts);
-    const mode = "injected";
+    const mode = params.mode === "walletconnect" ? "walletconnect" : "injected";
     const jti = crypto3.randomBytes(16).toString("hex");
     const expiresAt = ts + sessionTtlMs;
     const payload = {

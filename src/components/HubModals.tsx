@@ -624,7 +624,10 @@ export const SlimeUpgradeScreen: React.FC<{
   onOpenGacha?: () => void;
 }> = ({ profile, authToken, onUpdateProfile, onBack, onOpenGacha }) => {
   const [filter, setFilter] = useState<'all' | 'upgradeable' | 'non_starter'>('all');
+  const [selectedSlimeId, setSelectedSlimeId] = useState<string | null>(null);
   const [upgradeNotice, setUpgradeNotice] = useState<string | null>(null);
+
+  const selectedSlime = selectedSlimeId ? SLIME_MAP[selectedSlimeId] ?? null : null;
 
   const ownedSlimes = SLIME_CATALOG.filter((s) => Boolean(profile.ownedSlimes[s.id]));
 
@@ -748,84 +751,242 @@ export const SlimeUpgradeScreen: React.FC<{
                 !isStarter && !isMax && dups >= duplicatesRequired && profile.gems >= gemsCost;
 
               return (
-                <div
+                <button
                   key={slime.id}
-                  className={`pixel-panel p-3 flex flex-col justify-between gap-2.5 ${
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    setSelectedSlimeId(slime.id);
+                  }}
+                  className={`pixel-panel p-3 flex items-center gap-3 text-left hover:brightness-115 active:translate-y-[2px] transition cursor-pointer ${
                     inDeck ? 'border-amber-300/80' : ''
                   }`}
                 >
-                  <div className="flex items-start gap-2.5">
-                    <div
-                      className={`pixel-rarity-${slime.rarity} w-13 h-13 rounded flex items-center justify-center shrink-0`}
-                    >
-                      <SlimeSprite slime={slime} size={42} glow staticMode />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-black text-white truncate">{slime.name}</span>
-                        {!isStarter && (
-                          <span className="pixel-tag px-1.5 py-0.5 bg-indigo-600 text-[9px] font-black text-white tabular-nums shrink-0">
-                            Lv.{lv}
-                          </span>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 mt-0.5">
-                        <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${rarity.badgeBg}`}>
-                          {rarity.label}
-                        </span>
-                        <span className={`text-[10px] font-extrabold ${elem.textClass}`}>
-                          {elem.label}
-                        </span>
-                      </div>
-                      <div className="text-[10px] font-bold text-slate-300 mt-1 tabular-nums">
-                        {isStarter
-                          ? 'Starter Guardian · Base Stats'
-                          : `Shards: ${dups} · Bonus +${(lv - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV}%`}
-                      </div>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-1.5">
-                    <button
-                      type="button"
-                      onClick={() => handleToggleArenaDeck(slime.id)}
-                      className={`px-2.5 py-1.5 rounded text-[10px] font-black cursor-pointer border shrink-0 ${
-                        inDeck
-                          ? 'bg-emerald-700/80 border-emerald-400 text-white'
-                          : 'bg-slate-900 border-slate-700 text-slate-300 hover:border-slate-500'
-                      }`}
-                    >
-                      {inDeck ? 'Equipped ✓' : '+ Equip'}
-                    </button>
-
-                    {isStarter ? (
-                      <div className="flex-1 py-1.5 px-2 rounded bg-slate-950/70 border border-slate-800 text-[10px] font-bold text-slate-400 text-center">
-                        Starter (No Upgrade)
-                      </div>
-                    ) : isMax ? (
-                      <div className="flex-1 py-1.5 px-2 rounded bg-amber-500/20 border border-amber-400/50 text-[10px] font-black text-amber-200 text-center">
-                        MAX LV.{SLIME_UPGRADE_MAX_LEVEL}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleUpgradeSlime(slime.id)}
-                        disabled={!canUpgrade}
-                        className="lobby-cmd-btn flex-1 py-1.5 px-2 rounded bg-amber-500 hover:bg-amber-400 text-[10px] font-black text-slate-950 flex items-center justify-center gap-1 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed tabular-nums"
-                      >
-                        <ArrowUp className="w-3 h-3 stroke-[3] shrink-0" />
-                        <span>
-                          {dups}/{duplicatesRequired} Dup + {gemsCost}G
-                        </span>
-                      </button>
+                  <div
+                    className={`pixel-rarity-${slime.rarity} w-14 h-14 rounded flex items-center justify-center shrink-0 relative`}
+                  >
+                    <SlimeSprite slime={slime} size={44} glow staticMode />
+                    {canUpgrade && (
+                      <span className="absolute -top-1.5 -right-1.5 px-1 py-0.5 rounded bg-emerald-400 border border-slate-950 text-[8px] font-black text-slate-950 leading-none">
+                        ↑
+                      </span>
                     )}
                   </div>
-                </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="text-xs font-black text-white truncate">{slime.name}</span>
+                      {!isStarter ? (
+                        <span className="pixel-tag px-1.5 py-0.5 bg-indigo-600 text-[9px] font-black text-white tabular-nums shrink-0">
+                          Lv.{lv}
+                        </span>
+                      ) : (
+                        <span className="pixel-tag px-1.5 py-0.5 bg-slate-700 text-[9px] font-black text-slate-200 shrink-0">
+                          Starter
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex items-center gap-1.5 mt-1 flex-wrap">
+                      <span className={`px-1.5 py-0.5 rounded text-[9px] font-black ${rarity.badgeBg}`}>
+                        {rarity.label}
+                      </span>
+                      <span className={`text-[10px] font-extrabold ${elem.textClass}`}>
+                        {elem.label}
+                      </span>
+                      {inDeck && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[9px] font-black text-emerald-200">
+                          Equipped
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[10px] font-bold text-slate-400 mt-1 tabular-nums">
+                      {isStarter
+                        ? 'Tap for stats & equip'
+                        : isMax
+                          ? `MAX Lv.${SLIME_UPGRADE_MAX_LEVEL} · Tap for stats`
+                          : `Shards ${dups}/${duplicatesRequired} · Tap to upgrade`}
+                    </div>
+                  </div>
+                </button>
               );
             })}
           </div>
         )}
       </main>
+
+      {/* Slime Stats & Upgrade Popup */}
+      {selectedSlime && (() => {
+        const rarity = RARITY_META[selectedSlime.rarity];
+        const elem = ELEMENT_META[selectedSlime.element];
+        const inDeck = (profile.equippedDeckIds ?? []).includes(selectedSlime.id);
+        const isAvatar = profile.avatarSlimeId === selectedSlime.id;
+        const isStarter = isStarterSlime(selectedSlime.id);
+        const ownedData = profile.ownedSlimes[selectedSlime.id];
+        const lv = isStarter ? 1 : Math.max(1, ownedData?.level ?? 1);
+        const dups = isStarter ? 0 : Math.max(0, ownedData?.duplicates ?? 0);
+        const isMax = lv >= SLIME_UPGRADE_MAX_LEVEL;
+        const { duplicatesRequired, gemsCost } = getSlimeUpgradeCost(lv, selectedSlime.rarity);
+        const canUpgrade =
+          !isStarter && !isMax && dups >= duplicatesRequired && profile.gems >= gemsCost;
+        const bonusPct = (lv - 1) * SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV;
+
+        return (
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="slime-upgrade-modal-title"
+            onClick={(e) => {
+              if (e.target === e.currentTarget) {
+                soundFx.playModalClose();
+                setSelectedSlimeId(null);
+              }
+            }}
+            className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-4"
+          >
+            <div className="pixel-panel-gold w-full max-w-md max-h-[90dvh] overflow-y-auto p-4 sm:p-5 space-y-3.5 text-white shadow-2xl">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div
+                    className={`pixel-rarity-${selectedSlime.rarity} w-18 h-18 rounded-xl border-2 border-amber-300/70 flex items-center justify-center shrink-0`}
+                  >
+                    <SlimeSprite slime={selectedSlime} size={62} glow animate />
+                  </div>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span className={`px-1.5 py-0.5 rounded text-[10px] font-black ${rarity.badgeBg}`}>
+                        {rarity.label}
+                      </span>
+                      <span className={`text-xs font-extrabold ${elem.textClass}`}>
+                        {elem.label}
+                      </span>
+                      {!isStarter && (
+                        <span className="pixel-tag px-1.5 py-0.5 bg-indigo-600 text-[10px] font-black text-white tabular-nums">
+                          Lv.{lv}
+                        </span>
+                      )}
+                    </div>
+                    <h2
+                      id="slime-upgrade-modal-title"
+                      className="font-display text-lg sm:text-xl font-bold text-white mt-0.5 truncate"
+                    >
+                      {selectedSlime.name}
+                    </h2>
+                    <div className="text-[11px] text-slate-300 truncate">{selectedSlime.title}</div>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playModalClose();
+                    setSelectedSlimeId(null);
+                  }}
+                  aria-label="Close slime details"
+                  className="lobby-icon-tile w-8 h-8 rounded-lg flex items-center justify-center shrink-0 cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {/* Base Stats Grid */}
+              <div className="grid grid-cols-4 gap-1.5 pixel-inset p-2.5 text-center">
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">ATK</div>
+                  <div className="text-xs font-black text-rose-300 tabular-nums">
+                    {selectedSlime.baseAtk}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">SPD</div>
+                  <div className="text-xs font-black text-sky-300 tabular-nums">
+                    {selectedSlime.baseSpd}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">RNG</div>
+                  <div className="text-xs font-black text-emerald-300 tabular-nums">
+                    {selectedSlime.rangeTiles.toFixed(1)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[9px] font-bold text-slate-400">CRIT</div>
+                  <div className="text-xs font-black text-amber-300 tabular-nums">
+                    {selectedSlime.critChance}%
+                  </div>
+                </div>
+              </div>
+
+              {selectedSlime.description && (
+                <div className="rounded-xl bg-slate-900/90 border border-slate-700 px-3 py-2 text-[11px] text-slate-300 leading-relaxed">
+                  {selectedSlime.description}
+                </div>
+              )}
+
+              {/* Upgrade Box */}
+              <div className="rounded-xl bg-slate-900/90 border border-slate-700 p-3 space-y-2">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-black text-slate-200">Squad Bonus</span>
+                  <span className="font-black text-emerald-300 tabular-nums">+{bonusPct}%</span>
+                </div>
+                {isStarter ? (
+                  <div className="py-2 px-3 rounded-lg bg-slate-950 border border-slate-800 text-[11px] font-bold text-slate-400 text-center">
+                    Starter Guardian · Base Stats Only (No Upgrade)
+                  </div>
+                ) : isMax ? (
+                  <div className="py-2 px-3 rounded-lg bg-amber-500/20 border border-amber-400/50 text-xs font-black text-amber-200 text-center">
+                    MAX LEVEL (Lv.{SLIME_UPGRADE_MAX_LEVEL})
+                  </div>
+                ) : (
+                  <>
+                    <div className="flex items-center justify-between text-[11px] font-bold text-slate-300 tabular-nums">
+                      <span>Shards: {dups} / {duplicatesRequired}</span>
+                      <span>Cost: {gemsCost.toLocaleString()} Gems</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleUpgradeSlime(selectedSlime.id)}
+                      disabled={!canUpgrade}
+                      className="btn-gloss-yellow w-full py-2.5 px-3 rounded-xl text-xs font-black text-amber-950 flex items-center justify-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed tabular-nums"
+                    >
+                      <ArrowUp className="w-4 h-4 stroke-[3]" />
+                      <span>
+                        Upgrade to Lv.{lv + 1} ({dups}/{duplicatesRequired} Shards + {gemsCost} Gems)
+                      </span>
+                    </button>
+                  </>
+                )}
+              </div>
+
+              {/* Deck & Avatar Actions */}
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => handleToggleArenaDeck(selectedSlime.id)}
+                  className={`py-2 px-3 rounded-xl text-xs font-black border cursor-pointer ${
+                    inDeck
+                      ? 'bg-emerald-700/80 border-emerald-400 text-white'
+                      : 'bg-slate-900 border-slate-600 text-slate-200 hover:border-slate-400'
+                  }`}
+                >
+                  {inDeck ? 'Equipped in Deck ✓' : '+ Equip to Deck'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    soundFx.playSelect();
+                    onUpdateProfile({ ...profile, avatarSlimeId: selectedSlime.id });
+                  }}
+                  className={`py-2 px-3 rounded-xl text-xs font-black border cursor-pointer ${
+                    isAvatar
+                      ? 'bg-amber-500/25 border-amber-300 text-amber-200'
+                      : 'bg-slate-900 border-slate-600 text-slate-200 hover:border-slate-400'
+                  }`}
+                >
+                  {isAvatar ? 'Lobby Avatar ✓' : 'Set as Avatar'}
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 };

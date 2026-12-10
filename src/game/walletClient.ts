@@ -148,7 +148,7 @@ async function submitSignedChallenge(params: {
   signature: string;
   nonce: string;
   providerName: string;
-  mode: 'injected';
+  mode: 'injected' | 'walletconnect';
 }): Promise<{ token: string; session: WalletSession }> {
   const res = await fetch('/api/auth/verify', {
     method: 'POST',
@@ -169,14 +169,63 @@ async function submitSignedChallenge(params: {
   };
 }
 
-export async function signInWithInjectedWallet(
-  option: DetectedWalletOption,
+let activeWalletProvider: Eip1193Provider | null = null;
+let activeWcDisconnect: (() => Promise<void>) | null = null;
+
+function getWalletConnectProjectId(): string {
+  const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+  return env?.VITE_WALLETCONNECT_PROJECT_ID?.trim() ?? '';
+}
+
+export function isWalletConnectConfigured(): boolean {
+  return getWalletConnectProjectId().length > 0;
+}
+
+async function initWalletConnectProvider(showQrModal: boolean): Promise<Eip1193Provider & {
+  connect: () => Promise<void>;
+  disconnect?: () => Promise<void>;
+  session?: unknown;
+}> {
+  const projectId = getWalletConnectProjectId();
+  if (!projectId) {
+    throw new Error(
+      'WalletConnect is not configured yet (missing VITE_WALLETCONNECT_PROJECT_ID).',
+    );
+  }
+  const { EthereumProvider } = await import('@walletconnect/ethereum-provider');
+  const provider = await EthereumProvider.init({
+    projectId,
+    chains: [BASE_CHAIN_ID],
+    optionalChains: [1],
+    showQrModal,
+    metadata: {
+      name: 'Slime Defense',
+      description: 'Pixel-art tower defense on Base',
+      url: typeof window !== 'undefined' ? window.location.origin : 'https://slimedefense.com',
+      icons: [
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/assets/icons/icon-192.png`
+          : 'https://slimedefense.com/assets/icons/icon-192.png',
+      ],
+    },
+  });
+  return provider as unknown as Eip1193Provider & {
+    connect: () => Promise<void>;
+    disconnect?: () => Promise<void>;
+    session?: unknown;
+  };
+}
+
+async function signInWithEip1193Provider(
+  provider: Eip1193Provider,
+  providerName: string,
+  mode: 'injected' | 'walletconnect',
   onStage?: (stage: WalletSignInStage) => void,
 ): Promise<{ token: string; session: WalletSession; profile?: PlayerProfile }> {
   onStage?.('connecting');
   let accountsRaw: unknown;
   try {
-    accountsRaw = await option.provider.request({ method: 'eth_requestAccounts' });
+    accountsRaw = await provider.request({ method: 'eth_requestAccounts' });
   } catch (err) {
     const code = (err as { code?: number } | null)?.code;
     if (code === 4001) {
@@ -190,15 +239,15 @@ export async function signInWithInjectedWallet(
     throw new Error('No wallet account selected.');
   }
 
-  let chainId = 1;
+  let chainId = BASE_CHAIN_ID;
   try {
-    const chainHex = await option.provider.request({ method: 'eth_chainId' });
+    const chainHex = await provider.request({ method: 'eth_chainId' });
     if (typeof chainHex === 'string') {
       const parsed = Number.parseInt(chainHex, 16);
       if (Number.isInteger(parsed) && parsed > 0) chainId = parsed;
     }
   } catch {
-    chainId = 1;
+    chainId = BASE_CHAIN_ID;
   }
 
   onStage?.('challenging');
@@ -207,7 +256,7 @@ export async function signInWithInjectedWallet(
   onStage?.('signing');
   let sigRaw: unknown;
   try {
-    sigRaw = await option.provider.request({
+    sigRaw = await provider.request({
       method: 'personal_sign',
       params: [challenge.message, challenge.address],
     });
@@ -217,7 +266,7 @@ export async function signInWithInjectedWallet(
       throw new Error('Signature request was cancelled in your wallet.');
     }
     // Fallback parameter order for older mobile wallet providers
-    sigRaw = await option.provider.request({
+    sigRaw = await provider.request({
       method: 'personal_sign',
       params: [challenge.address, challenge.message],
     });
@@ -231,9 +280,11 @@ export async function signInWithInjectedWallet(
     address: challenge.address,
     signature: sigRaw,
     nonce: challenge.nonce,
-    providerName: option.name,
-    mode: 'injected',
+    providerName,
+    mode,
   });
+
+  activeWalletProvider = provider;
 
   // Fetch server-persisted profile if available
   let serverProfile: PlayerProfile | undefined;
@@ -253,6 +304,26 @@ export async function signInWithInjectedWallet(
     ...auth,
     profile: serverProfile,
   };
+}
+
+export async function signInWithInjectedWallet(
+  option: DetectedWalletOption,
+  onStage?: (stage: WalletSignInStage) => void,
+): Promise<{ token: string; session: WalletSession; profile?: PlayerProfile }> {
+  activeWcDisconnect = null;
+  return signInWithEip1193Provider(option.provider, option.name, 'injected', onStage);
+}
+
+export async function signInWithWalletConnect(
+  onStage?: (stage: WalletSignInStage) => void,
+): Promise<{ token: string; session: WalletSession; profile?: PlayerProfile }> {
+  onStage?.('connecting');
+  const wcProvider = await initWalletConnectProvider(true);
+  await wcProvider.connect();
+  activeWcDisconnect = wcProvider.disconnect
+    ? () => wcProvider.disconnect!().catch(() => {})
+    : null;
+  return signInWithEip1193Provider(wcProvider, 'WalletConnect', 'walletconnect', onStage);
 }
 
 const SESSION_STORAGE_KEY = 'slime_defense_session_v1';
@@ -304,6 +375,12 @@ export function clearPersistedWalletSession(): void {
 
 export async function logoutWalletSession(token: string | null): Promise<void> {
   clearPersistedWalletSession();
+  activeWalletProvider = null;
+  if (activeWcDisconnect) {
+    const fn = activeWcDisconnect;
+    activeWcDisconnect = null;
+    await fn();
+  }
   if (!token) return;
   try {
     await fetch('/api/auth/logout', {
@@ -363,11 +440,29 @@ export async function sendTreasuryPayment(params: {
   amountEth: string;
   amountUsd: number;
 }): Promise<{ txHash: string; chainId: number; asset: PaymentAsset }> {
-  const wallets = await discoverInjectedWallets(120);
-  const provider = wallets[0]?.provider ?? window.ethereum;
+  let provider: Eip1193Provider | undefined = activeWalletProvider ?? undefined;
+  if (!provider && loadPersistedWalletSession()?.session.mode === 'walletconnect' && isWalletConnectConfigured()) {
+    try {
+      const wc = await initWalletConnectProvider(false);
+      if (wc.session) {
+        provider = wc;
+        activeWalletProvider = wc;
+      } else {
+        await wc.connect();
+        provider = wc;
+        activeWalletProvider = wc;
+      }
+    } catch {
+      // Fallback to injected discovery below
+    }
+  }
+  if (!provider) {
+    const wallets = await discoverInjectedWallets(120);
+    provider = wallets[0]?.provider ?? window.ethereum;
+  }
   if (!provider) {
     throw new Error(
-      'No Web3 wallet detected. Connect MetaMask / Trust / OKX first.',
+      'No Web3 wallet detected. Connect via WalletConnect or MetaMask / Trust / OKX first.',
     );
   }
 

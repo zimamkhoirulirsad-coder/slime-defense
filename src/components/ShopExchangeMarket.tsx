@@ -607,7 +607,7 @@ export const ExchangeScreen: React.FC<{
           role="dialog"
           aria-modal="true"
           aria-labelledby="slimepass-gate-title"
-          className="fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-md flex items-center justify-center p-2.5 sm:p-4"
+          className="fixed inset-0 z-50 bg-[#070b1d] flex items-center justify-center p-2.5 sm:p-4"
         >
           <div className="pixel-panel-gold w-full max-w-md max-h-[calc(100dvh-1.25rem)] overflow-y-auto p-3.5 sm:p-5 space-y-2.5 sm:space-y-3.5 shadow-2xl">
             <div className="flex items-center justify-between gap-2.5">

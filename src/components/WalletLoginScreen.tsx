@@ -9,7 +9,9 @@ import {
   type DetectedWalletOption,
   type WalletSignInStage,
   discoverInjectedWallets,
+  isWalletConnectConfigured,
   signInWithInjectedWallet,
+  signInWithWalletConnect,
 } from '../game/walletClient';
 import { FloatingToast } from './FloatingToast';
 import { SlimeSprite } from './SlimeSprite';
@@ -89,8 +91,25 @@ export const WalletLoginScreen: React.FC<{
     } else {
       soundFx.playError();
       setErrorMsg(
-        'No browser wallet extension detected (MetaMask / Rabby / OKX). Install a Web3 wallet extension or open in a Web3 wallet browser.',
+        'No browser wallet extension detected (MetaMask / Rabby / OKX). Install a Web3 wallet extension or use WalletConnect.',
       );
+    }
+  };
+
+  const handleConnectWalletConnect = async () => {
+    soundFx.playClick();
+    setErrorMsg(null);
+    setBusyWalletId('walletconnect');
+    try {
+      const res = await signInWithWalletConnect((s) => setStage(s));
+      soundFx.playWin();
+      onAuthenticated(res);
+    } catch (err) {
+      soundFx.playError();
+      setErrorMsg(err instanceof Error ? err.message : 'WalletConnect sign-in failed.');
+    } finally {
+      setBusyWalletId(null);
+      setStage(null);
     }
   };
 
@@ -159,41 +178,64 @@ export const WalletLoginScreen: React.FC<{
               <Loader2 className="w-4 h-4 animate-spin text-[#f6c443]" />
               <span>Checking wallet...</span>
             </div>
-          ) : detectedWallets.length > 0 ? (
-            detectedWallets.map((w) => (
-              <button
-                key={w.id}
-                type="button"
-                disabled={Boolean(busyWalletId)}
-                onClick={() => handleConnectInjected(w)}
-                className="w-full py-3 px-4 bg-[#f5b726] hover:bg-[#ffc83d] active:translate-y-[3px] border-[3px] border-[#1f1204] shadow-[inset_0_3px_0_#ffe89a,inset_0_-3px_0_#c67b08,0_4px_0_#070b1a] active:shadow-[inset_0_3px_0_#ffe89a,0_1px_0_#070b1a] flex items-center justify-center gap-2.5 text-sm font-black text-[#261202] cursor-pointer transition-transform disabled:opacity-60 disabled:cursor-not-allowed"
-              >
-                {w.icon ? (
-                  <img
-                    src={w.icon}
-                    alt=""
-                    className="w-5 h-5 object-contain shrink-0"
-                  />
-                ) : (
-                  <Wallet className="w-5 h-5 shrink-0" />
-                )}
-                <span className="font-display tracking-wide truncate">
-                  Connect {w.name}
-                </span>
-              </button>
-            ))
           ) : (
             <div className="space-y-2">
-              <button
-                type="button"
-                disabled={Boolean(busyWalletId)}
-                onClick={handleRetryWeb3}
-                className="w-full py-3 px-4 bg-[#f5b726] hover:bg-[#ffc83d] active:translate-y-[3px] border-[3px] border-[#1f1204] shadow-[inset_0_3px_0_#ffe89a,inset_0_-3px_0_#c67b08,0_4px_0_#070b1a] active:shadow-[inset_0_3px_0_#ffe89a,0_1px_0_#070b1a] flex items-center justify-center gap-2 text-sm font-black text-[#261202] cursor-pointer disabled:opacity-60"
-              >
-                <Wallet className="w-5 h-5 shrink-0" />
-                <span className="font-display tracking-wide">Connect Wallet</span>
-              </button>
-              {typeof window !== 'undefined' && (
+              {detectedWallets.length > 0 ? (
+                detectedWallets.map((w) => (
+                  <button
+                    key={w.id}
+                    type="button"
+                    disabled={Boolean(busyWalletId)}
+                    onClick={() => handleConnectInjected(w)}
+                    className="w-full py-2.5 px-4 bg-[#f5b726] hover:bg-[#ffc83d] active:translate-y-[3px] border-[3px] border-[#1f1204] shadow-[inset_0_3px_0_#ffe89a,inset_0_-3px_0_#c67b08,0_4px_0_#070b1a] active:shadow-[inset_0_3px_0_#ffe89a,0_1px_0_#070b1a] flex items-center justify-center gap-2.5 text-sm font-black text-[#261202] cursor-pointer transition-transform disabled:opacity-60 disabled:cursor-not-allowed"
+                  >
+                    {w.icon ? (
+                      <img
+                        src={w.icon}
+                        alt=""
+                        className="w-5 h-5 object-contain shrink-0"
+                      />
+                    ) : (
+                      <Wallet className="w-5 h-5 shrink-0" />
+                    )}
+                    <span className="font-display tracking-wide truncate">
+                      Connect {w.name}
+                    </span>
+                  </button>
+                ))
+              ) : (
+                !isWalletConnectConfigured() && (
+                  <button
+                    type="button"
+                    disabled={Boolean(busyWalletId)}
+                    onClick={handleRetryWeb3}
+                    className="w-full py-2.5 px-4 bg-[#f5b726] hover:bg-[#ffc83d] active:translate-y-[3px] border-[3px] border-[#1f1204] shadow-[inset_0_3px_0_#ffe89a,inset_0_-3px_0_#c67b08,0_4px_0_#070b1a] active:shadow-[inset_0_3px_0_#ffe89a,0_1px_0_#070b1a] flex items-center justify-center gap-2 text-sm font-black text-[#261202] cursor-pointer disabled:opacity-60"
+                  >
+                    <Wallet className="w-5 h-5 shrink-0" />
+                    <span className="font-display tracking-wide">Connect Wallet</span>
+                  </button>
+                )
+              )}
+
+              {isWalletConnectConfigured() && (
+                <button
+                  type="button"
+                  disabled={Boolean(busyWalletId)}
+                  onClick={handleConnectWalletConnect}
+                  className={`w-full py-2.5 px-4 border-[3px] flex items-center justify-center gap-2 text-sm font-black cursor-pointer disabled:opacity-60 ${
+                    detectedWallets.length === 0
+                      ? 'bg-[#f5b726] hover:bg-[#ffc83d] border-[#1f1204] text-[#261202] shadow-[inset_0_3px_0_#ffe89a,inset_0_-3px_0_#c67b08,0_4px_0_#070b1a]'
+                      : 'bg-[#1a2b5c] hover:bg-[#243b7a] border-[#5f82d8] text-sky-100 shadow-[inset_0_2px_0_#7aa3ff44,0_4px_0_#070b1a]'
+                  }`}
+                >
+                  <Wallet className="w-5 h-5 shrink-0" />
+                  <span className="font-display tracking-wide">
+                    WalletConnect (Mobile / QR)
+                  </span>
+                </button>
+              )}
+
+              {detectedWallets.length === 0 && !isWalletConnectConfigured() && typeof window !== 'undefined' && (
                 <div className="grid grid-cols-3 gap-1.5">
                   <a
                     href={`https://metamask.app.link/dapp/${window.location.host}${window.location.pathname}`}

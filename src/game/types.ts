@@ -263,7 +263,7 @@ export interface WalletSession {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected';
+  mode: 'injected' | 'walletconnect';
   issuedAt: number;
   expiresAt: number;
 }

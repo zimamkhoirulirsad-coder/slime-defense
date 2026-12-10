@@ -5,7 +5,7 @@ export interface WalletAuthSession {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected';
+  mode: 'injected' | 'walletconnect';
   issuedAt: number;
   expiresAt: number;
 }
@@ -23,7 +23,7 @@ interface TokenPayload {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected';
+  mode: 'injected' | 'walletconnect';
   iat: number;
   exp: number;
 }
@@ -308,6 +308,7 @@ export function createWalletAuthService(options?: {
         address,
         chainId: challengeChainId,
         providerName,
+        mode: params.mode === 'walletconnect' ? 'walletconnect' : 'injected',
       }),
     };
   };
@@ -316,10 +317,11 @@ export function createWalletAuthService(options?: {
     address: string;
     chainId: number;
     providerName: string;
+    mode?: 'injected' | 'walletconnect';
   }): { token: string; session: WalletAuthSession } => {
     const ts = now();
     pruneExpired(ts);
-    const mode = 'injected' as const;
+    const mode = params.mode === 'walletconnect' ? ('walletconnect' as const) : ('injected' as const);
     const jti = crypto.randomBytes(16).toString('hex');
     const expiresAt = ts + sessionTtlMs;
     const payload: TokenPayload = {
