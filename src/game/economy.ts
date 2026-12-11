@@ -774,8 +774,8 @@ export function createDefaultQuests(): QuestItem[] {
       type: 'kills',
       target: 25,
       progress: 0,
-      rewardType: 'orichalcum',
-      rewardAmount: 30,
+      rewardType: 'gems',
+      rewardAmount: 10,
       claimed: false,
     },
     {
@@ -786,7 +786,7 @@ export function createDefaultQuests(): QuestItem[] {
       target: 10,
       progress: 0,
       rewardType: 'gems',
-      rewardAmount: 50,
+      rewardAmount: 10,
       claimed: false,
     },
     {
@@ -796,8 +796,8 @@ export function createDefaultQuests(): QuestItem[] {
       type: 'merges',
       target: 4,
       progress: 0,
-      rewardType: 'orichalcum',
-      rewardAmount: 40,
+      rewardType: 'gems',
+      rewardAmount: 15,
       claimed: false,
     },
     {
@@ -807,8 +807,8 @@ export function createDefaultQuests(): QuestItem[] {
       type: 'rounds',
       target: 5,
       progress: 0,
-      rewardType: 'orichalcum',
-      rewardAmount: 45,
+      rewardType: 'gems',
+      rewardAmount: 15,
       claimed: false,
     },
   ];

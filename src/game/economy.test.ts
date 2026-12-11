@@ -266,8 +266,9 @@ test('roulette and quest Orichalcum rewards go directly to Ready Orichalcum and 
     assert.notEqual(slice.rewardType as string, 'coins');
   }
   const quests = createDefaultQuests();
-  const mergeQuest = quests.find((q) => q.id === 'q_merges');
-  assert.equal(mergeQuest?.rewardType, 'orichalcum');
+  for (const q of quests) {
+    assert.equal(q.rewardType, 'gems');
+  }
 
   const profile = createInitialProfile();
   const rewarded = applyRewardToProfile(profile, 'orichalcum', 30);
