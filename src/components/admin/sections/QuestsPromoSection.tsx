@@ -13,7 +13,7 @@ import {
 export const QuestsPromoSection: React.FC<AdminSectionProps> = ({ data, busy, onAction }) => {
   const [qTitle, setQTitle] = useState('');
   const [qDesc, setQDesc] = useState('');
-  const [qType, setQType] = useState<'kills' | 'summons' | 'merges' | 'rounds' | 'arena'>('kills');
+  const [qType, setQType] = useState<'kills' | 'summons' | 'merges' | 'rounds'>('kills');
   const [qTarget, setQTarget] = useState('30');
   const [qRewardType, setQRewardType] = useState<'gems' | 'orichalcum' | 'tickets'>('orichalcum');
   const [qRewardAmount, setQRewardAmount] = useState('45');
@@ -67,7 +67,6 @@ export const QuestsPromoSection: React.FC<AdminSectionProps> = ({ data, busy, on
               <option value="summons">Type: Summons</option>
               <option value="merges">Type: Merges</option>
               <option value="rounds">Type: Rounds</option>
-              <option value="arena">Type: Arena</option>
             </select>
             <input
               value={qDesc}
@@ -330,7 +329,7 @@ export const QuestsPromoSection: React.FC<AdminSectionProps> = ({ data, busy, on
         <AdminCard featureId={54} title="Roulette Segment Weights & Rewards">
           <div className="space-y-2 max-h-60 overflow-y-auto">
             {slicesDraft.map((s, idx) => (
-              <div key={s.id} className="grid grid-cols-4 gap-2 items-center text-xs">
+              <div key={s.id} className="grid grid-cols-2 sm:grid-cols-4 gap-2 items-center text-xs">
                 <input
                   value={s.label}
                   onChange={(e) => {

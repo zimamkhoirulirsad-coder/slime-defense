@@ -1246,8 +1246,12 @@ export const BattleScreen: React.FC<BattleScreenProps> = ({
   };
 
   const handleSummon = () => {
-    const ownedIds = Object.keys(profile.ownedSlimes);
-    const res = summonRandomSlime(battleRef.current, ownedIds);
+    const deckIds = (profile.equippedDeckIds ?? [])
+      .filter((id) => Boolean(profile.ownedSlimes[id]))
+      .slice(0, 3);
+    const summonPool =
+      deckIds.length > 0 ? deckIds : Object.keys(profile.ownedSlimes).slice(0, 3);
+    const res = summonRandomSlime(battleRef.current, summonPool);
     if (res.summoned) {
       soundFx.playSummon();
       runMetricsRef.current.summonsUsed += 1;

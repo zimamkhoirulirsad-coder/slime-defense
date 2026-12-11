@@ -283,13 +283,27 @@ export const AdminPanel: React.FC<{
               <div className="text-[11px] text-slate-400 truncate">Operations Console</div>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onExitAdmin}
-            className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer shrink-0"
-          >
-            ← Game
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={onExitAdmin}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-xs font-semibold text-slate-300 hover:text-white cursor-pointer shrink-0"
+            >
+              ← Game
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                void adminLogout(token);
+                setToken(null);
+                setData(null);
+              }}
+              aria-label="Logout"
+              className="lg:hidden px-2.5 py-1.5 rounded-lg bg-rose-950/70 hover:bg-rose-900/70 border border-rose-500/40 text-xs font-semibold text-rose-200 flex items-center gap-1 cursor-pointer shrink-0"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+            </button>
+          </div>
         </div>
 
         <button
@@ -304,7 +318,7 @@ export const AdminPanel: React.FC<{
           <kbd className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-slate-300">Ctrl+K</kbd>
         </button>
 
-        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0">
+        <nav className="flex lg:flex-col gap-1 overflow-x-auto pb-1 lg:pb-0 -mx-1 px-1">
           {ADMIN_TABS.map((t) => {
             const active = activeTab === t.id;
             const Icon = TAB_ICON[t.id] ?? Activity;
@@ -313,7 +327,7 @@ export const AdminPanel: React.FC<{
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-2.5 px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap transition cursor-pointer ${
+                className={`flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
                   active
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-slate-300 hover:bg-slate-900 hover:text-white'
@@ -371,11 +385,19 @@ export const AdminPanel: React.FC<{
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 min-w-0 overflow-y-auto">
-        <div className="max-w-7xl mx-auto p-4 sm:p-6 space-y-5">
-          <header className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-800/80">
-            <div>
-              <h1 className="text-xl sm:text-2xl font-bold text-white tracking-tight">
+      <main className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden">
+        <div className="max-w-7xl mx-auto p-3 sm:p-5 lg:p-6 space-y-4 sm:space-y-5">
+          <header className="flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 pb-3.5 sm:pb-4 border-b border-slate-800/80">
+            <div className="min-w-0">
+              <div className="lg:hidden flex items-center gap-1.5 text-[10px] font-semibold text-slate-400 mb-0.5">
+                <span
+                  className={`w-2 h-2 rounded-full ${
+                    data?.supabaseStatus.connected ? 'bg-emerald-400' : 'bg-amber-400'
+                  }`}
+                />
+                <span>{data?.supabaseStatus.connected ? 'Supabase Online' : 'Local Fallback'}</span>
+              </div>
+              <h1 className="text-lg sm:text-2xl font-bold text-white tracking-tight truncate">
                 {ADMIN_TABS.find((t) => t.id === activeTab)?.label}
               </h1>
               <p className="text-xs text-slate-400 mt-0.5">

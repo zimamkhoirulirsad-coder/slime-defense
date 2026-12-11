@@ -178,7 +178,7 @@ export const LiveOpsMailSection: React.FC<AdminSectionProps> = ({ data, busy, on
               className={inputCls}
             />
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <label className="space-y-1">
                 <span className="text-[10px] text-slate-400">Gold Mult (#067)</span>
                 <input

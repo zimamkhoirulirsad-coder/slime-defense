@@ -637,20 +637,6 @@ export const SlimeUpgradeScreen: React.FC<{
 
   const ownedSlimes = SLIME_CATALOG.filter((s) => Boolean(profile.ownedSlimes[s.id]));
 
-  const handleToggleArenaDeck = (slimeId: string) => {
-    const current = [...(profile.equippedDeckIds ?? [])];
-    if (current.includes(slimeId)) {
-      if (current.length <= 1) return;
-      soundFx.playClick();
-      onUpdateProfile({ ...profile, equippedDeckIds: current.filter((id) => id !== slimeId) });
-      return;
-    }
-    const next = [...current, slimeId];
-    if (next.length > 3) next.shift();
-    soundFx.playSelect();
-    onUpdateProfile({ ...profile, equippedDeckIds: next });
-  };
-
   const handleUpgradeSlime = async (slimeId: string) => {
     const name = SLIME_MAP[slimeId]?.name ?? slimeId;
     if (authToken) {
@@ -697,7 +683,7 @@ export const SlimeUpgradeScreen: React.FC<{
 
   return (
     <div className="pixel-screen-shell text-white pb-12">
-      <SubScreenHeader title="Slime Upgrade & Deck" profile={profile} onBack={onBack} />
+      <SubScreenHeader title="Slime Upgrade" profile={profile} onBack={onBack} />
 
       <main className="max-w-5xl mx-auto safe-px pt-3.5 sm:pt-5 space-y-4">
         <FloatingToast message={upgradeNotice} onClose={() => setUpgradeNotice(null)} />
@@ -746,7 +732,6 @@ export const SlimeUpgradeScreen: React.FC<{
             {filteredSlimes.map((slime) => {
               const rarity = RARITY_META[slime.rarity];
               const elem = ELEMENT_META[slime.element];
-              const inDeck = (profile.equippedDeckIds ?? []).includes(slime.id);
               const isStarter = isStarterSlime(slime.id);
               const ownedData = profile.ownedSlimes[slime.id];
               const lv = isStarter ? 1 : Math.max(1, ownedData?.level ?? 1);
@@ -764,9 +749,7 @@ export const SlimeUpgradeScreen: React.FC<{
                     soundFx.playSelect();
                     setSelectedSlimeId(slime.id);
                   }}
-                  className={`pixel-panel p-3 flex items-center gap-3 text-left hover:brightness-115 active:translate-y-[2px] transition cursor-pointer ${
-                    inDeck ? 'border-amber-300/80' : ''
-                  }`}
+                  className="pixel-panel p-3 flex items-center gap-3 text-left hover:brightness-115 active:translate-y-[2px] transition cursor-pointer"
                 >
                   <div
                     className={`pixel-rarity-${slime.rarity} w-14 h-14 rounded flex items-center justify-center shrink-0 relative`}
@@ -798,15 +781,10 @@ export const SlimeUpgradeScreen: React.FC<{
                       <span className={`text-[10px] font-extrabold ${elem.textClass}`}>
                         {elem.label}
                       </span>
-                      {inDeck && (
-                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/25 border border-emerald-400/50 text-[9px] font-black text-emerald-200">
-                          Equipped
-                        </span>
-                      )}
                     </div>
                     <div className="text-[10px] font-bold text-slate-400 mt-1 tabular-nums">
                       {isStarter
-                        ? 'Tap for stats & equip'
+                        ? 'Tap for stats'
                         : isMax
                           ? `MAX Lv.${SLIME_UPGRADE_MAX_LEVEL} · Tap for stats`
                           : `Shards ${dups}/${duplicatesRequired} · Tap to upgrade`}
@@ -823,7 +801,6 @@ export const SlimeUpgradeScreen: React.FC<{
       {selectedSlime && (() => {
         const rarity = RARITY_META[selectedSlime.rarity];
         const elem = ELEMENT_META[selectedSlime.element];
-        const inDeck = (profile.equippedDeckIds ?? []).includes(selectedSlime.id);
         const isAvatar = profile.avatarSlimeId === selectedSlime.id;
         const isStarter = isStarterSlime(selectedSlime.id);
         const ownedData = profile.ownedSlimes[selectedSlime.id];
@@ -961,32 +938,21 @@ export const SlimeUpgradeScreen: React.FC<{
                 )}
               </div>
 
-              {/* Deck & Avatar Actions */}
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleToggleArenaDeck(selectedSlime.id)}
-                  className={`py-2 px-3 rounded-xl text-xs font-black border cursor-pointer ${
-                    inDeck
-                      ? 'bg-emerald-700/80 border-emerald-400 text-white'
-                      : 'bg-slate-900 border-slate-600 text-slate-200 hover:border-slate-400'
-                  }`}
-                >
-                  {inDeck ? 'Equipped in Deck ✓' : '+ Equip to Deck'}
-                </button>
+              {/* Avatar Action */}
+              <div>
                 <button
                   type="button"
                   onClick={() => {
                     soundFx.playSelect();
                     onUpdateProfile({ ...profile, avatarSlimeId: selectedSlime.id });
                   }}
-                  className={`py-2 px-3 rounded-xl text-xs font-black border cursor-pointer ${
+                  className={`w-full py-2 px-3 rounded-xl text-xs font-black border cursor-pointer ${
                     isAvatar
                       ? 'bg-amber-500/25 border-amber-300 text-amber-200'
                       : 'bg-slate-900 border-slate-600 text-slate-200 hover:border-slate-400'
                   }`}
                 >
-                  {isAvatar ? 'Lobby Avatar ✓' : 'Set as Avatar'}
+                  {isAvatar ? 'Lobby Avatar ✓' : 'Set as Lobby Avatar'}
                 </button>
               </div>
             </div>
@@ -1620,6 +1586,183 @@ export const LobbyModalOverlay: React.FC<{
             )}
           </div>
         )}
+      </div>
+    </div>
+  );
+};
+
+export const PreBattleDeckModal: React.FC<{
+  profile: PlayerProfile;
+  onConfirmStart: (deckIds: string[]) => void;
+  onClose: () => void;
+}> = ({ profile, onConfirmStart, onClose }) => {
+  const ownedSlimes = SLIME_CATALOG.filter((s) => Boolean(profile.ownedSlimes[s.id]));
+  const requiredCount = Math.min(3, ownedSlimes.length);
+
+  const [deckIds, setDeckIds] = useState<string[]>(() => {
+    const valid = (profile.equippedDeckIds ?? [])
+      .filter((id) => Boolean(profile.ownedSlimes[id]))
+      .slice(0, 3);
+    if (valid.length === requiredCount) return valid;
+    const filled = [...valid];
+    for (const s of ownedSlimes) {
+      if (filled.length >= requiredCount) break;
+      if (!filled.includes(s.id)) filled.push(s.id);
+    }
+    return filled;
+  });
+
+  const toggleSlime = (slimeId: string) => {
+    setDeckIds((prev) => {
+      if (prev.includes(slimeId)) {
+        soundFx.playClick();
+        return prev.filter((id) => id !== slimeId);
+      }
+      soundFx.playSelect();
+      if (prev.length < 3) {
+        return [...prev, slimeId];
+      }
+      return [...prev.slice(1), slimeId];
+    });
+  };
+
+  const canStart = deckIds.length === requiredCount && profile.tickets >= 1;
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="prebattle-deck-title"
+      onClick={(e) => {
+        if (e.target === e.currentTarget) {
+          soundFx.playModalClose();
+          onClose();
+        }
+      }}
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-4"
+    >
+      <div className="pixel-panel-gold w-full max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-5 space-y-3.5 text-white shadow-2xl">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+              Infinity Mode · 3-Slime Squad
+            </div>
+            <h2 id="prebattle-deck-title" className="font-display text-lg sm:text-xl font-bold text-white">
+              Setup Your Battle Deck
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playModalClose();
+              onClose();
+            }}
+            aria-label="Close deck setup"
+            className="lobby-icon-tile w-8 h-8 rounded-lg flex items-center justify-center shrink-0 cursor-pointer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        {/* 3 Active Deck Slots */}
+        <div className="grid grid-cols-3 gap-2">
+          {[0, 1, 2].map((slotIdx) => {
+            const slimeId = deckIds[slotIdx];
+            const slime = slimeId ? SLIME_MAP[slimeId] : null;
+            return (
+              <button
+                key={slotIdx}
+                type="button"
+                disabled={!slime}
+                onClick={() => slime && toggleSlime(slime.id)}
+                className={`rounded-xl border-2 p-2 flex flex-col items-center justify-center min-h-[76px] text-center transition ${
+                  slime
+                    ? `pixel-rarity-${slime.rarity} border-amber-300 cursor-pointer hover:brightness-115`
+                    : 'bg-slate-950/70 border-dashed border-slate-700 cursor-default'
+                }`}
+              >
+                {slime ? (
+                  <>
+                    <SlimeSprite slime={slime} size={36} glow staticMode />
+                    <span className="text-[10px] font-black text-white truncate w-full mt-1">
+                      {slime.name}
+                    </span>
+                  </>
+                ) : (
+                  <span className="text-[10px] font-bold text-slate-500">Slot {slotIdx + 1}</span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
+          <span>Select {requiredCount} slimes to summon in Infinity Mode</span>
+          <span className="text-amber-300 tabular-nums">
+            {deckIds.length}/{requiredCount} Selected
+          </span>
+        </div>
+
+        {/* Owned Slimes Picker Grid */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[38dvh] overflow-y-auto pr-0.5">
+          {ownedSlimes.map((slime) => {
+            const selected = deckIds.includes(slime.id);
+            const rarity = RARITY_META[slime.rarity];
+            const elem = ELEMENT_META[slime.element];
+            return (
+              <button
+                key={slime.id}
+                type="button"
+                onClick={() => toggleSlime(slime.id)}
+                className={`pixel-panel p-2 flex items-center gap-2 text-left cursor-pointer transition ${
+                  selected ? 'border-emerald-400 bg-emerald-950/35' : 'hover:brightness-115'
+                }`}
+              >
+                <div
+                  className={`pixel-rarity-${slime.rarity} w-10 h-10 rounded flex items-center justify-center shrink-0`}
+                >
+                  <SlimeSprite slime={slime} size={30} staticMode />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <div className="text-[11px] font-black text-white truncate">{slime.name}</div>
+                  <div className="flex items-center gap-1 mt-0.5">
+                    <span className={`px-1 rounded text-[8px] font-black ${rarity.badgeBg}`}>
+                      {rarity.label}
+                    </span>
+                    <span className={`text-[9px] font-bold ${elem.textClass}`}>{elem.label}</span>
+                  </div>
+                  <div className="text-[9px] text-slate-400 tabular-nums mt-0.5">
+                    ATK {slime.baseAtk} · SPD {slime.baseSpd}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Confirm / Cancel */}
+        <div className="grid grid-cols-2 gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playModalClose();
+              onClose();
+            }}
+            className="py-2.5 px-3 rounded-xl bg-slate-900 border border-slate-600 text-xs font-black text-slate-200 hover:brightness-115 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            type="button"
+            disabled={!canStart}
+            onClick={() => onConfirmStart(deckIds)}
+            className="btn-gloss-emerald py-2.5 px-3 rounded-xl text-xs font-black text-white cursor-pointer disabled:opacity-45 disabled:cursor-not-allowed"
+          >
+            {profile.tickets < 1
+              ? 'No Tickets'
+              : `Start Battle (1 Ticket)`}
+          </button>
+        </div>
       </div>
     </div>
   );

@@ -271,14 +271,31 @@ export function registerAdminRoutes(
           const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: 'Player not found' });
           const currency = p.currency as 'gems' | 'orichalcum' | 'usd' | 'tickets' | 'leaguePoints';
-          const delta = Number(p.delta);
-          const reason = String(p.reason || 'Admin adjustment').slice(0, 160);
-          if (!Number.isFinite(delta) || delta === 0) {
+          const clearToZero = Boolean(p.clear);
+          const rawDelta = Number(p.delta);
+          const reason = String(p.reason || (clearToZero ? 'Admin cleared balance' : 'Admin adjustment')).slice(0, 160);
+          if (!clearToZero && (!Number.isFinite(rawDelta) || rawDelta === 0)) {
             return res.status(400).json({ error: 'Delta must be non-zero number.' });
+          }
+
+          let delta = rawDelta;
+          if (clearToZero) {
+            const currentVal =
+              currency === 'gems'
+                ? rec.profile.gems
+                : currency === 'orichalcum'
+                  ? rec.profile.orichalcumReady
+                  : currency === 'usd'
+                    ? rec.profile.usdBalance
+                    : currency === 'tickets'
+                      ? rec.profile.tickets
+                      : rec.profile.leaguePoints;
+            delta = -Math.max(0, currentVal);
           }
 
           // Positive Gems, Crystal, or Tickets grants are delivered to the user's Mail for manual claim
           if (
+            !clearToZero &&
             delta > 0 &&
             (currency === 'gems' || currency === 'orichalcum' || currency === 'tickets')
           ) {

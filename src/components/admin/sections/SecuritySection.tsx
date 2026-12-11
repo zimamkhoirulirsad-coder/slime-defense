@@ -211,7 +211,7 @@ export const SecuritySection: React.FC<AdminSectionProps> = ({ data, busy, onAct
 
         {/* #077 Admin Whitelist */}
         <AdminCard featureId={77} title="Admin Wallet Whitelist & Roles">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <input
               value={adminAddr}
               onChange={(e) => setAdminAddr(e.target.value)}
@@ -279,7 +279,7 @@ export const SecuritySection: React.FC<AdminSectionProps> = ({ data, busy, onAct
 
         {/* #079 #080 TTL & Auth Diagnostics */}
         <AdminCard featureId={79} title="Auth TTL Config & Signing Diagnostics (#079–#080)">
-          <div className="grid grid-cols-3 gap-2 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
             <label className="space-y-1">
               <span className="text-[10px] text-slate-400">Nonce TTL (min)</span>
               <input

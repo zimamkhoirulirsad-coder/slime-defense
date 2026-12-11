@@ -1407,7 +1407,12 @@ function migrateSavedProfile(rawInput, nowMs = Date.now()) {
   const avatarSlimeId = typeof raw.avatarSlimeId === "string" && SLIME_MAP[raw.avatarSlimeId] && finalOwned[raw.avatarSlimeId] ? raw.avatarSlimeId : finalDeck[0] ?? base.avatarSlimeId;
   const migrateQuests = (input) => {
     if (!Array.isArray(input) || input.length === 0) return base.quests;
-    return input.map((q) => {
+    const filtered = input.filter((q) => {
+      const item = q;
+      return item?.type !== "arena" && item?.id !== "q_arena";
+    });
+    if (filtered.length === 0) return base.quests;
+    return filtered.map((q) => {
       const item = q;
       const isCoins = item.rewardType === "coins";
       if (isCoins) didMigrate = true;
@@ -3023,12 +3028,18 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
           const rec = await findAndHydratePlayer(p.walletAddress);
           if (!rec) return res.status(404).json({ error: "Player not found" });
           const currency = p.currency;
-          const delta = Number(p.delta);
-          const reason = String(p.reason || "Admin adjustment").slice(0, 160);
-          if (!Number.isFinite(delta) || delta === 0) {
+          const clearToZero = Boolean(p.clear);
+          const rawDelta = Number(p.delta);
+          const reason = String(p.reason || (clearToZero ? "Admin cleared balance" : "Admin adjustment")).slice(0, 160);
+          if (!clearToZero && (!Number.isFinite(rawDelta) || rawDelta === 0)) {
             return res.status(400).json({ error: "Delta must be non-zero number." });
           }
-          if (delta > 0 && (currency === "gems" || currency === "orichalcum" || currency === "tickets")) {
+          let delta = rawDelta;
+          if (clearToZero) {
+            const currentVal = currency === "gems" ? rec.profile.gems : currency === "orichalcum" ? rec.profile.orichalcumReady : currency === "usd" ? rec.profile.usdBalance : currency === "tickets" ? rec.profile.tickets : rec.profile.leaguePoints;
+            delta = -Math.max(0, currentVal);
+          }
+          if (!clearToZero && delta > 0 && (currency === "gems" || currency === "orichalcum" || currency === "tickets")) {
             const rewardAmount = Math.max(1, Math.round(delta));
             const currencyLabel = currency === "orichalcum" ? "Crystal" : currency === "gems" ? "Gems" : "Tickets";
             rec.profile.mail.unshift({

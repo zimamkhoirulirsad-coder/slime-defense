@@ -282,7 +282,7 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                       className={inputCls}
                     >
                       <option value="gems">Gems (#014)</option>
-                      <option value="orichalcum">Ready Orichalcum (#015)</option>
+                      <option value="orichalcum">Ready Crystal (#015)</option>
                       <option value="usd">USD Balance (#016)</option>
                       <option value="leaguePoints">League Points (#016)</option>
                       <option value="tickets">Tickets (#017)</option>
@@ -301,31 +301,74 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                     placeholder="Audit reason..."
                     className={inputCls}
                   />
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void onAction(
-                        'player.adjust_currency',
-                        {
-                          walletAddress: selected.walletAddress,
-                          currency: currencyType,
-                          delta: Number(currencyDelta),
-                          reason: currencyReason,
-                        },
-                        currencyType === 'orichalcum' ? 15 : currencyType === 'gems' ? 14 : 16,
-                        Number(currencyDelta) > 0 &&
-                          (currencyType === 'gems' ||
-                            currencyType === 'orichalcum' ||
-                            currencyType === 'tickets')
-                          ? `Sent +${currencyDelta} ${currencyType} to player's Mail (manual claim)`
-                          : `Adjusted ${currencyType} by ${currencyDelta}`,
-                      )
-                    }
-                    className={btnSuccess}
-                  >
-                    Apply Balance Change
-                  </button>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void onAction(
+                          'player.adjust_currency',
+                          {
+                            walletAddress: selected.walletAddress,
+                            currency: currencyType,
+                            delta: Number(currencyDelta),
+                            reason: currencyReason,
+                          },
+                          currencyType === 'orichalcum' ? 15 : currencyType === 'gems' ? 14 : 16,
+                          Number(currencyDelta) > 0 &&
+                            (currencyType === 'gems' ||
+                              currencyType === 'orichalcum' ||
+                              currencyType === 'tickets')
+                            ? `Sent +${currencyDelta} ${currencyType} to player's Mail (manual claim)`
+                            : `Adjusted ${currencyType} by ${currencyDelta}`,
+                        )
+                      }
+                      className={btnSuccess}
+                    >
+                      Send / Grant (+)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || !Number.isFinite(Number(currencyDelta)) || Number(currencyDelta) === 0}
+                      onClick={() => {
+                        const deductAmt = -Math.abs(Number(currencyDelta));
+                        void onAction(
+                          'player.adjust_currency',
+                          {
+                            walletAddress: selected.walletAddress,
+                            currency: currencyType,
+                            delta: deductAmt,
+                            reason: currencyReason || 'Admin deduction',
+                          },
+                          currencyType === 'orichalcum' ? 15 : currencyType === 'gems' ? 14 : 16,
+                          `Deducted ${Math.abs(deductAmt)} ${currencyType}`,
+                        );
+                      }}
+                      className={btnSecondary}
+                    >
+                      Deduct (-)
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() =>
+                        void onAction(
+                          'player.adjust_currency',
+                          {
+                            walletAddress: selected.walletAddress,
+                            currency: currencyType,
+                            clear: true,
+                            reason: currencyReason || 'Admin cleared balance',
+                          },
+                          currencyType === 'orichalcum' ? 15 : currencyType === 'gems' ? 14 : 16,
+                          `Cleared ${currencyType} to 0`,
+                        )
+                      }
+                      className={btnDanger}
+                    >
+                      Clear to 0
+                    </button>
+                  </div>
                 </div>
               </AdminCard>
 

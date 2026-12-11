@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Download } from '../../PixelIcons';
+import { Check, Copy, Download } from '../../PixelIcons';
 import { downloadTextFile, toCsv } from '../adminApi';
 import {
   AdminCard,
@@ -17,10 +17,22 @@ export const EconomySection: React.FC<AdminSectionProps> = ({
   onAction,
   onNotify,
 }) => {
-  const [wdFilter, setWdFilter] = useState<'ALL' | 'Queued — Friday batch' | 'Processing' | 'Paid' | 'Rejected'>('ALL');
+  const [wdFilter, setWdFilter] = useState<'ALL' | 'Queued' | 'Processing' | 'Paid' | 'Rejected'>('ALL');
   const [txHashDraft, setTxHashDraft] = useState<Record<string, string>>({});
+  const [copiedWdId, setCopiedWdId] = useState<string | null>(null);
   const [econDraft, setEconDraft] = useState(data.config.economy);
   const [ledgerFilter, setLedgerFilter] = useState('');
+
+  const handleCopyWallet = async (wdId: string, addr: string) => {
+    try {
+      await navigator.clipboard.writeText(addr);
+      setCopiedWdId(wdId);
+      onNotify(`Copied wallet: ${addr}`);
+      setTimeout(() => setCopiedWdId((cur) => (cur === wdId ? null : cur)), 1800);
+    } catch {
+      onNotify('Unable to copy wallet address', 'err');
+    }
+  };
 
   const filteredWithdrawals = useMemo(
     () =>
@@ -78,7 +90,7 @@ export const EconomySection: React.FC<AdminSectionProps> = ({
               className="rounded-xl bg-slate-950 border border-slate-700 px-2.5 py-1.5 text-xs text-white"
             >
               <option value="ALL">All Statuses</option>
-              <option value="Queued — Friday batch">Queued</option>
+              <option value="Queued">Queued</option>
               <option value="Processing">Processing</option>
               <option value="Paid">Paid</option>
               <option value="Rejected">Rejected</option>
@@ -100,13 +112,135 @@ export const EconomySection: React.FC<AdminSectionProps> = ({
           </div>
         }
       >
-        <div className="overflow-x-auto">
+        {/* Mobile Card View */}
+        <div className="md:hidden space-y-2.5">
+          {filteredWithdrawals.length === 0 ? (
+            <div className="py-6 text-center text-xs text-slate-400">
+              No withdrawal requests match filter.
+            </div>
+          ) : (
+            filteredWithdrawals.map((w) => (
+              <div
+                key={w.id}
+                className="rounded-xl bg-slate-950/75 border border-slate-800 p-3 space-y-2.5 text-xs"
+              >
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="font-mono text-[11px] text-white truncate">{w.id}</div>
+                    <div className="text-[10px] text-slate-400">{w.createdAtDate}</div>
+                  </div>
+                  <span
+                    className={`px-2 py-0.5 rounded-md text-[10px] font-black shrink-0 ${
+                      w.status === 'Paid'
+                        ? 'bg-emerald-500/20 text-emerald-300'
+                        : w.status === 'Rejected'
+                          ? 'bg-rose-500/20 text-rose-300'
+                          : 'bg-amber-500/20 text-amber-300'
+                    }`}
+                  >
+                    {w.status}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-lg bg-slate-900/90 border border-slate-800 px-2.5 py-1.5">
+                  <span className="font-mono text-[11px] text-slate-200 truncate">
+                    {w.walletAddress}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyWallet(w.id, w.walletAddress)}
+                    className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-200 flex items-center gap-1 shrink-0 cursor-pointer"
+                  >
+                    {copiedWdId === w.id ? (
+                      <>
+                        <Check className="w-3 h-3 text-emerald-300" />
+                        <span>Copied</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" />
+                        <span>Copy</span>
+                      </>
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 tabular-nums">
+                  <span className="text-purple-300 font-bold">
+                    {w.oriAmount.toLocaleString()} Crystal
+                  </span>
+                  <span className="text-emerald-300 font-black">
+                    ${w.netUsd.toFixed(2)} net (fee ${w.feeUsd.toFixed(2)})
+                  </span>
+                </div>
+
+                <input
+                  value={txHashDraft[w.id] ?? w.txHash ?? ''}
+                  onChange={(e) => setTxHashDraft({ ...txHashDraft, [w.id]: e.target.value })}
+                  placeholder="0x tx hash..."
+                  className={inputCls}
+                />
+
+                <div className="grid grid-cols-3 gap-1.5">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void onAction(
+                        'withdrawal.update_status',
+                        { id: w.id, status: 'Processing' },
+                        33,
+                        'Marked as Processing (#033)',
+                      )
+                    }
+                    className={btnSecondary}
+                  >
+                    Process
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void onAction(
+                        'withdrawal.update_status',
+                        { id: w.id, status: 'Paid', txHash: txHashDraft[w.id] || `0x${Date.now().toString(16)}` },
+                        32,
+                        'Marked as Paid (#032)',
+                      )
+                    }
+                    className={btnSuccess}
+                  >
+                    Pay
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy || w.status === 'Rejected'}
+                    onClick={() =>
+                      void onAction(
+                        'withdrawal.update_status',
+                        { id: w.id, status: 'Rejected', reviewNote: 'Rejected & refunded' },
+                        34,
+                        'Rejected & refunded to player (#034)',
+                      )
+                    }
+                    className={btnDanger}
+                  >
+                    Reject
+                  </button>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+
+        {/* Desktop Table View */}
+        <div className="hidden md:block overflow-x-auto">
           <table className="w-full text-left text-xs">
             <thead>
               <tr className="text-slate-400 border-b border-slate-800">
                 <th className="py-2 pr-3">ID / Date</th>
                 <th className="py-2 pr-3">Wallet</th>
-                <th className="py-2 pr-3">Ori / Net USD</th>
+                <th className="py-2 pr-3">Crystal / Net USD</th>
                 <th className="py-2 pr-3">Status</th>
                 <th className="py-2 pr-3">TX Hash</th>
                 <th className="py-2 text-right">Actions</th>
@@ -127,7 +261,29 @@ export const EconomySection: React.FC<AdminSectionProps> = ({
                       <div className="text-[10px] text-slate-400">{w.createdAtDate}</div>
                     </td>
                     <td className="py-2 pr-3 font-mono text-[11px] text-slate-300">
-                      {w.walletAddress.slice(0, 10)}...{w.walletAddress.slice(-4)}
+                      <div className="flex items-center gap-1.5">
+                        <span>
+                          {w.walletAddress.slice(0, 8)}...{w.walletAddress.slice(-6)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyWallet(w.id, w.walletAddress)}
+                          title={`Copy ${w.walletAddress}`}
+                          className="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 text-[10px] font-bold text-sky-200 flex items-center gap-1 cursor-pointer shrink-0"
+                        >
+                          {copiedWdId === w.id ? (
+                            <>
+                              <Check className="w-3 h-3 text-emerald-300" />
+                              <span>Copied</span>
+                            </>
+                          ) : (
+                            <>
+                              <Copy className="w-3 h-3" />
+                              <span>Copy</span>
+                            </>
+                          )}
+                        </button>
+                      </div>
                     </td>
                     <td className="py-2 pr-3 tabular-nums">
                       <span className="text-purple-300 font-bold">{w.oriAmount.toLocaleString()} ORI</span>

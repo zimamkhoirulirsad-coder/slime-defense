@@ -55,6 +55,9 @@ const SlimeUpgradeScreen = lazy(() =>
 const LobbyModalOverlay = lazy(() =>
   import('./components/HubModals').then((m) => ({ default: m.LobbyModalOverlay })),
 );
+const PreBattleDeckModal = lazy(() =>
+  import('./components/HubModals').then((m) => ({ default: m.PreBattleDeckModal })),
+);
 const AdminPanel = lazy(() =>
   import('./components/admin/AdminPanel').then((m) => ({ default: m.AdminPanel })),
 );
@@ -144,6 +147,7 @@ export default function App() {
   const [lobbyModal, setLobbyModal] = useState<
     'announcements' | 'mail' | 'settings' | 'leaderboard' | null
   >(null);
+  const [showDeckSetup, setShowDeckSetup] = useState(false);
   const [battleRunId, setBattleRunId] = useState(1);
   const [usernameDraft, setUsernameDraft] = useState('');
   const [usernameError, setUsernameError] = useState<string | null>(null);
@@ -377,54 +381,104 @@ export default function App() {
     };
   }, [authToken, walletSession, screen]);
 
-  const handleStartBattle = useCallback(() => {
+  const handleStartBattle = useCallback(
+    (selectedDeckIds?: string[]) => {
+      if (profile.tickets < 1) return;
+      if (authToken) {
+        void apiStartBattle(authToken)
+          .then((res) => {
+            soundFx.playPop();
+            setProfile(
+              selectedDeckIds
+                ? { ...res.profile, equippedDeckIds: selectedDeckIds }
+                : res.profile,
+            );
+            setBattleRunId((n) => n + 1);
+            setScreen('battle');
+            setBodyStateAttr('playing');
+          })
+          .catch(() => {
+            soundFx.playError();
+          });
+        return;
+      }
+      setProfile((prev) => {
+        if (prev.tickets < 1) return prev;
+        soundFx.playPop();
+        const now = Date.now();
+        const wasFull = prev.tickets >= prev.maxTickets;
+        return {
+          ...prev,
+          ...(selectedDeckIds ? { equippedDeckIds: selectedDeckIds } : {}),
+          tickets: prev.tickets - 1,
+          lastTicketUpdateMs: wasFull ? now : prev.lastTicketUpdateMs,
+        };
+      });
+      setBattleRunId((n) => n + 1);
+      setScreen('battle');
+      setBodyStateAttr('playing');
+    },
+    [authToken, profile.tickets, setBodyStateAttr],
+  );
+
+  const handleRequestStartBattle = useCallback(() => {
     if (profile.tickets < 1) return;
-    if (authToken) {
-      void apiStartBattle(authToken)
-        .then((res) => {
-          soundFx.playPop();
-          setProfile(res.profile);
-          setBattleRunId((n) => n + 1);
-          setScreen('battle');
-          setBodyStateAttr('playing');
-        })
-        .catch(() => {
-          soundFx.playError();
-        });
+    soundFx.playModalOpen();
+    setShowDeckSetup(true);
+  }, [profile.tickets]);
+
+  const handleConfirmDeckAndStart = useCallback(
+    (deckIds: string[]) => {
+      setShowDeckSetup(false);
+      setProfile((prev) => ({ ...prev, equippedDeckIds: deckIds }));
+      if (authToken) {
+        void fetch('/api/profile', {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${authToken}`,
+          },
+          body: JSON.stringify({
+            profile: {
+              nickname: profile.nickname,
+              avatarSlimeId: profile.avatarSlimeId,
+              equippedDeckIds: deckIds,
+              settings: profile.settings,
+            },
+          }),
+        }).catch(() => {});
+      }
+      handleStartBattle(deckIds);
+    },
+    [authToken, handleStartBattle, profile.avatarSlimeId, profile.nickname, profile.settings],
+  );
+
+  // Allow Enter or Space on Lobby to open deck setup when signed in and no modal is open
+  useEffect(() => {
+    if (!walletSession || screen !== 'lobby' || lobbyModal || needsUsernameSetup || showDeckSetup) {
       return;
     }
-    setProfile((prev) => {
-      if (prev.tickets < 1) return prev;
-      soundFx.playPop();
-      const now = Date.now();
-      const wasFull = prev.tickets >= prev.maxTickets;
-      return {
-        ...prev,
-        tickets: prev.tickets - 1,
-        lastTicketUpdateMs: wasFull ? now : prev.lastTicketUpdateMs,
-      };
-    });
-    setBattleRunId((n) => n + 1);
-    setScreen('battle');
-    setBodyStateAttr('playing');
-  }, [authToken, profile.tickets, setBodyStateAttr]);
-
-  // Allow Enter or Space on Lobby to launch INFINITE battle when signed in and no modal is open
-  useEffect(() => {
-    if (!walletSession || screen !== 'lobby' || lobbyModal || needsUsernameSetup) return;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Enter' || e.key === ' ') {
         const tag = (e.target as HTMLElement | null)?.tagName;
         if (tag === 'BUTTON' || tag === 'INPUT' || tag === 'TEXTAREA') return;
         e.preventDefault();
         if (profile.tickets >= 1) {
-          handleStartBattle();
+          handleRequestStartBattle();
         }
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [walletSession, screen, lobbyModal, profile.tickets, handleStartBattle]);
+  }, [
+    walletSession,
+    screen,
+    lobbyModal,
+    needsUsernameSetup,
+    showDeckSetup,
+    profile.tickets,
+    handleRequestStartBattle,
+  ]);
 
   const handleRestartBattle = useCallback((): boolean => {
     if (profile.tickets < 1) return false;
@@ -643,7 +697,7 @@ export default function App() {
         <div className={screen === 'lobby' ? undefined : 'hidden'}>
           <LobbyScreen
             profile={profile}
-            onStartBattle={handleStartBattle}
+            onStartBattle={handleRequestStartBattle}
             onNavigate={setScreen}
             onOpenModal={setLobbyModal}
           />
@@ -703,6 +757,14 @@ export default function App() {
             onUpdateProfile={setProfile}
             onBack={() => setScreen('lobby')}
             onOpenGacha={() => setScreen('roulette')}
+          />
+        )}
+
+        {showDeckSetup && screen === 'lobby' && (
+          <PreBattleDeckModal
+            profile={profile}
+            onConfirmStart={handleConfirmDeckAndStart}
+            onClose={() => setShowDeckSetup(false)}
           />
         )}
 

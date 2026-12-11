@@ -304,7 +304,12 @@ export function migrateSavedProfile(
 
   const migrateQuests = (input: unknown): QuestItem[] => {
     if (!Array.isArray(input) || input.length === 0) return base.quests;
-    return input.map((q) => {
+    const filtered = input.filter((q) => {
+      const item = q as Record<string, unknown>;
+      return item?.type !== 'arena' && item?.id !== 'q_arena';
+    });
+    if (filtered.length === 0) return base.quests;
+    return filtered.map((q) => {
       const item = q as Record<string, unknown>;
       const isCoins = item.rewardType === 'coins';
       if (isCoins) didMigrate = true;

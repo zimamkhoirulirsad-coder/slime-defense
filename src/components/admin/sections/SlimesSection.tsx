@@ -38,7 +38,7 @@ export const SlimesSection: React.FC<AdminSectionProps> = ({ data, busy, onActio
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
         {/* #028 Bulk Multiplier */}
         <AdminCard featureId={28} title="Bulk Stat Scaling (%)" subtitle="Scale ATK & SPD per element">
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
             <select
               value={bulkElement}
               onChange={(e) => setBulkElement(e.target.value)}

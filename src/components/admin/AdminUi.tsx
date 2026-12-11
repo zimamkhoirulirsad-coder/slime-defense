@@ -28,7 +28,7 @@ export const AdminCard: React.FC<{
   className?: string;
 }> = ({ title, subtitle, right, children, className = '' }) => (
   <section
-    className={`rounded-2xl bg-slate-900/80 border border-slate-800/90 p-5 space-y-4 shadow-sm ${className}`}
+    className={`rounded-2xl bg-slate-900/80 border border-slate-800/90 p-3.5 sm:p-5 space-y-3.5 sm:space-y-4 shadow-sm min-w-0 ${className}`}
   >
     <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-800/80">
       <div className="min-w-0">
@@ -48,10 +48,10 @@ export const KpiBox: React.FC<{
   hint?: string;
   accent?: string;
 }> = ({ label, value, hint, accent = 'text-white' }) => (
-  <div className="rounded-2xl bg-slate-900/85 border border-slate-800/90 p-4 space-y-1.5 shadow-sm">
-    <div className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{label}</div>
-    <div className={`text-2xl font-bold tabular-nums tracking-tight ${accent}`}>{value}</div>
-    {hint && <div className="text-xs text-slate-400">{hint}</div>}
+  <div className="rounded-2xl bg-slate-900/85 border border-slate-800/90 p-3 sm:p-4 space-y-1 sm:space-y-1.5 shadow-sm min-w-0">
+    <div className="text-[10px] sm:text-[11px] font-semibold text-slate-400 uppercase tracking-wider truncate">{label}</div>
+    <div className={`text-xl sm:text-2xl font-bold tabular-nums tracking-tight ${accent}`}>{value}</div>
+    {hint && <div className="text-[11px] sm:text-xs text-slate-400">{hint}</div>}
   </div>
 );
 
