@@ -44,6 +44,9 @@ const ExchangeScreen = lazy(() =>
 const RouletteScreen = lazy(() =>
   import('./components/ArenaAndRoulette').then((m) => ({ default: m.RouletteScreen })),
 );
+const ReferralScreen = lazy(() =>
+  import('./components/ReferralScreen').then((m) => ({ default: m.ReferralScreen })),
+);
 const ProfileScreen = lazy(() =>
   import('./components/HubModals').then((m) => ({ default: m.ProfileScreen })),
 );
@@ -762,6 +765,16 @@ export default function App() {
             onUpdateProfile={setProfile}
             onBack={() => setScreen('lobby')}
             onOpenGacha={() => setScreen('roulette')}
+          />
+        )}
+
+        {screen === 'referral' && (
+          <ReferralScreen
+            profile={profile}
+            authToken={authToken}
+            onUpdateProfile={setProfile}
+            onOpenShop={() => setScreen('shop')}
+            onBack={() => setScreen('lobby')}
           />
         )}
 

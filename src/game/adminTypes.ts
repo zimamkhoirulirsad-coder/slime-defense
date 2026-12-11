@@ -10,6 +10,7 @@ import type {
 export interface PlayerRecord {
   walletAddress: string;
   profile: PlayerProfile;
+  referredByWallet?: string | null;
   isBanned: boolean;
   hideFromLeaderboard?: boolean;
   banReason: string | null;

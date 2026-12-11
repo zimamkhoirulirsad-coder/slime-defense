@@ -56,7 +56,8 @@ export type GameScreen =
   | 'roulette'
   | 'quests'
   | 'profile'
-  | 'upgrade';
+  | 'upgrade'
+  | 'referral';
 
 export type GameStateAttr = 'title' | 'playing' | 'paused' | 'gameover';
 
@@ -299,4 +300,9 @@ export interface PlayerProfile {
   quests: QuestItem[];
   mail: MailItem[];
   settings: GameSettings;
+  referralCode?: string;
+  referredByCode?: string;
+  referredByNickname?: string;
+  referralCount?: number;
+  referralGemsEarned?: number;
 }

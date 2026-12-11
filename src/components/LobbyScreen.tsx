@@ -12,6 +12,7 @@ import {
   ShoppingBag,
   Sparkles,
   Swords,
+  Users,
 } from './PixelIcons';
 import lobbyBgUrl from '../assets/images/lobby_background.png';
 import {
@@ -617,10 +618,10 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
           <ChevronRight className="w-3.5 h-3.5 text-amber-300/85 group-hover:translate-x-0.5 transition-transform shrink-0" />
         </button>
 
-        {/* BOTTOM-RIGHT: Crisp Pixel Gold Dock (Quests | Shop | Exchange) */}
+        {/* BOTTOM-RIGHT: Crisp Pixel Gold Dock (Quests | Shop | Exchange | Referral) */}
         <nav
           aria-label="Economy & Progression"
-          className="pixel-dock-gold rounded-md w-full max-w-[310px] sm:w-auto flex items-center justify-around sm:justify-center gap-1 px-2 sm:px-3 py-1"
+          className="pixel-dock-gold rounded-md w-full max-w-[340px] sm:w-auto flex items-center justify-around sm:justify-center gap-0.5 sm:gap-1 px-1.5 sm:px-3 py-1"
         >
           <button
             type="button"
@@ -628,7 +629,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundFx.playClick();
               onNavigate('quests');
             }}
-            className="pixel-dock-gold-item relative flex flex-col items-center justify-center min-w-[54px] sm:min-w-[64px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-dock-gold-item relative flex flex-col items-center justify-center min-w-[48px] sm:min-w-[60px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             <Gift className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
             <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
@@ -649,7 +650,7 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundFx.playClick();
               onNavigate('shop');
             }}
-            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[54px] sm:min-w-[64px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[48px] sm:min-w-[60px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             <ShoppingBag className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
             <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
@@ -665,11 +666,27 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
               soundFx.playClick();
               onNavigate('exchange');
             }}
-            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[54px] sm:min-w-[64px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[48px] sm:min-w-[60px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
           >
             <ArrowLeftRight className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
             <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
               EXCHANGE
+            </span>
+          </button>
+
+          <span aria-hidden="true" className="w-[2px] h-6 bg-[#6b3c0d]/45" />
+
+          <button
+            type="button"
+            onClick={() => {
+              soundFx.playClick();
+              onNavigate('referral');
+            }}
+            className="pixel-dock-gold-item flex flex-col items-center justify-center min-w-[48px] sm:min-w-[60px] px-1.5 py-0.5 rounded hover:bg-white/25 cursor-pointer focus-visible:outline-2 focus-visible:outline-white"
+          >
+            <Users className="w-4 h-4 sm:w-4.5 sm:h-4.5 text-[#451a03]" />
+            <span className="text-[9px] sm:text-[10px] font-black text-[#2f1503] tracking-wide leading-tight mt-0.5">
+              REFERRAL
             </span>
           </button>
         </nav>

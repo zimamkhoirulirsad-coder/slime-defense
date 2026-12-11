@@ -1107,4 +1107,40 @@ export function registerPlayerRoutes(
       entries,
     });
   });
+
+  app.get('/api/referral/status', async (req, res) => {
+    const auth = await requireActivePlayer(req, res, true);
+    if (!auth) return;
+    const status = await db.getReferralStatus(auth.player.walletAddress);
+    res.json({
+      ok: true,
+      ...status,
+    });
+  });
+
+  app.post('/api/referral/activate', gameplayWriteLimiter, async (req, res) => {
+    const auth = await requireActivePlayer(req, res, true);
+    if (!auth) return;
+    const body = (req.body ?? {}) as Record<string, unknown>;
+    const code = sanitizePlainText(body.code, 24);
+    if (!code) {
+      res.status(400).json({ error: 'Please enter a referral code.' });
+      return;
+    }
+
+    const result = await db.activateReferralCode(auth.player.walletAddress, code);
+    if (!result.ok) {
+      res.status(result.status ?? 400).json({ error: result.error || 'Could not activate referral code.' });
+      return;
+    }
+
+    const status = await db.getReferralStatus(auth.player.walletAddress);
+    res.json({
+      ok: true,
+      profile: result.profile,
+      referrerNickname: result.referrerNickname,
+      referredByCode: result.referredByCode,
+      referralStatus: status,
+    });
+  });
 }

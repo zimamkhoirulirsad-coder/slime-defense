@@ -903,3 +903,36 @@ export function getCommanderLevelInfo(
     xpForNextLevel: level * 500,
   };
 }
+
+export const REFERRAL_REFERRER_GEMS = 150;
+export const REFERRAL_REFEREE_GEMS = 100;
+
+export function normalizeReferralCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9-]/g, '');
+}
+
+export function isValidReferralCodeFormat(code: string): boolean {
+  return /^[A-Z0-9-]{5,16}$/.test(code);
+}
+
+export function generateReferralCodeFromWallet(walletAddress: string, salt = 0): string {
+  const input = `${walletAddress.trim().toLowerCase()}:${salt}`;
+  let h1 = 0x811c9dc5;
+  let h2 = 0x9e3779b9;
+  for (let i = 0; i < input.length; i += 1) {
+    const ch = input.charCodeAt(i);
+    h1 ^= ch;
+    h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 ^= ch + i;
+    h2 = Math.imul(h2, 0x85ebca6b) >>> 0;
+  }
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let suffix = '';
+  let combined = (BigInt(h1) << 32n) | BigInt(h2);
+  for (let i = 0; i < 6; i += 1) {
+    const idx = Number(combined % BigInt(alphabet.length));
+    suffix += alphabet[idx];
+    combined /= BigInt(alphabet.length);
+  }
+  return `SLM-${suffix}`;
+}

@@ -165,3 +165,45 @@ export async function apiFetchLeaderboard(token?: string | null): Promise<{
   }
   return data;
 }
+
+export interface ReferralEntry {
+  id: string;
+  refereeNickname: string;
+  refereeWallet: string;
+  rewardGems: number;
+  createdAt: string;
+}
+
+export interface ReferralStatusResponse {
+  ok: boolean;
+  referralCode: string;
+  hasEarnerPass: boolean;
+  referredByCode: string | null;
+  referredByNickname: string | null;
+  referralCount: number;
+  referralGemsEarned: number;
+  referrerRewardGems: number;
+  refereeRewardGems: number;
+  referrals: ReferralEntry[];
+}
+
+export async function apiGetReferralStatus(token: string): Promise<ReferralStatusResponse> {
+  const res = await fetch('/api/referral/status', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  const data = (await res.json()) as ReferralStatusResponse & { error?: string };
+  if (!res.ok) {
+    throw new Error(data.error || `Failed to load referral status (${res.status})`);
+  }
+  return data;
+}
+
+export function apiActivateReferralCode(token: string, code: string) {
+  return postAuthed<{
+    ok: boolean;
+    profile: PlayerProfile;
+    referrerNickname?: string;
+    referredByCode?: string;
+    referralStatus?: ReferralStatusResponse;
+  }>('/api/referral/activate', token, { code });
+}

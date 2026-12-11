@@ -86,3 +86,53 @@ test('setPlayerUsernameOnce enforces one-time lock and case-insensitive uniquene
   assert.equal(uniqueOther.ok, true);
   assert.equal(uniqueOther.profile?.nickname, name2);
 });
+
+test('referral system requires SlimePass, blocks self/duplicate, and sends Mail rewards', async () => {
+  const db = createDatabaseService(() => 'test_fp_referral');
+  const referrerAddr = Wallet.createRandom().address;
+  const refereeAddr = Wallet.createRandom().address;
+
+  const referrerRec = db.getOrCreatePlayer(referrerAddr);
+  const refereeRec = db.getOrCreatePlayer(refereeAddr);
+  const code = referrerRec.profile.referralCode ?? '';
+  assert.ok(code.startsWith('SLM-'));
+
+  // Referee without SlimePass is blocked
+  const noPassReferee = await db.activateReferralCode(refereeAddr, code);
+  assert.equal(noPassReferee.ok, false);
+  assert.equal(noPassReferee.status, 403);
+
+  // Referee with SlimePass, but referrer without SlimePass is blocked
+  refereeRec.profile.hasEarnerPass = true;
+  const noPassReferrer = await db.activateReferralCode(refereeAddr, code);
+  assert.equal(noPassReferrer.ok, false);
+  assert.equal(noPassReferrer.status, 403);
+
+  // Self-referral is blocked even with SlimePass
+  referrerRec.profile.hasEarnerPass = true;
+  const selfRef = await db.activateReferralCode(referrerAddr, code);
+  assert.equal(selfRef.ok, false);
+  assert.equal(selfRef.status, 400);
+
+  // Valid activation delivers Mail rewards to both players
+  const okRes = await db.activateReferralCode(refereeAddr, code.toLowerCase());
+  assert.equal(okRes.ok, true);
+  assert.equal(okRes.referredByCode, code);
+  assert.equal(referrerRec.profile.referralCount, 1);
+  assert.equal(referrerRec.profile.referralGemsEarned, 150);
+  assert.ok(
+    refereeRec.profile.mail.some(
+      (m) => m.title === 'Referral Welcome Bonus' && m.rewardType === 'gems' && m.rewardAmount === 100 && !m.claimed,
+    ),
+  );
+  assert.ok(
+    referrerRec.profile.mail.some(
+      (m) => m.title === 'Referral Bonus Earned!' && m.rewardType === 'gems' && m.rewardAmount === 150 && !m.claimed,
+    ),
+  );
+
+  // Duplicate activation is blocked
+  const dupRes = await db.activateReferralCode(refereeAddr, code);
+  assert.equal(dupRes.ok, false);
+  assert.equal(dupRes.status, 409);
+});

@@ -38,7 +38,12 @@ import {
   TREASURY_WALLET_ADDRESS,
   WITHDRAW_FEE_RATE,
   createDefaultQuests,
+  generateReferralCodeFromWallet,
   hasLockedUsername,
+  isValidReferralCodeFormat,
+  normalizeReferralCode,
+  REFERRAL_REFEREE_GEMS,
+  REFERRAL_REFERRER_GEMS,
   validateUsername,
 } from '../game/economy.ts';
 import { SLIME_CATALOG } from '../game/slimeCatalog.ts';
@@ -64,6 +69,15 @@ export interface LocalDbSchema {
   adminUsers: AdminUserRecord[];
   auditLogs: AuditLogRecord[];
   clientLogs: ClientLogRecord[];
+  referralRedemptions?: Array<{
+    id: string;
+    referrerWallet: string;
+    refereeWallet: string;
+    referralCode: string;
+    referrerRewardGems: number;
+    refereeRewardGems: number;
+    createdAt: string;
+  }>;
   config: GameConfigState;
 }
 
@@ -423,6 +437,10 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
         equipped_deck_ids: p.equippedDeckIds,
         last_daily_reset_date: p.lastDailyResetDate,
         free_roulette_available: p.freeRouletteAvailable,
+        referral_code: p.referralCode ?? generateReferralCodeFromWallet(rec.walletAddress),
+        referred_by_wallet: rec.referredByWallet ?? null,
+        referral_count: p.referralCount ?? 0,
+        referral_gems_earned: p.referralGemsEarned ?? 0,
         is_banned: rec.isBanned,
         ban_reason: rec.banReason,
         banned_at: rec.bannedAt,
@@ -607,6 +625,12 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
               typeof row.free_roulette_available === 'boolean'
                 ? row.free_roulette_available
                 : base.freeRouletteAvailable,
+            referralCode:
+              typeof row.referral_code === 'string' && row.referral_code.trim()
+                ? row.referral_code.trim().toUpperCase()
+                : generateReferralCodeFromWallet(walletAddress),
+            referralCount: Number(row.referral_count ?? 0),
+            referralGemsEarned: Number(row.referral_gems_earned ?? 0),
             quests:
               rawQuests.length > 0
                 ? rawQuests.map((q) => ({
@@ -659,6 +683,8 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           const hydrated: PlayerRecord = {
             walletAddress: String(row.wallet_address ?? walletAddress),
             profile: migrated,
+            referredByWallet:
+              typeof row.referred_by_wallet === 'string' ? row.referred_by_wallet : null,
             isBanned: Boolean(row.is_banned),
             hideFromLeaderboard: existing?.hideFromLeaderboard ?? false,
             banReason: typeof row.ban_reason === 'string' ? row.ban_reason : null,
@@ -830,6 +856,9 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     const profile: PlayerProfile = {
       ...base,
       walletAddress,
+      referralCode: base.referralCode || generateReferralCodeFromWallet(walletAddress),
+      referralCount: base.referralCount ?? 0,
+      referralGemsEarned: base.referralGemsEarned ?? 0,
       quests:
         state.questTemplates.filter((q) => q.isActive).length > 0
           ? state.questTemplates
@@ -1543,6 +1572,278 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
       return state.adminUsers.some(
         (u) => u.isActive && u.walletAddress.toLowerCase() === address.toLowerCase(),
       );
+    },
+    getReferralStatus: async (walletAddress: string) => {
+      const rec = await ensurePlayerLoaded(walletAddress);
+      if (!rec.profile.referralCode) {
+        rec.profile.referralCode = generateReferralCodeFromWallet(rec.walletAddress);
+        saveToDisk();
+        await syncPlayerToSupabase(rec);
+      }
+      const code = rec.profile.referralCode;
+      let referredByCode = rec.profile.referredByCode ?? null;
+      let referredByNickname = rec.profile.referredByNickname ?? null;
+
+      if (rec.referredByWallet && (!referredByCode || !referredByNickname)) {
+        const refRec = await ensurePlayerLoaded(rec.referredByWallet);
+        referredByCode = refRec.profile.referralCode ?? null;
+        referredByNickname = refRec.profile.nickname ?? null;
+        rec.profile.referredByCode = referredByCode ?? undefined;
+        rec.profile.referredByNickname = referredByNickname ?? undefined;
+      }
+
+      const localRows = (state.referralRedemptions ?? [])
+        .filter((r) => r.referrerWallet.toLowerCase() === rec.walletAddress.toLowerCase())
+        .map((r) => {
+          const referee = state.players[r.refereeWallet.toLowerCase()];
+          return {
+            id: r.id,
+            refereeNickname: referee?.profile.nickname ?? 'Guardian',
+            refereeWallet: r.refereeWallet,
+            rewardGems: r.referrerRewardGems,
+            createdAt: r.createdAt,
+          };
+        });
+
+      let referrals = localRows;
+      if (supabaseClient) {
+        try {
+          const { data } = await supabaseClient
+            .from('referral_redemptions')
+            .select('id, referee_wallet, referrer_reward_gems, created_at')
+            .ilike('referrer_wallet', rec.walletAddress)
+            .order('created_at', { ascending: false })
+            .limit(25);
+          if (Array.isArray(data) && data.length > 0) {
+            referrals = await Promise.all(
+              data.map(async (row) => {
+                const w = String((row as Record<string, unknown>).referee_wallet ?? '');
+                const known = state.players[w.toLowerCase()];
+                let nick = known?.profile.nickname;
+                if (!nick && w) {
+                  try {
+                    const loaded = await ensurePlayerLoaded(w);
+                    nick = loaded.profile.nickname;
+                  } catch {
+                    nick = 'Guardian';
+                  }
+                }
+                return {
+                  id: String((row as Record<string, unknown>).id ?? ''),
+                  refereeNickname: nick || 'Guardian',
+                  refereeWallet: w,
+                  rewardGems: Number((row as Record<string, unknown>).referrer_reward_gems ?? REFERRAL_REFERRER_GEMS),
+                  createdAt: String((row as Record<string, unknown>).created_at ?? new Date().toISOString()),
+                };
+              }),
+            );
+          }
+        } catch {
+          // Keep local list on transient error
+        }
+      }
+
+      return {
+        referralCode: code,
+        hasEarnerPass: rec.profile.hasEarnerPass,
+        referredByCode,
+        referredByNickname,
+        referralCount: rec.profile.referralCount ?? referrals.length,
+        referralGemsEarned: rec.profile.referralGemsEarned ?? 0,
+        referrerRewardGems: REFERRAL_REFERRER_GEMS,
+        refereeRewardGems: REFERRAL_REFEREE_GEMS,
+        referrals,
+      };
+    },
+    activateReferralCode: async (
+      walletAddress: string,
+      rawCode: string,
+    ): Promise<{
+      ok: boolean;
+      status?: number;
+      error?: string;
+      profile?: PlayerProfile;
+      referrerNickname?: string;
+      referredByCode?: string;
+    }> => {
+      const player = await ensurePlayerLoaded(walletAddress, true);
+      if (player.isBanned) {
+        return {
+          ok: false,
+          status: 403,
+          error: player.banReason || 'Account is suspended by administrator.',
+        };
+      }
+      if (!player.profile.hasEarnerPass) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Active SlimePass is required to activate a referral code.',
+        };
+      }
+      if (player.referredByWallet || player.profile.referredByCode) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'You have already activated a referral code.',
+        };
+      }
+
+      const code = normalizeReferralCode(rawCode);
+      if (!isValidReferralCodeFormat(code)) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'Invalid referral code format.',
+        };
+      }
+
+      let referrer: PlayerRecord | undefined = Object.values(state.players).find(
+        (p) => (p.profile.referralCode ?? '').toUpperCase() === code,
+      );
+
+      if (!referrer && supabaseClient) {
+        try {
+          const { data } = await supabaseClient
+            .from('players')
+            .select('wallet_address')
+            .ilike('referral_code', code)
+            .limit(1)
+            .maybeSingle();
+          const refAddr = (data as Record<string, unknown> | null)?.wallet_address;
+          if (typeof refAddr === 'string' && refAddr) {
+            referrer = await ensurePlayerLoaded(refAddr, true);
+          }
+        } catch {
+          // Ignore transient lookup error
+        }
+      }
+
+      if (!referrer) {
+        return {
+          ok: false,
+          status: 404,
+          error: 'Referral code not found.',
+        };
+      }
+
+      if (referrer.walletAddress.toLowerCase() === player.walletAddress.toLowerCase()) {
+        return {
+          ok: false,
+          status: 400,
+          error: 'You cannot use your own referral code.',
+        };
+      }
+
+      if (
+        referrer.isBanned ||
+        state.walletBlacklist.some(
+          (b) => b.walletAddress.toLowerCase() === referrer.walletAddress.toLowerCase(),
+        )
+      ) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'This referral code is currently unavailable.',
+        };
+      }
+
+      if (!referrer.profile.hasEarnerPass) {
+        return {
+          ok: false,
+          status: 403,
+          error: 'Referrer must have an active SlimePass for their code to be used.',
+        };
+      }
+
+      const nowIso = new Date().toISOString();
+      const dateLabel = nowIso.slice(0, 10);
+      const redemptionId = makeId('ref');
+      const refCode = referrer.profile.referralCode || code;
+
+      player.referredByWallet = referrer.walletAddress;
+      player.profile = {
+        ...player.profile,
+        referredByCode: refCode,
+        referredByNickname: referrer.profile.nickname,
+        mail: [
+          {
+            id: makeId('mail'),
+            title: 'Referral Welcome Bonus',
+            sender: 'Castle Council',
+            body: `You activated referral code ${refCode} (${referrer.profile.nickname}). Claim your ${REFERRAL_REFEREE_GEMS} Gems welcome gift!`,
+            date: dateLabel,
+            rewardType: 'gems',
+            rewardAmount: REFERRAL_REFEREE_GEMS,
+            claimed: false,
+          },
+          ...player.profile.mail,
+        ],
+      };
+      player.updatedAt = nowIso;
+
+      referrer.profile = {
+        ...referrer.profile,
+        referralCount: (referrer.profile.referralCount ?? 0) + 1,
+        referralGemsEarned: (referrer.profile.referralGemsEarned ?? 0) + REFERRAL_REFERRER_GEMS,
+        mail: [
+          {
+            id: makeId('mail'),
+            title: 'Referral Bonus Earned!',
+            sender: 'Castle Council',
+            body: `${player.profile.nickname} activated your referral code (${refCode}). Claim your ${REFERRAL_REFERRER_GEMS} Gems reward!`,
+            date: dateLabel,
+            rewardType: 'gems',
+            rewardAmount: REFERRAL_REFERRER_GEMS,
+            claimed: false,
+          },
+          ...referrer.profile.mail,
+        ],
+      };
+      referrer.updatedAt = nowIso;
+
+      state.referralRedemptions = [
+        {
+          id: redemptionId,
+          referrerWallet: referrer.walletAddress,
+          refereeWallet: player.walletAddress,
+          referralCode: refCode,
+          referrerRewardGems: REFERRAL_REFERRER_GEMS,
+          refereeRewardGems: REFERRAL_REFEREE_GEMS,
+          createdAt: nowIso,
+        },
+        ...(state.referralRedemptions ?? []),
+      ].slice(0, 1000);
+
+      saveToDisk();
+
+      if (supabaseClient) {
+        try {
+          await supabaseClient.from('referral_redemptions').insert({
+            id: redemptionId,
+            referrer_wallet: referrer.walletAddress,
+            referee_wallet: player.walletAddress,
+            referral_code: refCode,
+            referrer_reward_gems: REFERRAL_REFERRER_GEMS,
+            referee_reward_gems: REFERRAL_REFEREE_GEMS,
+            created_at: nowIso,
+          });
+        } catch {
+          // Non-fatal; local state still has redemption
+        }
+      }
+
+      await Promise.all([
+        syncPlayerToSupabase(player),
+        syncPlayerToSupabase(referrer),
+      ]);
+
+      return {
+        ok: true,
+        profile: player.profile,
+        referrerNickname: referrer.profile.nickname,
+        referredByCode: refCode,
+      };
     },
   };
 }
