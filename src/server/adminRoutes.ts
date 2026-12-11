@@ -277,6 +277,39 @@ export function registerAdminRoutes(
             return res.status(400).json({ error: 'Delta must be non-zero number.' });
           }
 
+          // Positive Gems, Crystal, or Tickets grants are delivered to the user's Mail for manual claim
+          if (
+            delta > 0 &&
+            (currency === 'gems' || currency === 'orichalcum' || currency === 'tickets')
+          ) {
+            const rewardAmount = Math.max(1, Math.round(delta));
+            const currencyLabel =
+              currency === 'orichalcum' ? 'Crystal' : currency === 'gems' ? 'Gems' : 'Tickets';
+            rec.profile.mail.unshift({
+              id: db.makeId('mail'),
+              title: `Admin Gift: +${rewardAmount.toLocaleString()} ${currencyLabel}`,
+              sender: 'Game Master',
+              body:
+                reason ||
+                `You received +${rewardAmount.toLocaleString()} ${currencyLabel} from Admin.`,
+              date: getDateKey(),
+              rewardType: currency,
+              rewardAmount,
+              claimed: false,
+            });
+            rec.updatedAt = new Date().toISOString();
+            db.saveToDisk();
+            await db.syncPlayerToSupabase(rec);
+            db.appendAuditLog({
+              featureId: featureId ?? 14,
+              action,
+              actor,
+              target: rec.walletAddress,
+              details: { currency, rewardAmount, deliveredToMail: true, reason },
+            });
+            return res.json({ ok: true, deliveredToMail: true, player: rec });
+          }
+
           let balanceAfter = 0;
           if (currency === 'gems') {
             rec.profile.gems = Math.max(0, Math.round(rec.profile.gems + delta));

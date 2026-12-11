@@ -314,7 +314,12 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                           reason: currencyReason,
                         },
                         currencyType === 'orichalcum' ? 15 : currencyType === 'gems' ? 14 : 16,
-                        `Adjusted ${currencyType} by ${currencyDelta}`,
+                        Number(currencyDelta) > 0 &&
+                          (currencyType === 'gems' ||
+                            currencyType === 'orichalcum' ||
+                            currencyType === 'tickets')
+                          ? `Sent +${currencyDelta} ${currencyType} to player's Mail (manual claim)`
+                          : `Adjusted ${currencyType} by ${currencyDelta}`,
                       )
                     }
                     className={btnSuccess}
