@@ -145,7 +145,7 @@ test('ORI_PER_USD constant and direct Orichalcum crediting into Ready balance', 
   assert.equal(p.orichalcum, 2000);
 });
 
-test('direct ORI->USD withdrawal minimum ($1 = 5,000 Ori), Earner Pass gate, and 5% fee Friday batch', () => {
+test('direct ORI->USD withdrawal minimum ($1 = 5,000 Ori), Earner Pass gate, and 5% fee queue', () => {
   const now = Date.UTC(2026, 3, 1, 12, 0, 0);
   let profile = syncReadyOrichalcum(createInitialProfile(now), 10_000);
 
@@ -176,7 +176,7 @@ test('direct ORI->USD withdrawal minimum ($1 = 5,000 Ori), Earner Pass gate, and
   assert.equal(okWd.request?.grossUsd, 1);
   assert.equal(okWd.request?.feeUsd, 0.05);
   assert.equal(okWd.request?.netUsd, 0.95);
-  assert.equal(okWd.request?.status, 'Queued — Friday batch');
+  assert.equal(okWd.request?.status, 'Queued');
   assert.equal(okWd.profile.withdrawalRequests.length, 1);
   assert.equal(MIN_WITHDRAW_USD, 1);
 });
@@ -294,7 +294,7 @@ test('save migration folds legacy vault into Ready Orichalcum and preserves oper
         grossUsd: 10,
         feeUsd: 0.5,
         netUsd: 9.5,
-        status: 'Queued — Friday batch',
+        status: 'Queued',
       },
     ],
     operatorAtkLevel: 2,
@@ -343,7 +343,7 @@ test('save migration folds legacy vault into Ready Orichalcum and preserves oper
   assert.equal(profile.hasEarnerPass, true);
   assert.equal(profile.usdBalance, 12.5);
   assert.equal(profile.withdrawalRequests.length, 1);
-  assert.equal(profile.withdrawalRequests[0].status, 'Queued — Friday batch');
+  assert.equal(profile.withdrawalRequests[0].status, 'Queued');
   assert.equal(profile.accountCreatedAtMs, 500_000);
   assert.equal(profile.operatorAtkLevel, 2);
   assert.equal(profile.operatorGoldLevel, 3);

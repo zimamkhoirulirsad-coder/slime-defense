@@ -496,6 +496,29 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     }
   }
 
+  async function syncWithdrawalToSupabase(wd: WithdrawalRecord): Promise<void> {
+    if (!supabaseClient) return;
+    try {
+      await supabaseClient.from('withdrawal_requests').upsert({
+        id: wd.id,
+        wallet_address: wd.walletAddress,
+        created_at_date: wd.createdAtDate,
+        ori_amount: wd.oriAmount,
+        gross_usd: wd.grossUsd,
+        fee_usd: wd.feeUsd,
+        net_usd: wd.netUsd,
+        status: wd.status,
+        tx_hash: wd.txHash,
+        reviewed_by: wd.reviewedBy,
+        review_note: wd.reviewNote,
+        reviewed_at: wd.reviewedAt,
+        created_at: wd.createdAt,
+      });
+    } catch {
+      // Non-fatal: keep local state responsive
+    }
+  }
+
   async function ensurePlayerLoaded(walletAddress: string, forceRefresh = false): Promise<PlayerRecord> {
     const key = walletAddress.toLowerCase();
     const existing = state.players[key];
@@ -611,11 +634,13 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
             })),
             withdrawalRequests: rawWds.map((w) => ({
               id: String(w.id),
-              amountOri: Number(w.amount_ori ?? 0),
               grossUsd: Number(w.gross_usd ?? 0),
               feeUsd: Number(w.fee_usd ?? 0),
               netUsd: Number(w.net_usd ?? 0),
-              status: String(w.status ?? 'Queued — Friday batch'),
+              status:
+                w.status === 'Processing' || w.status === 'Paid' || w.status === 'Rejected'
+                  ? w.status
+                  : 'Queued',
               createdAtDate: String(w.created_at_date ?? ''),
             })),
             settings: sRow
@@ -667,7 +692,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
   async function hydrateAllPlayersFromSupabase(): Promise<void> {
     if (!supabaseClient) return;
     try {
-      const [playersRes, hiddenRes] = await Promise.all([
+      const [playersRes, hiddenRes, wdRes] = await Promise.all([
         supabaseClient.from('players').select('*').limit(500),
         supabaseClient
           .from('game_config')
@@ -675,7 +700,33 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           .eq('key', 'hidden_leaderboard_wallets')
           .limit(1)
           .maybeSingle(),
+        supabaseClient
+          .from('withdrawal_requests')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(200),
       ]);
+
+      if (Array.isArray(wdRes.data) && wdRes.data.length > 0) {
+        state.withdrawals = (wdRes.data as Array<Record<string, unknown>>).map((w) => ({
+          id: String(w.id),
+          walletAddress: String(w.wallet_address ?? ''),
+          createdAtDate: String(w.created_at_date ?? ''),
+          oriAmount: Number(w.ori_amount ?? 0),
+          grossUsd: Number(w.gross_usd ?? 0),
+          feeUsd: Number(w.fee_usd ?? 0),
+          netUsd: Number(w.net_usd ?? 0),
+          status:
+            w.status === 'Processing' || w.status === 'Paid' || w.status === 'Rejected'
+              ? w.status
+              : 'Queued',
+          txHash: typeof w.tx_hash === 'string' ? w.tx_hash : null,
+          reviewedBy: typeof w.reviewed_by === 'string' ? w.reviewed_by : null,
+          reviewNote: typeof w.review_note === 'string' ? w.review_note : null,
+          reviewedAt: typeof w.reviewed_at === 'string' ? w.reviewed_at : null,
+          createdAt: String(w.created_at ?? new Date().toISOString()),
+        }));
+      }
 
       const hiddenSet = new Set<string>(
         Array.isArray(hiddenRes.data?.value)
@@ -1175,7 +1226,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           grossUsd: 5,
           feeUsd: 0.25,
           netUsd: 4.75,
-          status: 'Queued — Friday batch',
+          status: 'Queued',
           txHash: null,
           reviewedBy: null,
           reviewNote: null,
@@ -1194,7 +1245,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           status: 'Paid',
           txHash: '0x9a8f12c40e12d4b8871a19ff0021c9d7e34a1109c72244a1b980e2f1098c3312',
           reviewedBy: 'seed',
-          reviewNote: 'Friday batch #1 settled',
+          reviewNote: 'Batch #1 settled',
           reviewedAt: nowIso,
           createdAt: nowIso,
         },
@@ -1383,6 +1434,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     syncHiddenLeaderboardToSupabase,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,
+    syncWithdrawalToSupabase,
     testSupabaseConnection,
     getLastStatus: () => ({
       ...lastStatus,

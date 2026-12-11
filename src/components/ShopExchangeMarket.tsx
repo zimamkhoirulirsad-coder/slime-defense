@@ -571,7 +571,7 @@ export const ExchangeScreen: React.FC<{
         soundFx.playWin();
         onUpdateProfile(res.profile);
         setStatusMsg(
-          `Converted ${parsedOri.toLocaleString()} Crystal → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday Base USDC batch.`,
+          `Converted ${parsedOri.toLocaleString()} Crystal → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued for Base USDC payout.`,
         );
       } catch (err) {
         soundFx.playError();
@@ -588,7 +588,7 @@ export const ExchangeScreen: React.FC<{
     soundFx.playWin();
     onUpdateProfile(res.profile);
     setStatusMsg(
-      `Converted ${parsedOri.toLocaleString()} Ready Ori → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued — Friday Base USDC batch.`,
+      `Converted ${parsedOri.toLocaleString()} Crystal → $${res.netUsd.toFixed(2)} USDC ($${res.grossUsd.toFixed(2)} Gross − $${res.feeUsd.toFixed(2)} Fee) — Queued for Base USDC payout.`,
     );
   };
 
@@ -783,7 +783,7 @@ export const ExchangeScreen: React.FC<{
             </div>
             <span className="text-xs font-bold text-emerald-300 tabular-nums flex items-center gap-1">
               <Clock className="w-3.5 h-3.5" />
-              <span>{ORI_PER_USD.toLocaleString()} Crystal = 1 USDC · 5% Fee · Friday Batch</span>
+              <span>{ORI_PER_USD.toLocaleString()} Crystal = 1 USDC · 5% Fee · Queued Payout</span>
             </span>
           </div>
 
@@ -834,14 +834,13 @@ export const ExchangeScreen: React.FC<{
             <span>
               {!profile.hasEarnerPass
                 ? `Locked — Buy $${EARNER_PASS_PRICE_USD.toFixed(2)} SlimePass`
-                : `Withdraw $${Math.max(0, withdrawNetPreview).toFixed(2)} USDC (Friday Batch)`}
+                : `Withdraw $${Math.max(0, withdrawNetPreview).toFixed(2)} USDC (Base)`}
             </span>
           </button>
         </form>
 
         {/* Withdrawal History */}
-        {!compactMobileLayout && (
-          <section className="rounded-3xl bg-slate-800/85 border border-slate-700 p-5 space-y-3">
+        <section className="rounded-3xl bg-slate-800/85 border border-slate-700 p-4 sm:p-5 space-y-3">
             <h2 className="font-display text-lg font-bold text-white">
               Withdrawal History ({profile.withdrawalRequests.length})
             </h2>
@@ -870,7 +869,6 @@ export const ExchangeScreen: React.FC<{
               </div>
             )}
           </section>
-        )}
       </main>
     </div>
   );

@@ -547,11 +547,12 @@ export function registerAdminRoutes(
                 note: wd.reviewNote || 'Withdrawal rejected & refunded',
                 actor,
               });
-              db.syncPlayerToSupabase(player);
+              await db.syncPlayerToSupabase(player);
             }
           }
 
           db.saveToDisk();
+          await db.syncWithdrawalToSupabase(wd);
           db.appendAuditLog({
             featureId: featureId ?? 32,
             action,
@@ -565,16 +566,19 @@ export function registerAdminRoutes(
         case 'withdrawal.batch_approve': {
           const nowIso = new Date().toISOString();
           let count = 0;
+          const syncedWds: Promise<void>[] = [];
           for (const wd of st.withdrawals) {
-            if (wd.status === 'Queued — Friday batch' || wd.status === 'Processing') {
+            if (wd.status === 'Queued' || wd.status === 'Processing') {
               wd.status = 'Paid';
               wd.txHash = wd.txHash || `0xbatch_${Date.now().toString(16)}`;
               wd.reviewedBy = actor;
               wd.reviewNote = 'Batch approved by admin';
               wd.reviewedAt = nowIso;
               count += 1;
+              syncedWds.push(db.syncWithdrawalToSupabase(wd));
             }
           }
+          await Promise.all(syncedWds);
           db.saveToDisk();
           db.appendAuditLog({ featureId: 35, action, actor, details: { count } });
           return res.json({ ok: true, count, withdrawals: st.withdrawals });

@@ -136,7 +136,7 @@ export const LegalPage: React.FC<{
                 Crystal is earned through gameplay and quests as described in-game. Exchange rate: <strong>5,000 Crystal = 1 USDC</strong>, with a <strong>5% exchange fee</strong> deducted from each withdrawal.
               </p>
               <p>
-                Withdrawals require an active SlimePass and a minimum balance of <strong>5,000 Crystal ($1.00)</strong>. Withdrawals are paid in <strong>USDC on the Base network</strong> to the wallet connected to your account — never to a different address. Payouts are processed in weekly batches every Friday; processing may take longer during reviews or network congestion.
+                Withdrawals require an active SlimePass and a minimum balance of <strong>5,000 Crystal ($1.00)</strong>. Withdrawals are paid in <strong>USDC on the Base network</strong> to the wallet connected to your account — never to a different address. Payouts are queued and processed in order; processing may take longer during reviews or network congestion.
               </p>
               <p>
                 We may change the exchange rate, fee, minimum, or schedule with advance notice in-game or on this page. Changes do not apply retroactively to withdrawal requests already submitted. We may delay, review, or refuse a withdrawal where we reasonably suspect cheating, abuse, or a violation of these Terms (Section 8), and we may ask for additional information before paying out.

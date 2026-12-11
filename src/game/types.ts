@@ -245,7 +245,7 @@ export interface WithdrawalRequest {
   grossUsd: number;
   feeUsd: number;
   netUsd: number;
-  status: 'Queued — Friday batch';
+  status: 'Queued' | 'Processing' | 'Paid' | 'Rejected';
 }
 
 export interface GameSettings {

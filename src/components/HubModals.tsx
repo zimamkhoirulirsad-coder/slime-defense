@@ -35,6 +35,7 @@ import {
   SLIME_UPGRADE_ARENA_BONUS_PCT_PER_LV,
   SLIME_UPGRADE_MAX_LEVEL,
   applyRewardToProfile,
+  getCommanderLevelInfo,
   getDateKey,
   getSlimeUpgradeCost,
   isStarterSlime,
@@ -338,12 +339,17 @@ export const ProfileScreen: React.FC<{
               <span className="px-3.5 py-2 rounded-xl bg-slate-950 border border-slate-600 text-base font-extrabold text-white">
                 {profile.nickname || 'New Tamer'}
               </span>
-              <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-400/40 text-[10px] font-black uppercase tracking-wider text-amber-300">
-                Locked
-              </span>
+              {(() => {
+                const lvl = getCommanderLevelInfo(profile);
+                return (
+                  <span className="px-2.5 py-1 rounded-lg bg-slate-900 border border-amber-400/40 text-[11px] font-black text-amber-300 tabular-nums">
+                    Lv.{lvl.level} · {lvl.xpIntoLevel}/{lvl.xpForNextLevel} XP
+                  </span>
+                );
+              })()}
             </div>
             <p className="text-xs text-slate-300 mt-2">
-              Username is permanent and cannot be changed. Choose any owned Guardian Slime below as your lobby avatar.
+              Choose any owned Guardian Slime below as your lobby avatar.
             </p>
           </div>
         </section>

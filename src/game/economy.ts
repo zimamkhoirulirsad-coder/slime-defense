@@ -284,7 +284,7 @@ export function withdrawOrichalcumAsUsd(
     grossUsd,
     feeUsd,
     netUsd,
-    status: 'Queued — Friday batch',
+    status: 'Queued',
   };
 
   const nextReady = profile.orichalcumReady - cleanOri;
@@ -863,4 +863,32 @@ export function validateUsername(raw: string): {
     return { ok: false, username: cleaned, error: 'Please choose a custom username.' };
   }
   return { ok: true, username: cleaned };
+}
+
+export function getCommanderLevelInfo(
+  profile: Pick<PlayerProfile, 'totalKills' | 'totalBattles' | 'bestRound'>,
+): {
+  level: number;
+  totalXp: number;
+  xpIntoLevel: number;
+  xpForNextLevel: number;
+} {
+  const totalXp = Math.max(
+    0,
+    (profile.totalKills ?? 0) * 10 +
+      (profile.totalBattles ?? 0) * 60 +
+      Math.max(0, (profile.bestRound ?? 1) - 1) * 120,
+  );
+  let level = 1;
+  let remaining = totalXp;
+  while (remaining >= level * 500) {
+    remaining -= level * 500;
+    level += 1;
+  }
+  return {
+    level,
+    totalXp,
+    xpIntoLevel: remaining,
+    xpForNextLevel: level * 500,
+  };
 }

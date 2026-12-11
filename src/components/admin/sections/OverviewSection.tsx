@@ -20,7 +20,7 @@ export const OverviewSection: React.FC<AdminSectionProps> = ({
     const totalGems = players.reduce((s, p) => s + p.profile.gems, 0);
     const totalUsd = players.reduce((s, p) => s + p.profile.usdBalance, 0);
     const pendingWd = data.withdrawals.filter(
-      (w) => w.status === 'Queued — Friday batch' || w.status === 'Processing',
+      (w) => w.status === 'Queued' || w.status === 'Processing',
     );
     const pendingUsd = pendingWd.reduce((s, w) => s + w.netUsd, 0);
     const totalKills = players.reduce((s, p) => s + p.profile.totalKills, 0);

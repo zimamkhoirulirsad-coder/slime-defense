@@ -22,7 +22,7 @@ export interface PlayerRecord {
 }
 
 export type WithdrawalAdminStatus =
-  | 'Queued — Friday batch'
+  | 'Queued'
   | 'Processing'
   | 'Paid'
   | 'Rejected';

@@ -185,7 +185,10 @@ function normalizeWithdrawals(input: unknown, fallbackDate: string): WithdrawalR
       grossUsd: gross,
       feeUsd: fee,
       netUsd: net,
-      status: 'Queued — Friday batch',
+      status:
+        obj.status === 'Processing' || obj.status === 'Paid' || obj.status === 'Rejected'
+          ? obj.status
+          : 'Queued',
     });
   }
   return results;

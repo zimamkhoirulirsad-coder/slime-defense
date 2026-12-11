@@ -684,7 +684,7 @@ export function registerPlayerRoutes(
       grossUsd: resWd.grossUsd,
       feeUsd: resWd.feeUsd,
       netUsd: resWd.netUsd,
-      status: 'Queued — Friday batch' as const,
+      status: 'Queued' as const,
       txHash: null,
       reviewedBy: null,
       reviewNote: null,
@@ -703,7 +703,10 @@ export function registerPlayerRoutes(
       actor: session.address,
     });
     db.saveToDisk();
-    await db.syncPlayerToSupabase(player);
+    await Promise.all([
+      db.syncPlayerToSupabase(player),
+      db.syncWithdrawalToSupabase(newWd),
+    ]);
     res.json({
       ok: true,
       profile: player.profile,

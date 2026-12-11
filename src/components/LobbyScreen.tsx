@@ -16,6 +16,7 @@ import {
 import lobbyBgUrl from '../assets/images/lobby_background.png';
 import {
   SLIME_UPGRADE_MAX_LEVEL,
+  getCommanderLevelInfo,
   getNextTicketCountdownSeconds,
   getSlimeUpgradeCost,
   isStarterSlime,
@@ -92,9 +93,8 @@ export const LobbyScreen: React.FC<LobbyScreenProps> = ({
     return (ownedData.duplicates ?? 0) >= duplicatesRequired && profile.gems >= gemsCost;
   }).length;
 
-  // Commander level derived from real progression
-  const totalXp = profile.totalKills * 10 + profile.totalBattles * 60 + profile.bestRound * 120;
-  const commanderLevel = Math.max(1, Math.floor(totalXp / 1000) + 1);
+  // Commander level derived from real progression with scaling XP per level
+  const commanderLevel = getCommanderLevelInfo(profile).level;
 
   const heroSlime = SLIME_MAP.sunny_hero;
   const iceSlime = SLIME_MAP.frost_blossom;
