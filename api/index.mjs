@@ -634,6 +634,11 @@ var MIN_WITHDRAW_USD = 1;
 var WITHDRAW_FEE_RATE = 0.05;
 var EARNER_PASS_PRICE_USD = 0.3;
 var EARNER_PASS_PRICE_ETH = "0.00012";
+var EARNER_PASS_WEB_PRICE_USD = 0.5;
+var EARNER_PASS_WEB_PRICE_ETH = "0.0002";
+function getSlimePassPricing(isFarcaster) {
+  return isFarcaster ? { priceUsd: EARNER_PASS_PRICE_USD, priceEth: EARNER_PASS_PRICE_ETH } : { priceUsd: EARNER_PASS_WEB_PRICE_USD, priceEth: EARNER_PASS_WEB_PRICE_ETH };
+}
 var TREASURY_WALLET_ADDRESS = "0xF6Fdd7B3D779c93D0095C12a4c40f3B07bC8D867";
 var BASE_CHAIN_ID = 8453;
 var GEM_TOPUP_PACKAGES = [
@@ -3881,8 +3886,9 @@ function registerPlayerRoutes(app2, db, walletAuth) {
       res.status(400).json({ error: "Invalid transaction hash (expected 0x + 64 hex characters)." });
       return;
     }
-    let expectedUsd = EARNER_PASS_PRICE_USD;
-    let expectedEth = EARNER_PASS_PRICE_ETH;
+    const passPricing = getSlimePassPricing(session.mode === "farcaster");
+    let expectedUsd = passPricing.priceUsd;
+    let expectedEth = passPricing.priceEth;
     const selectedPkg = itemType === "gems" ? GEM_TOPUP_PACKAGES.find((p) => p.id === packageId) : void 0;
     if (itemType === "gems") {
       if (!selectedPkg) {
@@ -4941,20 +4947,21 @@ function createWalletAuthService(options) {
       return { ok: false, status: 401, error: "Signature does not match wallet address." };
     }
     const providerName = typeof params.providerName === "string" && params.providerName.trim() ? params.providerName.trim().slice(0, 48) : "Web3 Wallet";
+    const resolvedMode = params.mode === "farcaster" ? "farcaster" : params.mode === "walletconnect" ? "walletconnect" : "injected";
     return {
       ok: true,
       ...createSessionRecord({
         address,
         chainId: challengeChainId,
         providerName,
-        mode: params.mode === "walletconnect" ? "walletconnect" : "injected"
+        mode: resolvedMode
       })
     };
   };
   const createSessionRecord = (params) => {
     const ts = now();
     pruneExpired(ts);
-    const mode = params.mode === "walletconnect" ? "walletconnect" : "injected";
+    const mode = params.mode === "farcaster" ? "farcaster" : params.mode === "walletconnect" ? "walletconnect" : "injected";
     const jti = crypto3.randomBytes(16).toString("hex");
     const expiresAt = ts + sessionTtlMs;
     const payload = {

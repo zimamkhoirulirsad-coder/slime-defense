@@ -18,6 +18,7 @@ import {
   buyOperatorTicket,
   creditOrichalcum,
   getDateKey,
+  getSlimePassPricing,
   incrementQuestProgress,
   regenerateTickets,
   resolveArenaMatch,
@@ -110,8 +111,9 @@ export function registerPlayerRoutes(
       return;
     }
 
-    let expectedUsd = EARNER_PASS_PRICE_USD;
-    let expectedEth = EARNER_PASS_PRICE_ETH;
+    const passPricing = getSlimePassPricing(session.mode === 'farcaster');
+    let expectedUsd = passPricing.priceUsd;
+    let expectedEth = passPricing.priceEth;
     const selectedPkg =
       itemType === 'gems' ? GEM_TOPUP_PACKAGES.find((p) => p.id === packageId) : undefined;
     if (itemType === 'gems') {

@@ -1,4 +1,5 @@
 import { BASE_CHAIN_ID, BASE_USDC_CONTRACT, BASE_USDC_DECIMALS, type PaymentAsset } from './economy';
+import { getFarcasterEthereumProvider, isFarcasterMiniApp } from './farcaster';
 import type { PlayerProfile, WalletSession } from './types';
 
 export interface Eip1193Provider {
@@ -148,7 +149,7 @@ async function submitSignedChallenge(params: {
   signature: string;
   nonce: string;
   providerName: string;
-  mode: 'injected' | 'walletconnect';
+  mode: 'injected' | 'walletconnect' | 'farcaster';
 }): Promise<{ token: string; session: WalletSession }> {
   const res = await fetch('/api/auth/verify', {
     method: 'POST',
@@ -219,7 +220,7 @@ async function initWalletConnectProvider(showQrModal: boolean): Promise<Eip1193P
 async function signInWithEip1193Provider(
   provider: Eip1193Provider,
   providerName: string,
-  mode: 'injected' | 'walletconnect',
+  mode: 'injected' | 'walletconnect' | 'farcaster',
   onStage?: (stage: WalletSignInStage) => void,
 ): Promise<{ token: string; session: WalletSession; profile?: PlayerProfile }> {
   onStage?.('connecting');
@@ -324,6 +325,23 @@ export async function signInWithWalletConnect(
     ? () => wcProvider.disconnect!().catch(() => {})
     : null;
   return signInWithEip1193Provider(wcProvider, 'WalletConnect', 'walletconnect', onStage);
+}
+
+export async function signInWithFarcasterWallet(
+  onStage?: (stage: WalletSignInStage) => void,
+): Promise<{ token: string; session: WalletSession; profile?: PlayerProfile }> {
+  onStage?.('connecting');
+  const fcProvider = await getFarcasterEthereumProvider();
+  if (!fcProvider) {
+    throw new Error('Farcaster Wallet is only available inside a Farcaster Mini App client.');
+  }
+  activeWcDisconnect = null;
+  return signInWithEip1193Provider(
+    fcProvider as unknown as Eip1193Provider,
+    'Farcaster Wallet',
+    'farcaster',
+    onStage,
+  );
 }
 
 const SESSION_STORAGE_KEY = 'slime_defense_session_v1';
@@ -441,7 +459,15 @@ export async function sendTreasuryPayment(params: {
   amountUsd: number;
 }): Promise<{ txHash: string; chainId: number; asset: PaymentAsset }> {
   let provider: Eip1193Provider | undefined = activeWalletProvider ?? undefined;
-  if (!provider && loadPersistedWalletSession()?.session.mode === 'walletconnect' && isWalletConnectConfigured()) {
+  const persistedMode = loadPersistedWalletSession()?.session.mode;
+  if (!provider && (persistedMode === 'farcaster' || isFarcasterMiniApp())) {
+    const fcProvider = await getFarcasterEthereumProvider();
+    if (fcProvider) {
+      provider = fcProvider as unknown as Eip1193Provider;
+      activeWalletProvider = provider;
+    }
+  }
+  if (!provider && persistedMode === 'walletconnect' && isWalletConnectConfigured()) {
     try {
       const wc = await initWalletConnectProvider(false);
       if (wc.session) {

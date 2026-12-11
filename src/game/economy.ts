@@ -17,6 +17,17 @@ export const MIN_WITHDRAW_USD = 1;
 export const WITHDRAW_FEE_RATE = 0.05;
 export const EARNER_PASS_PRICE_USD = 0.3;
 export const EARNER_PASS_PRICE_ETH = '0.00012';
+export const EARNER_PASS_WEB_PRICE_USD = 0.5;
+export const EARNER_PASS_WEB_PRICE_ETH = '0.0002';
+
+export function getSlimePassPricing(isFarcaster: boolean): {
+  priceUsd: number;
+  priceEth: string;
+} {
+  return isFarcaster
+    ? { priceUsd: EARNER_PASS_PRICE_USD, priceEth: EARNER_PASS_PRICE_ETH }
+    : { priceUsd: EARNER_PASS_WEB_PRICE_USD, priceEth: EARNER_PASS_WEB_PRICE_ETH };
+}
 export const TREASURY_WALLET_ADDRESS = '0xF6Fdd7B3D779c93D0095C12a4c40f3B07bC8D867';
 export const BASE_CHAIN_ID = 8453;
 export const BASE_USDC_CONTRACT = '0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913';

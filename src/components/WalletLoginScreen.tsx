@@ -10,9 +10,11 @@ import {
   type WalletSignInStage,
   discoverInjectedWallets,
   isWalletConnectConfigured,
+  signInWithFarcasterWallet,
   signInWithInjectedWallet,
   signInWithWalletConnect,
 } from '../game/walletClient';
+import { initFarcasterMiniApp } from '../game/farcaster';
 import { FloatingToast } from './FloatingToast';
 import { SlimeSprite } from './SlimeSprite';
 
@@ -29,6 +31,7 @@ export const WalletLoginScreen: React.FC<{
   onNavigatePath?: (path: string) => void;
 }> = ({ onAuthenticated, onOpenAdmin, onNavigatePath }) => {
   const [detectedWallets, setDetectedWallets] = useState<DetectedWalletOption[]>([]);
+  const [inFarcaster, setInFarcaster] = useState(false);
   const [discovering, setDiscovering] = useState(true);
   const [busyWalletId, setBusyWalletId] = useState<string | null>(null);
   const [stage, setStage] = useState<WalletSignInStage | null>(null);
@@ -46,11 +49,14 @@ export const WalletLoginScreen: React.FC<{
 
   useEffect(() => {
     let mounted = true;
-    discoverInjectedWallets(180).then((wallets) => {
-      if (!mounted) return;
-      setDetectedWallets(wallets);
-      setDiscovering(false);
-    });
+    Promise.all([discoverInjectedWallets(180), initFarcasterMiniApp()]).then(
+      ([wallets, fc]) => {
+        if (!mounted) return;
+        setDetectedWallets(wallets);
+        setInFarcaster(fc);
+        setDiscovering(false);
+      },
+    );
     return () => {
       mounted = false;
     };
@@ -107,6 +113,23 @@ export const WalletLoginScreen: React.FC<{
     } catch (err) {
       soundFx.playError();
       setErrorMsg(err instanceof Error ? err.message : 'WalletConnect sign-in failed.');
+    } finally {
+      setBusyWalletId(null);
+      setStage(null);
+    }
+  };
+
+  const handleConnectFarcaster = async () => {
+    soundFx.playClick();
+    setErrorMsg(null);
+    setBusyWalletId('farcaster');
+    try {
+      const res = await signInWithFarcasterWallet((s) => setStage(s));
+      soundFx.playWin();
+      onAuthenticated(res);
+    } catch (err) {
+      soundFx.playError();
+      setErrorMsg(err instanceof Error ? err.message : 'Farcaster Wallet sign-in failed.');
     } finally {
       setBusyWalletId(null);
       setStage(null);
@@ -180,6 +203,19 @@ export const WalletLoginScreen: React.FC<{
             </div>
           ) : (
             <div className="space-y-2">
+              {inFarcaster && (
+                <button
+                  type="button"
+                  disabled={Boolean(busyWalletId)}
+                  onClick={handleConnectFarcaster}
+                  className="w-full py-2.5 px-4 bg-[#7c3aed] hover:bg-[#8b5cf6] active:translate-y-[3px] border-[3px] border-[#1e103c] shadow-[inset_0_3px_0_#c4b5fd,inset_0_-3px_0_#5b21b6,0_4px_0_#070b1a] flex items-center justify-center gap-2 text-sm font-black text-white cursor-pointer disabled:opacity-60"
+                >
+                  <Wallet className="w-5 h-5 shrink-0" />
+                  <span className="font-display tracking-wide">
+                    Connect Farcaster Wallet
+                  </span>
+                </button>
+              )}
               {detectedWallets.length > 0 ? (
                 detectedWallets.map((w) => (
                   <button

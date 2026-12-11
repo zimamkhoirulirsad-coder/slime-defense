@@ -116,7 +116,7 @@ export const LegalPage: React.FC<{
             <section className="space-y-1.5">
               <h2 className="font-display text-base font-bold text-amber-300">4. Purchases</h2>
               <p>
-                Optional purchases (such as the SlimePass at $0.30 and Gem packs from $1 to $25) are priced and paid in ETH on the Base network. Prices are shown in-game before you confirm.
+                Optional purchases (such as the SlimePass at $0.50, or $0.30 via Farcaster Mini App, and Gem packs from $1 to $25) are priced and paid in ETH on the Base network. Prices are shown in-game before you confirm.
               </p>
               <p>
                 Blockchain transactions are final once confirmed. Because payments settle on-chain, purchases are generally non-refundable. If a payment succeeds on-chain but the purchased item is not delivered, or you are charged twice for the same purchase, contact support with your wallet address and transaction hash; we will deliver the item or refund the duplicate or undelivered payment. You are responsible for network (gas) fees and for any taxes that apply to you.
@@ -126,7 +126,7 @@ export const LegalPage: React.FC<{
             <section className="space-y-1.5">
               <h2 className="font-display text-base font-bold text-amber-300">5. SlimePass</h2>
               <p>
-                The SlimePass ($0.30 in ETH on Base) is a one-time purchase per wallet that unlocks withdrawal of Crystal (Section 6), 2x battle speed, and starter bonus rewards (+100 Crystal and +100 Gems) as described in-game. The SlimePass is tied to the wallet that purchased it and is not transferable.
+                The SlimePass ($0.50 in ETH on Base, or $0.30 via Farcaster Mini App) is a one-time purchase per wallet that unlocks withdrawal of Crystal (Section 6), 2x battle speed, and starter bonus rewards (+100 Crystal and +100 Gems) as described in-game. The SlimePass is tied to the wallet that purchased it and is not transferable.
               </p>
             </section>
 

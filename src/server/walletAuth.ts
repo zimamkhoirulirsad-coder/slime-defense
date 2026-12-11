@@ -5,7 +5,7 @@ export interface WalletAuthSession {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected' | 'walletconnect';
+  mode: 'injected' | 'walletconnect' | 'farcaster';
   issuedAt: number;
   expiresAt: number;
 }
@@ -23,7 +23,7 @@ interface TokenPayload {
   address: string;
   chainId: number;
   providerName: string;
-  mode: 'injected' | 'walletconnect';
+  mode: 'injected' | 'walletconnect' | 'farcaster';
   iat: number;
   exp: number;
 }
@@ -302,13 +302,20 @@ export function createWalletAuthService(options?: {
       typeof params.providerName === 'string' && params.providerName.trim()
         ? params.providerName.trim().slice(0, 48)
         : 'Web3 Wallet';
+    const resolvedMode =
+      params.mode === 'farcaster'
+        ? ('farcaster' as const)
+        : params.mode === 'walletconnect'
+          ? ('walletconnect' as const)
+          : ('injected' as const);
+
     return {
       ok: true,
       ...createSessionRecord({
         address,
         chainId: challengeChainId,
         providerName,
-        mode: params.mode === 'walletconnect' ? 'walletconnect' : 'injected',
+        mode: resolvedMode,
       }),
     };
   };
@@ -317,11 +324,16 @@ export function createWalletAuthService(options?: {
     address: string;
     chainId: number;
     providerName: string;
-    mode?: 'injected' | 'walletconnect';
+    mode?: 'injected' | 'walletconnect' | 'farcaster';
   }): { token: string; session: WalletAuthSession } => {
     const ts = now();
     pruneExpired(ts);
-    const mode = params.mode === 'walletconnect' ? ('walletconnect' as const) : ('injected' as const);
+    const mode =
+      params.mode === 'farcaster'
+        ? ('farcaster' as const)
+        : params.mode === 'walletconnect'
+          ? ('walletconnect' as const)
+          : ('injected' as const);
     const jti = crypto.randomBytes(16).toString('hex');
     const expiresAt = ts + sessionTtlMs;
     const payload: TokenPayload = {

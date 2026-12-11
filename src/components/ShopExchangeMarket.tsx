@@ -29,12 +29,14 @@ import {
   buyOperatorAtkBuff,
   buyOperatorGoldBuff,
   buyOperatorTicket,
+  getSlimePassPricing,
   withdrawOrichalcumAsUsd,
   type GemTopupPackage,
 } from '../game/economy';
+import { isFarcasterMiniApp } from '../game/farcaster';
 import { soundFx } from '../game/sound';
 import type { PlayerProfile } from '../game/types';
-import { sendTreasuryPayment, shortenWalletAddress } from '../game/walletClient';
+import { loadPersistedWalletSession, sendTreasuryPayment, shortenWalletAddress } from '../game/walletClient';
 import { FloatingToast } from './FloatingToast';
 import { GemIcon, OrichalcumIcon, TicketIcon } from './SlimeSprite';
 
@@ -518,6 +520,10 @@ export const ExchangeScreen: React.FC<{
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [payingPass, setPayingPass] = useState(false);
 
+  const isFarcasterUser =
+    isFarcasterMiniApp() || loadPersistedWalletSession()?.session.mode === 'farcaster';
+  const passPricing = getSlimePassPricing(isFarcasterUser);
+
   const parsedOri = Math.max(0, Math.floor(Number(oriInput) || 0));
   const grossUsdPreview = Number((parsedOri / ORI_PER_USD).toFixed(2));
   const withdrawFeePreview = Number((grossUsdPreview * WITHDRAW_FEE_RATE).toFixed(2));
@@ -527,13 +533,13 @@ export const ExchangeScreen: React.FC<{
     if (payingPass) return;
     if (authToken) {
       setPayingPass(true);
-      setStatusMsg(`Confirm ${EARNER_PASS_PRICE_ETH} ETH (Base) SlimePass payment in your wallet...`);
+      setStatusMsg(`Confirm ${passPricing.priceEth} ETH (Base) SlimePass payment in your wallet...`);
       try {
         const { txHash, chainId } = await sendTreasuryPayment({
           toAddress: TREASURY_WALLET_ADDRESS,
           asset: 'ETH_BASE',
-          amountEth: EARNER_PASS_PRICE_ETH,
-          amountUsd: EARNER_PASS_PRICE_USD,
+          amountEth: passPricing.priceEth,
+          amountUsd: passPricing.priceUsd,
         });
         const res = await apiSubmitPayment(authToken, {
           itemType: 'slimepass',
@@ -560,7 +566,7 @@ export const ExchangeScreen: React.FC<{
     }
     soundFx.playWin();
     onUpdateProfile(res.profile);
-    setStatusMsg(`SlimePass activated ($${EARNER_PASS_PRICE_USD.toFixed(2)})! +100 Crystal, +100 Gems & Crystal → USDC (Base) withdrawal unlocked.`);
+    setStatusMsg(`SlimePass activated ($${passPricing.priceUsd.toFixed(2)})! +100 Crystal, +100 Gems & Crystal → USDC (Base) withdrawal unlocked.`);
   };
 
   const handleDirectWithdraw = async (e: React.FormEvent) => {
@@ -620,7 +626,7 @@ export const ExchangeScreen: React.FC<{
                     Exchange Access Locked
                   </div>
                   <h2 id="slimepass-gate-title" className="font-display text-base sm:text-xl font-bold text-white leading-tight truncate">
-                    Unlock SlimePass (${EARNER_PASS_PRICE_USD.toFixed(2)})
+                    Unlock SlimePass (${passPricing.priceUsd.toFixed(2)})
                   </h2>
                 </div>
               </div>
@@ -630,7 +636,7 @@ export const ExchangeScreen: React.FC<{
             </div>
 
             <p className="text-[11px] sm:text-xs text-slate-200 leading-snug sm:leading-relaxed">
-              Pay <strong className="text-amber-300">{EARNER_PASS_PRICE_ETH} ETH</strong> (${EARNER_PASS_PRICE_USD.toFixed(2)}) on{' '}
+              Pay <strong className="text-amber-300">{passPricing.priceEth} ETH</strong> (${passPricing.priceUsd.toFixed(2)}) on{' '}
               <strong className="text-sky-300">Base Mainnet</strong> to unlock{' '}
               <strong className="text-white">Crystal → USDC (Base)</strong> withdrawals,{' '}
               <strong className="text-amber-300">×2 Battle Speed</strong>, plus{' '}
@@ -638,9 +644,11 @@ export const ExchangeScreen: React.FC<{
             </p>
 
             <div className="pixel-inset px-3 py-2 flex items-center justify-between gap-2 text-[11px] sm:text-xs">
-              <span className="font-bold text-slate-300">Base Mainnet (ETH)</span>
+              <span className="font-bold text-slate-300">
+                {isFarcasterUser ? 'Farcaster Mini App Price' : 'Base Mainnet (ETH) · $0.30 on Farcaster'}
+              </span>
               <span className="font-black text-amber-300 tabular-nums">
-                {EARNER_PASS_PRICE_ETH} ETH · ${EARNER_PASS_PRICE_USD.toFixed(2)}
+                {passPricing.priceEth} ETH · ${passPricing.priceUsd.toFixed(2)}
               </span>
             </div>
 
@@ -833,7 +841,7 @@ export const ExchangeScreen: React.FC<{
             {!profile.hasEarnerPass && <Lock className="w-4 h-4" />}
             <span>
               {!profile.hasEarnerPass
-                ? `Locked — Buy $${EARNER_PASS_PRICE_USD.toFixed(2)} SlimePass`
+                ? `Locked — Buy $${passPricing.priceUsd.toFixed(2)} SlimePass`
                 : `Withdraw $${Math.max(0, withdrawNetPreview).toFixed(2)} USDC (Base)`}
             </span>
           </button>

@@ -1,0 +1,21 @@
+{
+  "accountAssociation": {
+    "header": "",
+    "payload": "",
+    "signature": ""
+  },
+  "miniapp": {
+    "version": "1",
+    "name": "Slime Defense",
+    "iconUrl": "https://slimedefense.com/assets/icons/icon-512.png",
+    "homeUrl": "https://slimedefense.com",
+    "imageUrl": "https://slimedefense.com/assets/icons/icon-512.png",
+    "buttonTitle": "Play Slime Defense",
+    "splashImageUrl": "https://slimedefense.com/assets/icons/icon-192.png",
+    "splashBackgroundColor": "#080e22",
+    "subtitle": "16-Bit Tower Defense on Base",
+    "description": "Summon, merge, and command elemental Guardian Slimes in Infinity Mode. Earn Crystal and withdraw USDC on Base.",
+    "primaryCategory": "games",
+    "tags": ["game", "tower-defense", "base", "slime", "p2e"]
+  }
+}

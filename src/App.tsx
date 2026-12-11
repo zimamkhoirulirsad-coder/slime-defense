@@ -18,6 +18,7 @@ import {
   validateUsername,
 } from './game/economy';
 import { soundFx } from './game/sound';
+import { initFarcasterMiniApp } from './game/farcaster';
 import { applyDailyResetIfNeeded, loadProfile, saveProfile } from './game/storage';
 import { preloadCoreGameAssets } from './game/assetPreloader';
 import type { GameScreen, GameStateAttr, PlayerProfile, WalletSession } from './game/types';
@@ -108,6 +109,10 @@ function isInitialAdminRoute(): boolean {
 
 export default function App() {
   const [adminRoute, setAdminRoute] = useState<boolean>(() => isInitialAdminRoute());
+
+  useEffect(() => {
+    void initFarcasterMiniApp();
+  }, []);
   const [legalRoute, setLegalRoute] = useState<LegalRoute | null>(() => {
     return typeof window !== 'undefined' ? getLegalRouteFromPath(window.location.pathname) : null;
   });
