@@ -1,21 +1,32 @@
 {
-  "accountAssociation": {
-    "header": "",
-    "payload": "",
-    "signature": ""
-  },
-  "miniapp": {
-    "version": "1",
+  "frame": {
     "name": "Slime Defense",
-    "iconUrl": "https://slimedefense.com/assets/icons/icon-512.png",
+    "version": "1",
+    "iconUrl": "https://slimedefense.com/assets/farcaster/icon-1024.png",
     "homeUrl": "https://slimedefense.com",
-    "imageUrl": "https://slimedefense.com/assets/icons/icon-512.png",
+    "imageUrl": "https://slimedefense.com/assets/farcaster/embed-1200x800.png",
     "buttonTitle": "Play Slime Defense",
-    "splashImageUrl": "https://slimedefense.com/assets/icons/icon-192.png",
+    "splashImageUrl": "https://slimedefense.com/assets/farcaster/splash-200.png",
     "splashBackgroundColor": "#080e22",
     "subtitle": "16-Bit Tower Defense on Base",
-    "description": "Summon, merge, and command elemental Guardian Slimes in Infinity Mode. Earn Crystal and withdraw USDC on Base.",
+    "description": "Summon, merge, and command elemental Guardian Slimes in Infinity Mode. Earn Crystal, exchange 5,000 Crystal for 1 USDC on Base (5% fee).",
     "primaryCategory": "games",
-    "tags": ["game", "tower-defense", "base", "slime", "p2e"]
+    "heroImageUrl": "https://slimedefense.com/assets/farcaster/hero-1200x630.png",
+    "tags": [
+      "game",
+      "towerdefense",
+      "base",
+      "slime",
+      "p2e"
+    ],
+    "tagline": "Summon, merge, defend",
+    "ogTitle": "Slime Defense",
+    "ogDescription": "Merge-based tower defense on Base. Summon, merge, defend.",
+    "ogImageUrl": "https://slimedefense.com/assets/farcaster/hero-1200x630.png"
+  },
+  "accountAssociation": {
+    "header": "eyJmaWQiOjMzNjAzNjYsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHhCQjI1MEY1YzQwODE2MTExMUY2RGIyNEVmMzQ4NGM3NjU4ZkVjRTViIn0",
+    "payload": "eyJkb21haW4iOiJzbGltZWRlZmVuc2UuY29tIn0",
+    "signature": "cFBkPQbbLJI/LAEww8Gl5VdxN/6EtKJtRFmm/li3ceNEj17Wl4OxvWEKmHSVVovqTeAR3uzHv6+cQzO8ZT55oBs="
   }
 }
