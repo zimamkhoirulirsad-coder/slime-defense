@@ -1,6 +1,7 @@
 export type AdminTabId =
   | 'overview'
   | 'players'
+  | 'referrals'
   | 'slimes'
   | 'economy'
   | 'battle'
@@ -18,15 +19,16 @@ export interface AdminFeatureDef {
 }
 
 export const ADMIN_TABS: Array<{ id: AdminTabId; label: string; range: string }> = [
-  { id: 'overview', label: 'Overview & Telemetry', range: '#001–#010' },
-  { id: 'players', label: 'Players & CRM', range: '#011–#020' },
-  { id: 'slimes', label: 'Slime Catalog', range: '#021–#030' },
-  { id: 'economy', label: 'Economy & Withdrawals', range: '#031–#040' },
-  { id: 'battle', label: 'Battle & Arena', range: '#041–#050' },
-  { id: 'quests', label: 'Quests, Roulette & Promo', range: '#051–#060' },
-  { id: 'liveops', label: 'Mail & LiveOps', range: '#061–#070' },
-  { id: 'security', label: 'Security & Auth', range: '#071–#080' },
-  { id: 'database', label: 'Supabase Database', range: '#081–#090' },
+  { id: 'overview', label: 'Overview', range: '#001–#010' },
+  { id: 'players', label: 'Players & Activity', range: '#011–#020' },
+  { id: 'referrals', label: 'Referrals', range: 'Network' },
+  { id: 'economy', label: 'Withdrawals & Economy', range: '#031–#040' },
+  { id: 'battle', label: 'Battles & Anti-Cheat', range: '#041–#050' },
+  { id: 'slimes', label: 'Slimes & Balance', range: '#021–#030' },
+  { id: 'quests', label: 'Quests, Gacha & Promo', range: '#051–#060' },
+  { id: 'liveops', label: 'Mail & Announcements', range: '#061–#070' },
+  { id: 'security', label: 'Security & Bans', range: '#071–#080' },
+  { id: 'database', label: 'Database', range: '#081–#090' },
   { id: 'audit', label: 'Audit & Dev Tools', range: '#091–#100' },
 ];
 

@@ -40,12 +40,14 @@ import { LiveOpsMailSection } from './sections/LiveOpsMailSection';
 import { OverviewSection } from './sections/OverviewSection';
 import { PlayersSection } from './sections/PlayersSection';
 import { QuestsPromoSection } from './sections/QuestsPromoSection';
+import { ReferralsSection } from './sections/ReferralsSection';
 import { SecuritySection } from './sections/SecuritySection';
 import { SlimesSection } from './sections/SlimesSection';
 
 const TAB_ICON: Record<AdminTabId, React.ComponentType<{ className?: string }>> = {
   overview: LayoutDashboard,
   players: Users,
+  referrals: Gift,
   slimes: Sparkles,
   economy: Coins,
   battle: Swords,
@@ -322,19 +324,44 @@ export const AdminPanel: React.FC<{
           {ADMIN_TABS.map((t) => {
             const active = activeTab === t.id;
             const Icon = TAB_ICON[t.id] ?? Activity;
+            const badgeCount =
+              t.id === 'players'
+                ? data?.players.length ?? 0
+                : t.id === 'referrals'
+                  ? data?.referralRedemptions?.length ?? 0
+                  : t.id === 'economy'
+                    ? (data?.withdrawals ?? []).filter((w) => w.status === 'Queued').length
+                    : t.id === 'security'
+                      ? (data?.securityAlerts ?? []).filter((a) => !a.resolved).length
+                      : 0;
             return (
               <button
                 key={t.id}
                 type="button"
                 onClick={() => setActiveTab(t.id)}
-                className={`flex items-center gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
+                className={`flex items-center justify-between gap-2 px-2.5 sm:px-3 py-2 rounded-xl text-xs font-semibold whitespace-nowrap shrink-0 transition cursor-pointer ${
                   active
                     ? 'bg-indigo-600 text-white shadow-sm'
                     : 'text-slate-300 hover:bg-slate-900 hover:text-white'
                 }`}
               >
-                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                <span className="truncate">{t.label}</span>
+                <span className="flex items-center gap-2 min-w-0">
+                  <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
+                  <span className="truncate">{t.label}</span>
+                </span>
+                {badgeCount > 0 && (
+                  <span
+                    className={`px-1.5 py-0.5 rounded-md text-[10px] font-black tabular-nums ${
+                      active
+                        ? 'bg-white/20 text-white'
+                        : t.id === 'economy' || t.id === 'security'
+                          ? 'bg-amber-500/20 text-amber-300'
+                          : 'bg-slate-800 text-slate-300'
+                    }`}
+                  >
+                    {badgeCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -445,6 +472,7 @@ export const AdminPanel: React.FC<{
             <>
               {activeTab === 'overview' && <OverviewSection {...sectionProps} />}
               {activeTab === 'players' && <PlayersSection {...sectionProps} />}
+              {activeTab === 'referrals' && <ReferralsSection {...sectionProps} />}
               {activeTab === 'slimes' && <SlimesSection {...sectionProps} />}
               {activeTab === 'economy' && <EconomySection {...sectionProps} />}
               {activeTab === 'battle' && <BattleArenaSection {...sectionProps} />}

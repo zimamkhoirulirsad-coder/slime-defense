@@ -360,7 +360,7 @@ export function registerPlayerRoutes(
     const runId = db.makeId('run');
     const nowIso = new Date().toISOString();
 
-    st.battleRuns.unshift({
+    db.recordBattleRun({
       id: runId,
       walletAddress: session.address,
       nickname: player.profile.nickname,
@@ -377,7 +377,6 @@ export function registerPlayerRoutes(
         : null,
       createdAt: nowIso,
     });
-    if (st.battleRuns.length > 500) st.battleRuns = st.battleRuns.slice(0, 500);
 
     if (flagged) {
       st.securityAlerts.unshift({
@@ -474,7 +473,7 @@ export function registerPlayerRoutes(
       });
     }
 
-    st.rouletteSpins.unshift({
+    db.recordRouletteSpin({
       id: db.makeId('spin'),
       walletAddress: session.address,
       sliceId: wonSlime.id,
@@ -484,7 +483,6 @@ export function registerPlayerRoutes(
       wasFree: spentGems === 0,
       createdAt: player.updatedAt,
     });
-    if (st.rouletteSpins.length > 500) st.rouletteSpins = st.rouletteSpins.slice(0, 500);
 
     db.saveToDisk();
     await db.syncPlayerToSupabase(player);

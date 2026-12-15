@@ -408,6 +408,51 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     return tx;
   }
 
+  function recordBattleRun(run: BattleRunRecord): void {
+    state.battleRuns.unshift(run);
+    if (state.battleRuns.length > 500) {
+      state.battleRuns = state.battleRuns.slice(0, 500);
+    }
+    saveToDisk();
+    if (supabaseClient) {
+      void supabaseClient.from('battle_runs').insert({
+        id: run.id,
+        wallet_address: run.walletAddress,
+        nickname: run.nickname,
+        round_reached: run.roundReached,
+        kills: run.kills,
+        bosses_defeated: run.bossesDefeated,
+        orichalcum_earned: run.orichalcumEarned,
+        bonus_orichalcum: run.bonusOrichalcum,
+        duration_sec: run.durationSec,
+        anti_cheat_score: run.antiCheatScore,
+        flagged: run.flagged,
+        flag_reason: run.flagReason,
+        created_at: run.createdAt,
+      });
+    }
+  }
+
+  function recordRouletteSpin(spin: RouletteSpinRecord): void {
+    state.rouletteSpins.unshift(spin);
+    if (state.rouletteSpins.length > 500) {
+      state.rouletteSpins = state.rouletteSpins.slice(0, 500);
+    }
+    saveToDisk();
+    if (supabaseClient) {
+      void supabaseClient.from('roulette_spins').insert({
+        id: spin.id,
+        wallet_address: spin.walletAddress,
+        slice_id: spin.sliceId,
+        label: spin.label,
+        reward_type: spin.rewardType,
+        reward_amount: spin.rewardAmount,
+        was_free: spin.wasFree,
+        created_at: spin.createdAt,
+      });
+    }
+  }
+
   const hydratedWallets = new Set<string>();
 
   async function syncPlayerToSupabase(rec: PlayerRecord): Promise<void> {
@@ -718,7 +763,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
   async function hydrateAllPlayersFromSupabase(): Promise<void> {
     if (!supabaseClient) return;
     try {
-      const [playersRes, hiddenRes, wdRes] = await Promise.all([
+      const [playersRes, hiddenRes, wdRes, refRes, runsRes, spinsRes, txRes] = await Promise.all([
         supabaseClient.from('players').select('*').limit(500),
         supabaseClient
           .from('game_config')
@@ -731,7 +776,95 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           .select('*')
           .order('created_at', { ascending: false })
           .limit(200),
+        supabaseClient
+          .from('referral_redemptions')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(300),
+        supabaseClient
+          .from('battle_runs')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(300),
+        supabaseClient
+          .from('roulette_spins')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(300),
+        supabaseClient
+          .from('economy_transactions')
+          .select('*')
+          .order('created_at', { ascending: false })
+          .limit(500),
       ]);
+
+      if (Array.isArray(refRes.data)) {
+        state.referralRedemptions = (refRes.data as Array<Record<string, unknown>>).map((r) => ({
+          id: String(r.id ?? ''),
+          referrerWallet: String(r.referrer_wallet ?? ''),
+          refereeWallet: String(r.referee_wallet ?? ''),
+          referralCode: String(r.referral_code ?? ''),
+          referrerRewardGems: Number(r.referrer_reward_gems ?? REFERRAL_REFERRER_GEMS),
+          refereeRewardGems: Number(r.referee_reward_gems ?? REFERRAL_REFEREE_GEMS),
+          createdAt: String(r.created_at ?? new Date().toISOString()),
+        }));
+      }
+
+      if (Array.isArray(runsRes.data) && runsRes.data.length > 0) {
+        state.battleRuns = (runsRes.data as Array<Record<string, unknown>>).map((r) => ({
+          id: String(r.id ?? ''),
+          walletAddress: String(r.wallet_address ?? ''),
+          nickname: String(r.nickname ?? 'Guardian'),
+          roundReached: Number(r.round_reached ?? 1),
+          kills: Number(r.kills ?? 0),
+          bossesDefeated: Number(r.bosses_defeated ?? 0),
+          orichalcumEarned: Number(r.orichalcum_earned ?? 0),
+          bonusOrichalcum: Number(r.bonus_orichalcum ?? 0),
+          durationSec: Number(r.duration_sec ?? 1),
+          antiCheatScore: Number(r.anti_cheat_score ?? 100),
+          flagged: Boolean(r.flagged),
+          flagReason: typeof r.flag_reason === 'string' ? r.flag_reason : null,
+          createdAt: String(r.created_at ?? new Date().toISOString()),
+        }));
+      }
+
+      if (Array.isArray(spinsRes.data) && spinsRes.data.length > 0) {
+        state.rouletteSpins = (spinsRes.data as Array<Record<string, unknown>>).map((s) => ({
+          id: String(s.id ?? ''),
+          walletAddress: String(s.wallet_address ?? ''),
+          sliceId: String(s.slice_id ?? ''),
+          label: String(s.label ?? ''),
+          rewardType:
+            s.reward_type === 'gems' || s.reward_type === 'tickets' || s.reward_type === 'orichalcum'
+              ? s.reward_type
+              : 'gems',
+          rewardAmount: Number(s.reward_amount ?? 0),
+          wasFree: Boolean(s.was_free),
+          createdAt: String(s.created_at ?? new Date().toISOString()),
+        }));
+      }
+
+      if (Array.isArray(txRes.data) && txRes.data.length > 0) {
+        state.economyTransactions = (txRes.data as Array<Record<string, unknown>>).map((t) => ({
+          id: String(t.id ?? ''),
+          walletAddress: String(t.wallet_address ?? ''),
+          currency:
+            t.currency === 'gems' ||
+            t.currency === 'tickets' ||
+            t.currency === 'usd' ||
+            t.currency === 'pass' ||
+            t.currency === 'orichalcum'
+              ? t.currency
+              : 'gems',
+          delta: Number(t.delta ?? 0),
+          balanceAfter: Number(t.balance_after ?? 0),
+          txType: String(t.tx_type ?? ''),
+          referenceId: typeof t.reference_id === 'string' ? t.reference_id : null,
+          note: String(t.note ?? ''),
+          actor: String(t.actor ?? 'system'),
+          createdAt: String(t.created_at ?? new Date().toISOString()),
+        }));
+      }
 
       if (Array.isArray(wdRes.data) && wdRes.data.length > 0) {
         state.withdrawals = (wdRes.data as Array<Record<string, unknown>>).map((w) => ({
@@ -797,11 +930,21 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
             typeof row.free_roulette_available === 'boolean'
               ? row.free_roulette_available
               : base.freeRouletteAvailable,
+          referralCode:
+            typeof row.referral_code === 'string' && row.referral_code.trim()
+              ? row.referral_code.trim().toUpperCase()
+              : generateReferralCodeFromWallet(addr),
+          referralCount: Number(row.referral_count ?? base.referralCount ?? 0),
+          referralGemsEarned: Number(row.referral_gems_earned ?? base.referralGemsEarned ?? 0),
         };
         const { profile: migrated } = migrateSavedProfile(rawProfile);
         state.players[key] = {
           walletAddress: addr,
           profile: migrated,
+          referredByWallet:
+            typeof row.referred_by_wallet === 'string'
+              ? row.referred_by_wallet
+              : existing?.referredByWallet ?? null,
           isBanned: Boolean(row.is_banned),
           hideFromLeaderboard:
             hiddenSet.size > 0 ? hiddenSet.has(key) : Boolean(existing?.hideFromLeaderboard),
@@ -1457,6 +1600,8 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     makeId,
     appendAuditLog,
     recordEconomyTx,
+    recordBattleRun,
+    recordRouletteSpin,
     getOrCreatePlayer,
     ensurePlayerLoaded,
     hydrateAllPlayersFromSupabase,
@@ -1837,6 +1982,27 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
         syncPlayerToSupabase(player),
         syncPlayerToSupabase(referrer),
       ]);
+
+      recordEconomyTx({
+        walletAddress: player.walletAddress,
+        currency: 'gems',
+        delta: REFERRAL_REFEREE_GEMS,
+        balanceAfter: player.profile.gems,
+        txType: 'referral_welcome_mail',
+        referenceId: redemptionId,
+        note: `Activated code ${refCode} from ${referrer.profile.nickname} (+${REFERRAL_REFEREE_GEMS} Gems sent to Mail)`,
+        actor: player.walletAddress,
+      });
+      recordEconomyTx({
+        walletAddress: referrer.walletAddress,
+        currency: 'gems',
+        delta: REFERRAL_REFERRER_GEMS,
+        balanceAfter: referrer.profile.gems,
+        txType: 'referral_bonus_mail',
+        referenceId: redemptionId,
+        note: `${player.profile.nickname} used code ${refCode} (+${REFERRAL_REFERRER_GEMS} Gems sent to Mail)`,
+        actor: player.walletAddress,
+      });
 
       return {
         ok: true,

@@ -1639,10 +1639,10 @@ export const PreBattleDeckModal: React.FC<{
           onClose();
         }
       }}
-      className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-3 sm:p-4"
+      className="fixed inset-0 z-50 bg-slate-950/90 flex items-center justify-center p-2 sm:p-4"
     >
-      <div className="pixel-panel-gold w-full max-w-lg max-h-[90dvh] overflow-y-auto p-4 sm:p-5 space-y-3.5 text-white shadow-2xl">
-        <div className="flex items-start justify-between gap-2">
+      <div className="pixel-panel-gold w-full max-w-lg max-h-[94dvh] flex flex-col overflow-hidden p-3 sm:p-5 gap-2 sm:gap-3 text-white shadow-2xl">
+        <div className="flex items-start justify-between gap-2 shrink-0">
           <div>
             <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
               Infinity Mode · 3-Slime Squad
@@ -1665,7 +1665,7 @@ export const PreBattleDeckModal: React.FC<{
         </div>
 
         {/* 3 Active Deck Slots */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="grid grid-cols-3 gap-2 shrink-0">
           {[0, 1, 2].map((slotIdx) => {
             const slimeId = deckIds[slotIdx];
             const slime = slimeId ? SLIME_MAP[slimeId] : null;
@@ -1675,7 +1675,7 @@ export const PreBattleDeckModal: React.FC<{
                 type="button"
                 disabled={!slime}
                 onClick={() => slime && toggleSlime(slime.id)}
-                className={`rounded-xl border-2 p-2 flex flex-col items-center justify-center min-h-[76px] text-center transition ${
+                className={`rounded-xl border-2 p-1.5 sm:p-2 flex flex-col items-center justify-center min-h-[54px] sm:min-h-[72px] text-center transition ${
                   slime
                     ? `pixel-rarity-${slime.rarity} border-amber-300 cursor-pointer hover:brightness-115`
                     : 'bg-slate-950/70 border-dashed border-slate-700 cursor-default'
@@ -1683,8 +1683,8 @@ export const PreBattleDeckModal: React.FC<{
               >
                 {slime ? (
                   <>
-                    <SlimeSprite slime={slime} size={36} glow staticMode />
-                    <span className="text-[10px] font-black text-white truncate w-full mt-1">
+                    <SlimeSprite slime={slime} size={30} glow staticMode />
+                    <span className="text-[10px] font-black text-white truncate w-full mt-0.5">
                       {slime.name}
                     </span>
                   </>
@@ -1696,15 +1696,15 @@ export const PreBattleDeckModal: React.FC<{
           })}
         </div>
 
-        <div className="flex items-center justify-between text-[11px] font-bold text-slate-300">
+        <div className="flex items-center justify-between text-[11px] font-bold text-slate-300 shrink-0">
           <span>Select {requiredCount} slimes to summon in Infinity Mode</span>
           <span className="text-amber-300 tabular-nums">
             {deckIds.length}/{requiredCount} Selected
           </span>
         </div>
 
-        {/* Owned Slimes Picker Grid */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 max-h-[38dvh] overflow-y-auto pr-0.5">
+        {/* Owned Slimes Picker Grid (scrolls internally so footer buttons stay pinned) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 flex-1 min-h-0 overflow-y-auto pr-0.5">
           {ownedSlimes.map((slime) => {
             const selected = deckIds.includes(slime.id);
             const rarity = RARITY_META[slime.rarity];
@@ -1740,8 +1740,8 @@ export const PreBattleDeckModal: React.FC<{
           })}
         </div>
 
-        {/* Confirm / Cancel */}
-        <div className="grid grid-cols-2 gap-2 pt-1">
+        {/* Confirm / Cancel (always visible at bottom without scrolling) */}
+        <div className="grid grid-cols-2 gap-2 pt-1.5 border-t border-amber-400/20 shrink-0">
           <button
             type="button"
             onClick={() => {

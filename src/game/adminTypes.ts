@@ -272,6 +272,16 @@ export interface ApiMetricsSummary {
   uptimeSec: number;
 }
 
+export interface ReferralRedemptionRecord {
+  id: string;
+  referrerWallet: string;
+  refereeWallet: string;
+  referralCode: string;
+  referrerRewardGems: number;
+  refereeRewardGems: number;
+  createdAt: string;
+}
+
 export interface AdminBootstrapPayload {
   supabaseStatus: SupabaseStatusInfo;
   players: PlayerRecord[];
@@ -286,6 +296,7 @@ export interface AdminBootstrapPayload {
   questTemplates: QuestTemplateRecord[];
   promoCodes: PromoCodeRecord[];
   promoRedemptions: PromoRedemptionRecord[];
+  referralRedemptions: ReferralRedemptionRecord[];
   mailTemplates: MailTemplateRecord[];
   securityAlerts: SecurityAlertRecord[];
   walletBlacklist: WalletBlacklistRecord[];

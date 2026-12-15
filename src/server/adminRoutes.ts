@@ -194,6 +194,7 @@ export function registerAdminRoutes(
       questTemplates: st.questTemplates,
       promoCodes: st.promoCodes,
       promoRedemptions: st.promoRedemptions,
+      referralRedemptions: st.referralRedemptions ?? [],
       mailTemplates: st.mailTemplates,
       securityAlerts: st.securityAlerts,
       walletBlacklist: st.walletBlacklist,

@@ -22,6 +22,7 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
 }) => {
   const [search, setSearch] = useState('');
   const [filterMode, setFilterMode] = useState<'all' | 'pass' | 'banned'>('all');
+  const [dossierTab, setDossierTab] = useState<'overview' | 'activity' | 'manage'>('overview');
   const [selectedWallet, setSelectedWallet] = useState<string>(
     data.players[0]?.walletAddress ?? '',
   );
@@ -55,6 +56,38 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
       null,
     [data.players, selectedWallet, filtered],
   );
+
+  const playerMap = useMemo(() => {
+    const map = new Map<string, (typeof data.players)[number]>();
+    for (const p of data.players) {
+      map.set(p.walletAddress.toLowerCase(), p);
+    }
+    return map;
+  }, [data.players]);
+
+  const selectedDetails = useMemo(() => {
+    if (!selected) return null;
+    const wLower = selected.walletAddress.toLowerCase();
+    const inviter = selected.referredByWallet
+      ? playerMap.get(selected.referredByWallet.toLowerCase())
+      : undefined;
+    const invitedList = (data.referralRedemptions ?? []).filter(
+      (r) => r.referrerWallet.toLowerCase() === wLower,
+    );
+    const txs = (data.economyTransactions ?? []).filter(
+      (t) => t.walletAddress.toLowerCase() === wLower,
+    );
+    const runs = (data.battleRuns ?? []).filter(
+      (r) => r.walletAddress.toLowerCase() === wLower,
+    );
+    const spins = (data.rouletteSpins ?? []).filter(
+      (s) => s.walletAddress.toLowerCase() === wLower,
+    );
+    const withdrawals = (data.withdrawals ?? []).filter(
+      (w) => w.walletAddress.toLowerCase() === wLower,
+    );
+    return { inviter, invitedList, txs, runs, spins, withdrawals };
+  }, [selected, playerMap, data.referralRedemptions, data.economyTransactions, data.battleRuns, data.rouletteSpins, data.withdrawals]);
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-3 gap-4">
@@ -209,8 +242,253 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                 <span>Kills: {selected.profile.totalKills}</span>
                 <span>Merges: {selected.profile.totalMerges}</span>
               </div>
+
+              {/* Clean Sub-Tab Navigation */}
+              <div className="flex flex-wrap gap-1.5 pt-2 border-t border-slate-800">
+                {(
+                  [
+                    ['overview', 'Overview & Referrals'],
+                    ['activity', `Activity & History (${(selectedDetails?.txs.length ?? 0) + (selectedDetails?.runs.length ?? 0)})`],
+                    ['manage', 'Manage Account'],
+                  ] as const
+                ).map(([tabKey, label]) => (
+                  <button
+                    key={tabKey}
+                    type="button"
+                    onClick={() => setDossierTab(tabKey)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer transition ${
+                      dossierTab === tabKey
+                        ? 'bg-indigo-600 text-white'
+                        : 'bg-slate-950 text-slate-400 border border-slate-800 hover:text-white'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
             </AdminCard>
 
+            {dossierTab === 'overview' && selectedDetails && (
+              <div className="space-y-4">
+                <AdminCard
+                  featureId={12}
+                  title="Referral Network & Status"
+                  subtitle={`Code: ${selected.profile.referralCode ?? '—'} · ${
+                    selected.profile.hasEarnerPass ? 'ACTIVE (SlimePass)' : 'LOCKED (No SlimePass)'
+                  }`}
+                >
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+                    <div className="rounded-xl bg-slate-950 p-3 border border-slate-800">
+                      <div className="text-[10px] text-slate-400">Personal Referral Code</div>
+                      <div className="font-mono font-black text-amber-300 text-sm mt-0.5">
+                        {selected.profile.referralCode ?? '—'}
+                      </div>
+                      <div className="mt-1">
+                        <span
+                          className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+                            selected.profile.hasEarnerPass
+                              ? 'bg-emerald-500/20 text-emerald-300'
+                              : 'bg-slate-800 text-slate-400'
+                          }`}
+                        >
+                          {selected.profile.hasEarnerPass ? 'ACTIVE' : 'LOCKED (Need SlimePass)'}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="rounded-xl bg-slate-950 p-3 border border-slate-800">
+                      <div className="text-[10px] text-slate-400">Invited By (Referrer)</div>
+                      {selected.referredByWallet ? (
+                        <>
+                          <div className="font-black text-sky-300 mt-0.5">
+                            {selectedDetails.inviter?.profile.nickname ?? 'Unknown'}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400 truncate">
+                            {selectedDetails.inviter?.profile.referralCode ?? selected.referredByWallet}
+                          </div>
+                        </>
+                      ) : (
+                        <div className="text-slate-500 font-bold mt-1">Direct (Not referred)</div>
+                      )}
+                    </div>
+                    <div className="rounded-xl bg-slate-950 p-3 border border-slate-800">
+                      <div className="text-[10px] text-slate-400">Friends Invited & Gems</div>
+                      <div className="font-black text-white text-sm mt-0.5">
+                        {selected.profile.referralCount ?? selectedDetails.invitedList.length} Friends
+                      </div>
+                      <div className="text-[11px] font-bold text-fuchsia-300">
+                        +{(selected.profile.referralGemsEarned ?? 0).toLocaleString()} Gems Earned
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="mt-3">
+                    <div className="text-[11px] font-bold text-slate-300 mb-1.5">
+                      Invited Players ({selectedDetails.invitedList.length})
+                    </div>
+                    {selectedDetails.invitedList.length === 0 ? (
+                      <p className="text-xs text-slate-500">No players invited yet.</p>
+                    ) : (
+                      <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                        {selectedDetails.invitedList.map((r) => {
+                          const refPlayer = playerMap.get(r.refereeWallet.toLowerCase());
+                          return (
+                            <div
+                              key={r.id}
+                              className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                            >
+                              <div className="min-w-0">
+                                <div className="font-bold text-white flex items-center gap-1.5">
+                                  <span>{refPlayer?.profile.nickname ?? 'Unknown'}</span>
+                                  <span
+                                    className={`px-1.5 py-0.5 rounded text-[9px] font-black ${
+                                      refPlayer?.profile.hasEarnerPass
+                                        ? 'bg-emerald-500/20 text-emerald-300'
+                                        : 'bg-slate-800 text-slate-400'
+                                    }`}
+                                  >
+                                    {refPlayer?.profile.hasEarnerPass ? 'PASS ACTIVE' : 'NO PASS'}
+                                  </span>
+                                </div>
+                                <div className="text-[10px] font-mono text-slate-400 truncate">
+                                  {r.refereeWallet}
+                                </div>
+                              </div>
+                              <div className="text-right shrink-0">
+                                <div className="font-black text-fuchsia-300">+{r.referrerRewardGems} Gems</div>
+                                <div className="text-[10px] text-slate-400">{r.createdAt.slice(0, 10)}</div>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </AdminCard>
+              </div>
+            )}
+
+            {dossierTab === 'activity' && selectedDetails && (
+              <div className="space-y-4">
+                <AdminCard
+                  featureId={39}
+                  title={`Economy & Action Ledger (${selectedDetails.txs.length})`}
+                  subtitle="Purchases, battle rewards, gacha, referrals, upgrades, withdrawals"
+                >
+                  {selectedDetails.txs.length === 0 ? (
+                    <p className="text-xs text-slate-500">No economy transactions recorded.</p>
+                  ) : (
+                    <div className="max-h-56 overflow-y-auto space-y-1.5 pr-1">
+                      {selectedDetails.txs.slice(0, 40).map((t) => (
+                        <div
+                          key={t.id}
+                          className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between gap-2 text-xs"
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-white flex items-center gap-2">
+                              <span className="px-1.5 py-0.5 rounded bg-slate-800 text-[10px] font-mono text-indigo-300">
+                                {t.txType}
+                              </span>
+                              <span className="truncate text-slate-300">{t.note || t.referenceId || '—'}</span>
+                            </div>
+                            <div className="text-[10px] text-slate-500 mt-0.5">
+                              {t.createdAt.slice(0, 19).replace('T', ' ')}
+                            </div>
+                          </div>
+                          <div className="text-right shrink-0 font-mono">
+                            <div className={t.delta >= 0 ? 'text-emerald-300 font-black' : 'text-rose-300 font-black'}>
+                              {t.delta >= 0 ? `+${t.delta}` : t.delta} {t.currency}
+                            </div>
+                            <div className="text-[10px] text-slate-400">Bal: {t.balanceAfter}</div>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </AdminCard>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <AdminCard
+                    featureId={41}
+                    title={`Battle Runs (${selectedDetails.runs.length})`}
+                  >
+                    {selectedDetails.runs.length === 0 ? (
+                      <p className="text-xs text-slate-500">No battle runs recorded.</p>
+                    ) : (
+                      <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                        {selectedDetails.runs.slice(0, 25).map((r) => (
+                          <div
+                            key={r.id}
+                            className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between text-xs"
+                          >
+                            <div>
+                              <div className="font-bold text-white">
+                                Round {r.roundReached} · {r.kills} Kills
+                                {r.flagged && (
+                                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-rose-500/20 text-[9px] font-black text-rose-300">
+                                    FLAGGED
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-[10px] text-slate-400">
+                                {r.durationSec}s · Score {r.antiCheatScore} · {r.createdAt.slice(0, 16).replace('T', ' ')}
+                              </div>
+                            </div>
+                            <div className="font-black text-purple-300">
+                              +{r.orichalcumEarned + r.bonusOrichalcum} Crystal
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </AdminCard>
+
+                  <AdminCard
+                    featureId={55}
+                    title={`Gacha Spins (${selectedDetails.spins.length}) & Withdrawals (${selectedDetails.withdrawals.length})`}
+                  >
+                    <div className="max-h-48 overflow-y-auto space-y-1.5 pr-1">
+                      {selectedDetails.withdrawals.map((w) => (
+                        <div
+                          key={w.id}
+                          className="rounded-xl bg-slate-950 border border-amber-500/30 px-3 py-2 flex items-center justify-between text-xs"
+                        >
+                          <div>
+                            <div className="font-bold text-amber-300">
+                              Withdraw ${w.netUsd.toFixed(2)} ({w.status})
+                            </div>
+                            <div className="text-[10px] text-slate-400">{w.createdAtDate}</div>
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-400">
+                            {w.oriAmount} Crystal
+                          </div>
+                        </div>
+                      ))}
+                      {selectedDetails.spins.slice(0, 25).map((s) => (
+                        <div
+                          key={s.id}
+                          className="rounded-xl bg-slate-950 border border-slate-800 px-3 py-2 flex items-center justify-between text-xs"
+                        >
+                          <div>
+                            <div className="font-bold text-white">{s.label}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {s.createdAt.slice(0, 16).replace('T', ' ')}
+                            </div>
+                          </div>
+                          <div className="text-[11px] font-bold text-sky-300">
+                            {s.wasFree ? 'FREE' : `-${s.rewardAmount} Gems`}
+                          </div>
+                        </div>
+                      ))}
+                      {selectedDetails.spins.length === 0 && selectedDetails.withdrawals.length === 0 && (
+                        <p className="text-xs text-slate-500">No gacha spins or withdrawals yet.</p>
+                      )}
+                    </div>
+                  </AdminCard>
+                </div>
+              </div>
+            )}
+
+            {dossierTab === 'manage' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {/* #013 Edit Identity */}
               <AdminCard featureId={13} title="Edit Nickname, Avatar & CRM Notes">
@@ -540,6 +818,7 @@ export const PlayersSection: React.FC<AdminSectionProps> = ({
                 </div>
               </AdminCard>
             </div>
+            )}
           </>
         )}
       </div>
