@@ -1063,6 +1063,21 @@ export function registerPlayerRoutes(
   // Public / Authenticated Global Leaderboard (Infinity Bastion Defense)
   app.get('/api/leaderboard', async (req, res) => {
     await db.hydrateAllPlayersFromSupabase();
+    const unlockAtMs = db.getState().config.liveops.leaderboardUnlockAtMs ?? 0;
+    const nowMs = Date.now();
+    if (unlockAtMs > nowMs) {
+      res.json({
+        ok: true,
+        locked: true,
+        unlockAtMs,
+        remainingMs: unlockAtMs - nowMs,
+        totalPlayers: 0,
+        myRank: null,
+        entries: [],
+      });
+      return;
+    }
+
     const authHeader =
       typeof req.headers.authorization === 'string' ? req.headers.authorization : undefined;
     const session = walletAuth.verifyBearerHeader(authHeader);
@@ -1100,6 +1115,9 @@ export function registerPlayerRoutes(
 
     res.json({
       ok: true,
+      locked: false,
+      unlockAtMs,
+      remainingMs: 0,
       totalPlayers: sorted.length,
       myRank: myIndex >= 0 ? myIndex + 1 : null,
       entries,

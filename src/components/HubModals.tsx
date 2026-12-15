@@ -979,6 +979,9 @@ export const LobbyModalOverlay: React.FC<{
   const [lbTotal, setLbTotal] = useState<number>(0);
   const [lbLoading, setLbLoading] = useState<boolean>(false);
   const [lbError, setLbError] = useState<string | null>(null);
+  const [lbLocked, setLbLocked] = useState<boolean>(false);
+  const [lbUnlockAtMs, setLbUnlockAtMs] = useState<number>(0);
+  const [lbNowMs, setLbNowMs] = useState<number>(() => Date.now());
 
   useEffect(() => {
     if (modal !== 'leaderboard') return;
@@ -988,6 +991,9 @@ export const LobbyModalOverlay: React.FC<{
     void apiFetchLeaderboard(authToken)
       .then((res) => {
         if (cancelled) return;
+        setLbLocked(Boolean(res.locked));
+        setLbUnlockAtMs(Number(res.unlockAtMs ?? 0));
+        setLbNowMs(Date.now());
         setLbEntries(res.entries);
         setLbMyRank(res.myRank);
         setLbTotal(res.totalPlayers);
@@ -1003,6 +1009,12 @@ export const LobbyModalOverlay: React.FC<{
       cancelled = true;
     };
   }, [modal, authToken]);
+
+  useEffect(() => {
+    if (modal !== 'leaderboard' || !lbLocked) return;
+    const id = window.setInterval(() => setLbNowMs(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [modal, lbLocked]);
 
   const toggleSetting = (key: 'showDamageNumbers' | 'showRangeRing' | 'lowFxMode') => {
     setBpNotice(null);
@@ -1053,23 +1065,6 @@ export const LobbyModalOverlay: React.FC<{
 
         {modal === 'leaderboard' && (
           <div className="space-y-3">
-            <div className="rounded-2xl bg-slate-900/90 border border-amber-400/35 px-3.5 py-2.5 flex items-center justify-between text-xs">
-              <div>
-                <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
-                  Infinity Bastion Rankings
-                </div>
-                <div className="text-slate-300 font-bold mt-0.5">
-                  {lbTotal > 0 ? `${lbTotal.toLocaleString()} Active Commanders` : 'Top Commanders'}
-                </div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] font-black uppercase text-slate-400">Your Rank</div>
-                <div className="text-sm font-black text-emerald-300 tabular-nums">
-                  {lbMyRank ? `#${lbMyRank}` : `Rd ${profile.bestRound}`}
-                </div>
-              </div>
-            </div>
-
             {lbLoading && (
               <div className="rounded-2xl bg-slate-800/70 border border-slate-700 p-6 text-center text-xs font-bold text-slate-300">
                 Loading rankings...
@@ -1082,7 +1077,70 @@ export const LobbyModalOverlay: React.FC<{
               </div>
             )}
 
-            {!lbLoading && !lbError && lbEntries.length === 0 && (
+            {!lbLoading && !lbError && lbLocked && lbUnlockAtMs > lbNowMs && (() => {
+              const remSec = Math.max(0, Math.floor((lbUnlockAtMs - lbNowMs) / 1000));
+              const days = Math.floor(remSec / 86400);
+              const hours = Math.floor((remSec % 86400) / 3600);
+              const mins = Math.floor((remSec % 3600) / 60);
+              const secs = remSec % 60;
+              return (
+                <div className="rounded-2xl bg-slate-900/95 border-2 border-amber-400/50 p-5 text-center space-y-3">
+                  <div className="mx-auto w-12 h-12 rounded-xl bg-amber-500/15 border-2 border-amber-400/60 flex items-center justify-center">
+                    <Lock className="w-6 h-6 text-amber-300" />
+                  </div>
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-widest text-amber-300">
+                      Season Pre-Opening Cooldown
+                    </div>
+                    <h3 className="font-display text-lg font-bold text-white mt-0.5">
+                      Leaderboard Unlocks In
+                    </h3>
+                  </div>
+                  <div className="grid grid-cols-4 gap-2 max-w-xs mx-auto">
+                    {[
+                      [days, 'DAYS'],
+                      [hours, 'HRS'],
+                      [mins, 'MIN'],
+                      [secs, 'SEC'],
+                    ].map(([val, label]) => (
+                      <div
+                        key={String(label)}
+                        className="rounded-xl bg-slate-950 border border-slate-700 py-2 px-1"
+                      >
+                        <div className="font-mono text-lg sm:text-xl font-black text-amber-300 tabular-nums leading-none">
+                          {String(val).padStart(2, '0')}
+                        </div>
+                        <div className="text-[9px] font-black text-slate-400 mt-1">{label}</div>
+                      </div>
+                    ))}
+                  </div>
+                  <p className="text-xs text-slate-300 leading-relaxed max-w-sm mx-auto">
+                    Rankings are hidden during the opening cooldown. Keep playing Infinity Mode — your best rounds and kills are already being recorded!
+                  </p>
+                </div>
+              );
+            })()}
+
+            {!lbLoading && !lbError && (!lbLocked || lbUnlockAtMs <= lbNowMs) && (
+              <>
+                <div className="rounded-2xl bg-slate-900/90 border border-amber-400/35 px-3.5 py-2.5 flex items-center justify-between text-xs">
+                  <div>
+                    <div className="text-[10px] font-black uppercase tracking-wider text-amber-300">
+                      Infinity Bastion Rankings
+                    </div>
+                    <div className="text-slate-300 font-bold mt-0.5">
+                      {lbTotal > 0 ? `${lbTotal.toLocaleString()} Active Commanders` : 'Top Commanders'}
+                    </div>
+                  </div>
+                  <div className="text-right">
+                    <div className="text-[10px] font-black uppercase text-slate-400">Your Rank</div>
+                    <div className="text-sm font-black text-emerald-300 tabular-nums">
+                      {lbMyRank ? `#${lbMyRank}` : `Rd ${profile.bestRound}`}
+                    </div>
+                  </div>
+                </div>
+
+                {lbEntries.length === 0 && (
               <div className="rounded-2xl bg-slate-800/70 border border-slate-700 p-6 text-center text-xs font-bold text-slate-400">
                 No commanders ranked yet. Enter Infinity Mode to claim #1!
               </div>
@@ -1146,6 +1204,8 @@ export const LobbyModalOverlay: React.FC<{
                   );
                 })}
               </div>
+            )}
+              </>
             )}
           </div>
         )}

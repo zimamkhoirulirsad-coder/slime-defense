@@ -224,6 +224,7 @@ export interface GameConfigState {
     goldMultiplier: number;
     orichalcumMultiplier: number;
     xpMultiplier: number;
+    leaderboardUnlockAtMs?: number;
   };
   featureFlags: {
     arenaEnabled: boolean;

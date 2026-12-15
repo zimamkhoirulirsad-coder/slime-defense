@@ -140,6 +140,7 @@ export function createDefaultConfig(): GameConfigState {
       goldMultiplier: 1,
       orichalcumMultiplier: 1,
       xpMultiplier: 1,
+      leaderboardUnlockAtMs: Date.now() + 3 * 24 * 60 * 60 * 1000,
     },
     featureFlags: {
       arenaEnabled: true,
@@ -763,12 +764,18 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
   async function hydrateAllPlayersFromSupabase(): Promise<void> {
     if (!supabaseClient) return;
     try {
-      const [playersRes, hiddenRes, wdRes, refRes, runsRes, spinsRes, txRes] = await Promise.all([
+      const [playersRes, hiddenRes, liveopsRes, wdRes, refRes, runsRes, spinsRes, txRes] = await Promise.all([
         supabaseClient.from('players').select('*').limit(500),
         supabaseClient
           .from('game_config')
           .select('value')
           .eq('key', 'hidden_leaderboard_wallets')
+          .limit(1)
+          .maybeSingle(),
+        supabaseClient
+          .from('game_config')
+          .select('value')
+          .eq('key', 'liveops')
           .limit(1)
           .maybeSingle(),
         supabaseClient
@@ -895,6 +902,13 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
           : [],
       );
 
+      if (liveopsRes.data?.value && typeof liveopsRes.data.value === 'object') {
+        const remoteLiveops = liveopsRes.data.value as Record<string, unknown>;
+        if (typeof remoteLiveops.leaderboardUnlockAtMs === 'number') {
+          state.config.liveops.leaderboardUnlockAtMs = remoteLiveops.leaderboardUnlockAtMs;
+        }
+      }
+
       for (const row of (playersRes.data ?? []) as Array<Record<string, unknown>>) {
         const addr = typeof row.wallet_address === 'string' ? row.wallet_address : '';
         if (!addr) continue;
@@ -963,6 +977,28 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
       saveToDisk();
     } catch {
       // Non-fatal: keep local state
+    }
+  }
+
+  async function syncConfigToSupabase(): Promise<void> {
+    if (!supabaseClient) return;
+    try {
+      await supabaseClient.from('game_config').upsert([
+        {
+          key: 'liveops',
+          value: state.config.liveops,
+        },
+        {
+          key: 'economy',
+          value: state.config.economy,
+        },
+        {
+          key: 'battle',
+          value: state.config.battle,
+        },
+      ]);
+    } catch {
+      // Non-fatal: keep local state responsive
     }
   }
 
@@ -1605,6 +1641,7 @@ export function createDatabaseService(getSecretFingerprint: () => string) {
     getOrCreatePlayer,
     ensurePlayerLoaded,
     hydrateAllPlayersFromSupabase,
+    syncConfigToSupabase,
     syncHiddenLeaderboardToSupabase,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,

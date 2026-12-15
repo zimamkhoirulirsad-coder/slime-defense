@@ -12,6 +12,14 @@ export const BattleArenaSection: React.FC<AdminSectionProps> = ({ data, busy, on
   const [battleDraft, setBattleDraft] = useState(data.config.battle);
   const [lpWallet, setLpWallet] = useState(data.players[0]?.walletAddress ?? '');
   const [lpDelta, setLpDelta] = useState('50');
+  const [customHours, setCustomHours] = useState('24');
+
+  const unlockAtMs = data.config.liveops.leaderboardUnlockAtMs ?? 0;
+  const remainingMs = Math.max(0, unlockAtMs - Date.now());
+  const isLocked = remainingMs > 0;
+  const remDays = Math.floor(remainingMs / 86400000);
+  const remHours = Math.floor((remainingMs % 86400000) / 3600000);
+  const remMins = Math.floor((remainingMs % 3600000) / 60000);
 
   const leaderboard = useMemo(
     () =>
@@ -279,6 +287,99 @@ export const BattleArenaSection: React.FC<AdminSectionProps> = ({ data, busy, on
               )}
             </tbody>
           </table>
+        </div>
+      </AdminCard>
+
+      {/* Leaderboard Cooldown / Unlock Control */}
+      <AdminCard
+        featureId={50}
+        title="Leaderboard Cooldown Control"
+        subtitle={
+          isLocked
+            ? `LOCKED for players · ${remDays}d ${remHours}h ${remMins}m remaining`
+            : 'UNLOCKED · Public leaderboard is live for players'
+        }
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {[
+            ['-1 Day', -24],
+            ['-6 Hours', -6],
+            ['-1 Hour', -1],
+            ['+1 Hour', 1],
+            ['+6 Hours', 6],
+            ['+1 Day', 24],
+          ].map(([label, delta]) => (
+            <button
+              key={String(label)}
+              type="button"
+              disabled={busy}
+              onClick={() =>
+                void onAction(
+                  'liveops.set_leaderboard_cooldown',
+                  { deltaHours: Number(delta) },
+                  50,
+                  `Leaderboard cooldown adjusted (${label})`,
+                )
+              }
+              className={Number(delta) < 0 ? btnSecondary : btnPrimary}
+            >
+              {label}
+            </button>
+          ))}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void onAction(
+                'liveops.set_leaderboard_cooldown',
+                { setDays: 3 },
+                50,
+                'Leaderboard cooldown reset to 3 days',
+              )
+            }
+            className={btnSecondary}
+          >
+            Set 3 Days
+          </button>
+          <button
+            type="button"
+            disabled={busy || !isLocked}
+            onClick={() =>
+              void onAction(
+                'liveops.set_leaderboard_cooldown',
+                { unlockNow: true },
+                50,
+                'Leaderboard unlocked immediately',
+              )
+            }
+            className={btnDanger}
+          >
+            Unlock Now
+          </button>
+        </div>
+        <div className="flex flex-wrap items-center gap-2 pt-1">
+          <input
+            type="number"
+            value={customHours}
+            onChange={(e) => setCustomHours(e.target.value)}
+            placeholder="Hours (+/-)"
+            className={`${inputCls} max-w-[140px]`}
+          />
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void onAction(
+                'liveops.set_leaderboard_cooldown',
+                { deltaHours: Number(customHours) || 0 },
+                50,
+                `Leaderboard cooldown adjusted by ${Number(customHours) || 0}h`,
+              )
+            }
+            className={btnPrimary}
+          >
+            Apply Hours (+/-)
+          </button>
         </div>
       </AdminCard>
 

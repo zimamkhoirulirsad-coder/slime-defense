@@ -1581,7 +1581,8 @@ function createDefaultConfig() {
       lobbyBanner: "",
       goldMultiplier: 1,
       orichalcumMultiplier: 1,
-      xpMultiplier: 1
+      xpMultiplier: 1,
+      leaderboardUnlockAtMs: Date.now() + 3 * 24 * 60 * 60 * 1e3
     },
     featureFlags: {
       arenaEnabled: true,
@@ -2109,9 +2110,10 @@ function createDatabaseService(getSecretFingerprint) {
   async function hydrateAllPlayersFromSupabase() {
     if (!supabaseClient) return;
     try {
-      const [playersRes, hiddenRes, wdRes, refRes, runsRes, spinsRes, txRes] = await Promise.all([
+      const [playersRes, hiddenRes, liveopsRes, wdRes, refRes, runsRes, spinsRes, txRes] = await Promise.all([
         supabaseClient.from("players").select("*").limit(500),
         supabaseClient.from("game_config").select("value").eq("key", "hidden_leaderboard_wallets").limit(1).maybeSingle(),
+        supabaseClient.from("game_config").select("value").eq("key", "liveops").limit(1).maybeSingle(),
         supabaseClient.from("withdrawal_requests").select("*").order("created_at", { ascending: false }).limit(200),
         supabaseClient.from("referral_redemptions").select("*").order("created_at", { ascending: false }).limit(300),
         supabaseClient.from("battle_runs").select("*").order("created_at", { ascending: false }).limit(300),
@@ -2192,6 +2194,12 @@ function createDatabaseService(getSecretFingerprint) {
       const hiddenSet = new Set(
         Array.isArray(hiddenRes.data?.value) ? hiddenRes.data.value.filter((v) => typeof v === "string").map((v) => v.toLowerCase()) : []
       );
+      if (liveopsRes.data?.value && typeof liveopsRes.data.value === "object") {
+        const remoteLiveops = liveopsRes.data.value;
+        if (typeof remoteLiveops.leaderboardUnlockAtMs === "number") {
+          state.config.liveops.leaderboardUnlockAtMs = remoteLiveops.leaderboardUnlockAtMs;
+        }
+      }
       for (const row of playersRes.data ?? []) {
         const addr = typeof row.wallet_address === "string" ? row.wallet_address : "";
         if (!addr) continue;
@@ -2243,6 +2251,26 @@ function createDatabaseService(getSecretFingerprint) {
         };
       }
       saveToDisk();
+    } catch {
+    }
+  }
+  async function syncConfigToSupabase() {
+    if (!supabaseClient) return;
+    try {
+      await supabaseClient.from("game_config").upsert([
+        {
+          key: "liveops",
+          value: state.config.liveops
+        },
+        {
+          key: "economy",
+          value: state.config.economy
+        },
+        {
+          key: "battle",
+          value: state.config.battle
+        }
+      ]);
     } catch {
     }
   }
@@ -2820,6 +2848,7 @@ function createDatabaseService(getSecretFingerprint) {
     getOrCreatePlayer,
     ensurePlayerLoaded,
     hydrateAllPlayersFromSupabase,
+    syncConfigToSupabase,
     syncHiddenLeaderboardToSupabase,
     upsertPlayerProfileFromClient,
     syncPlayerToSupabase,
@@ -3584,6 +3613,32 @@ function registerAdminRoutes(app2, db, walletAuth, getApiMetrics) {
             details: { hideFromLeaderboard: nextHide }
           });
           return res.json({ ok: true, player: rec });
+        }
+        case "liveops.set_leaderboard_cooldown": {
+          const nowMs = Date.now();
+          const currentUnlock = st.config.liveops.leaderboardUnlockAtMs ?? 0;
+          let nextUnlock = currentUnlock;
+          if (p.unlockNow === true) {
+            nextUnlock = 0;
+          } else if (typeof p.setDays === "number" && Number.isFinite(p.setDays)) {
+            nextUnlock = Math.max(0, nowMs + Math.round(p.setDays * 24 * 3600 * 1e3));
+          } else if (typeof p.deltaHours === "number" && Number.isFinite(p.deltaHours)) {
+            const base = currentUnlock > nowMs ? currentUnlock : nowMs;
+            nextUnlock = Math.max(0, base + Math.round(p.deltaHours * 3600 * 1e3));
+          } else if (typeof p.unlockAtMs === "number" && Number.isFinite(p.unlockAtMs)) {
+            nextUnlock = Math.max(0, Math.round(p.unlockAtMs));
+          }
+          st.config.liveops.leaderboardUnlockAtMs = nextUnlock;
+          db.saveToDisk();
+          await db.syncConfigToSupabase();
+          db.appendAuditLog({
+            featureId: 50,
+            action,
+            actor,
+            target: "leaderboard_cooldown",
+            details: { leaderboardUnlockAtMs: nextUnlock }
+          });
+          return res.json({ ok: true, leaderboardUnlockAtMs: nextUnlock });
         }
         case "player.grant_slime":
         case "player.revoke_slime": {
@@ -5126,6 +5181,20 @@ function registerPlayerRoutes(app2, db, walletAuth) {
   });
   app2.get("/api/leaderboard", async (req, res) => {
     await db.hydrateAllPlayersFromSupabase();
+    const unlockAtMs = db.getState().config.liveops.leaderboardUnlockAtMs ?? 0;
+    const nowMs = Date.now();
+    if (unlockAtMs > nowMs) {
+      res.json({
+        ok: true,
+        locked: true,
+        unlockAtMs,
+        remainingMs: unlockAtMs - nowMs,
+        totalPlayers: 0,
+        myRank: null,
+        entries: []
+      });
+      return;
+    }
     const authHeader = typeof req.headers.authorization === "string" ? req.headers.authorization : void 0;
     const session = walletAuth.verifyBearerHeader(authHeader);
     const callerAddr = session?.address?.toLowerCase() ?? null;
@@ -5153,6 +5222,9 @@ function registerPlayerRoutes(app2, db, walletAuth) {
     const myIndex = callerAddr !== null ? sorted.findIndex((p) => p.walletAddress.toLowerCase() === callerAddr) : -1;
     res.json({
       ok: true,
+      locked: false,
+      unlockAtMs,
+      remainingMs: 0,
       totalPlayers: sorted.length,
       myRank: myIndex >= 0 ? myIndex + 1 : null,
       entries

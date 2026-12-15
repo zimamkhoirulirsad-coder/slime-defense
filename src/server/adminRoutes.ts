@@ -457,6 +457,33 @@ export function registerAdminRoutes(
           return res.json({ ok: true, player: rec });
         }
 
+        case 'liveops.set_leaderboard_cooldown': {
+          const nowMs = Date.now();
+          const currentUnlock = st.config.liveops.leaderboardUnlockAtMs ?? 0;
+          let nextUnlock = currentUnlock;
+          if (p.unlockNow === true) {
+            nextUnlock = 0;
+          } else if (typeof p.setDays === 'number' && Number.isFinite(p.setDays)) {
+            nextUnlock = Math.max(0, nowMs + Math.round(p.setDays * 24 * 3600 * 1000));
+          } else if (typeof p.deltaHours === 'number' && Number.isFinite(p.deltaHours)) {
+            const base = currentUnlock > nowMs ? currentUnlock : nowMs;
+            nextUnlock = Math.max(0, base + Math.round(p.deltaHours * 3600 * 1000));
+          } else if (typeof p.unlockAtMs === 'number' && Number.isFinite(p.unlockAtMs)) {
+            nextUnlock = Math.max(0, Math.round(p.unlockAtMs));
+          }
+          st.config.liveops.leaderboardUnlockAtMs = nextUnlock;
+          db.saveToDisk();
+          await db.syncConfigToSupabase();
+          db.appendAuditLog({
+            featureId: 50,
+            action,
+            actor,
+            target: 'leaderboard_cooldown',
+            details: { leaderboardUnlockAtMs: nextUnlock },
+          });
+          return res.json({ ok: true, leaderboardUnlockAtMs: nextUnlock });
+        }
+
         case 'player.grant_slime':
         case 'player.revoke_slime': {
           const rec = findPlayer(p.walletAddress);

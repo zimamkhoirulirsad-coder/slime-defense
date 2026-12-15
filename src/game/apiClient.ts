@@ -146,6 +146,9 @@ export interface LeaderboardEntry {
 
 export async function apiFetchLeaderboard(token?: string | null): Promise<{
   ok: boolean;
+  locked?: boolean;
+  unlockAtMs?: number;
+  remainingMs?: number;
   totalPlayers: number;
   myRank: number | null;
   entries: LeaderboardEntry[];
@@ -155,6 +158,9 @@ export async function apiFetchLeaderboard(token?: string | null): Promise<{
   });
   const data = (await res.json()) as {
     ok: boolean;
+    locked?: boolean;
+    unlockAtMs?: number;
+    remainingMs?: number;
     totalPlayers: number;
     myRank: number | null;
     entries: LeaderboardEntry[];
